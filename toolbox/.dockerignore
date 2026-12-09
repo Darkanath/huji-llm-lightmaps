@@ -1,4 +1,4 @@
-# Only pyproject.toml, uv.lock and src/ are copied into the image.
+# Only pyproject.toml, uv.lock, src/ and contracts/ are copied into the image.
 .venv/
 **/__pycache__/
 **/*.py[cod]

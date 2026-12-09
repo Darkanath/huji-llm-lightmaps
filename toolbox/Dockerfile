@@ -25,7 +25,11 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
-RUN uv sync --frozen --no-dev --no-editable
+# The Universal VTT schema the export tools load (research.md R9). The package is installed
+# editable, so it runs from /app/src and finds the schema at /app/contracts, as it does in a
+# checkout.
+COPY contracts ./contracts
+RUN uv sync --frozen --no-dev
 
 RUN useradd --uid 10001 --user-group --no-create-home toolbox \
     && mkdir /data \
@@ -36,6 +40,8 @@ USER toolbox
 
 # Fail the build if the installed package or OpenCV cannot be imported.
 RUN python -c "import cv2, toolbox; print('toolbox', toolbox.__version__, 'opencv', cv2.__version__)"
+# Fail the build if the export tools cannot load the Universal VTT schema.
+RUN python -c "from toolbox.tools.validate_uvtt import uvtt_schema; print('uvtt schema', uvtt_schema()['\$id'])"
 
 VOLUME /data
 EXPOSE 8000
