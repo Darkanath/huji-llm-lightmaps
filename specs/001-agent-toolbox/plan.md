@@ -61,7 +61,7 @@ time: **pass, with one recorded deviation** (Principle XIII, see Complexity Trac
 | I. Container-First Architecture | Pass | The toolbox is its own container, in Python, started by `docker compose up`. Its two interfaces to other containers are documented and versioned: the MCP tools and the store layout. The only shared state is the declared volume `lightmap-data`. No code is shared: the agent service implements the store layout itself. |
 | II. No Model Training | Pass | Classical image processing only. No weights are downloaded or shipped. Learned edge detectors were rejected for this reason. |
 | III. Provider-Agnostic Models | Not applicable | No model is called. |
-| IV. Agents Propose, Code Decides | Pass | This feature is the deterministic code the principle names: grid math, coordinate transforms, merging and deduplicating across seams, UVTT serialization. Every input and output is schema-validated. LangGraph belongs to the agent feature. |
+| IV. Agents Propose, Code Decides | Pass | This feature is the deterministic code the principle names: grid math, coordinate transforms, merging and deduplicating across seams, UVTT serialization. Every input and output is schema-validated. LangGraph belongs to the agent feature. What the map contains is decided by the agent alone (spec FR-065 to FR-069, see [Authorship](#authorship)): the code measures and cleans up, and never creates, classifies or removes geometry on its own. |
 | V. Human-Overridable Pipeline | Pass | Every tool takes the grid as input, so a user-supplied grid is used exactly as given. A grid's `source` and `confirmed` values pass through untouched, so later stages can tell user input from inference. |
 | VI. Segment, Verify, Merge | Pass | `clip_geometry`, `translate_geometry` and `combine_areas` work per area. Tools are stateless, so one area's failure cannot affect another. |
 | VII. Output Correctness | Pass | `assemble_uvtt` validates before it stores, and returns a document or an error, never an invalid document. Coordinates are in grid units from the supplied grid. The image is embedded byte for byte. Any unconfirmed grid is refused. The one exception the principle allows, an explicitly requested unconfirmed export, is flagged in the tool result and inside the document, with the grid's source and confidence. |
@@ -199,6 +199,26 @@ This plan lets core import the Pydantic models and treats them as that plain dat
 alternative, separate dataclasses in core with a mapping layer, is described in research R11.
 **Confirmed by the project owner on 2026-12-09.**
 
+### Authorship
+
+Added to the spec on 2026-12-09 (FR-065 to FR-069): every wall, door and light in a document
+comes from an agent decision. The design meets it structurally:
+
+- `Candidate` and `Chain` have no field that classifies them, and `detect_segments` is
+  registered as not writing to the store. Its result is a list of hints, never a geometry
+  set.
+- `assemble_uvtt` is the only tool that writes a document, and it builds one only from the
+  `GeometrySet` in its input, which the agent writes with explicit coordinates. No tool takes
+  candidates as input or converts them.
+- The tools that change geometry return only items derived from their input: every output
+  item carries the identifier of an input item of the same kind (a merged wall takes the
+  smallest of its sources' identifiers), and provenance lists every change and removal.
+  `snap_points` reports, per point, whether it moved, where to and how far.
+- The registry holds exactly the 14 tools in the spec, none of which detects doors or lights.
+
+A test calls `detect_segments` on a store holding a map and a Universal VTT document and
+checks that every stored file is byte for byte unchanged and nothing was added.
+
 ### One registry, two adapters
 
 Each tool has one small module in `tools/` holding its agent-facing description and a `run`
@@ -255,8 +275,8 @@ Core is written test-first: each test exists and fails before the function it co
 
 | Kind | What it covers |
 |------|----------------|
-| Unit | Every core function; every error code; every edge case in the spec |
-| Property (Hypothesis) | Pixel/grid conversion round-trips to within 0.01 pixel. Snapping is idempotent. Merging is idempotent and order-independent. Combining areas is order-independent. Clip then translate round-trips. Every input identifier is accounted for in provenance. After joining, no two ends are closer than the tolerance without coinciding. |
+| Unit | Every core function; every error code; every edge case in the spec; `detect_segments` leaves the store and every stored document unchanged |
+| Property (Hypothesis) | Pixel/grid conversion round-trips to within 0.01 pixel. Snapping is idempotent. Merging is idempotent and order-independent. Combining areas is order-independent. Clip then translate round-trips. Every input identifier is accounted for in provenance. Every output item of a geometry tool carries an input identifier of the same kind. After joining, no two ends are closer than the tolerance without coinciding. |
 | Golden | `propose_grids`, `detect_segments` and `assemble_uvtt` on each sample map, compared with committed expected output |
 | Contract | Committed schemas equal what the models generate. Advertised tool schemas equal the committed schemas. The catalogue equals what the registry generates. Imports point inward. The store follows `store-layout.md`. |
 | Integration | Builds and starts the container, then through an MCP client: for each of the 14 tools, its schema, its description, one success and one error. Also the health route and the host check. |
@@ -302,6 +322,11 @@ points, which began as differences, are now in the spec:
 | JPEG accepted as an embedded image | Assumption "Embedded image type" |
 | Three merging tolerances | Assumption "Merging tolerances" |
 | Tool identifiers | Overview table |
+
+The authorship rule (FR-065 to FR-069) was added to the spec on 2026-12-09 by the project
+owner. The design already met it; the catalogue's description of `detect_segments`, which
+called candidates "candidate wall segments", was reworded to describe them as unclassified
+hints, and the data model and tasks were updated to test the rule.
 
 SC-004 was restated and approved on 2026-12-09. It is provisional until the test set holds 20
 labelled maps with no drawn grid and no repeating pattern. No difference remains open.

@@ -118,13 +118,15 @@ Conventions for every tool:
 
 ### `detect_segments`
 
-> Find straight edges in a region of the map and return them as candidate wall segments,
-> strongest first. Use it to choose real walls from candidates by identifier instead of
-> inventing coordinates. Curved edges, such as cave walls and round towers, come back as
-> chains: runs of short candidates linked end to end that you can accept whole by the chain's
-> identifier. Returns candidates with identifier, endpoints in cells and strength, the chains,
-> and whether the list was cut short. Candidates are suggestions: many are floor texture or
-> furniture, so judge each one.
+> Find straight edges in a region of the map and return them as candidate segments,
+> strongest first. Candidates are unclassified hints: none is a wall or a door until you place
+> one, and this tool adds nothing to any document. Use it to place walls and doors from exact
+> detected endpoints instead of inventing coordinates: decide what each candidate is, and copy
+> the endpoints of those you keep into your geometry. Curved edges, such as cave walls and
+> round towers, come back as chains: runs of short candidates linked end to end that you can
+> take or leave as a whole. Returns candidates with identifier, endpoints in cells and
+> strength, the chains, and whether the list was cut short. Many candidates are floor texture
+> or furniture, so judge each one.
 
 | | |
 |---|---|

@@ -43,6 +43,15 @@ touches pixels: it reads a region of the image and returns candidates in grid un
 geometry from that point on is in grid units, and the tolerances for snapping, merging,
 joining and combining are fractions of a cell. No geometry tool accepts a tolerance in pixels.
 
+**Who authors the geometry.** Every wall, door (a portal in the export format) and light in an
+exported document is there because an agent decided to put it there. No tool creates,
+classifies or removes one on its own. `detect_segments` returns hints only: unclassified line
+segments with identifiers, never labelled as walls or doors, and never written to a document.
+Geometry enters a document only through `assemble_uvtt`, from walls, doors and lights the agent
+supplies with explicit coordinates. Snapping, merging, joining, clipping, translating and
+combining act only on items the agent has already placed, and report what they changed. No
+tool detects doors or lights.
+
 The users of this feature are the AI agents that call the tools, and the developer who runs the
 tools directly to test them.
 
@@ -93,6 +102,12 @@ tools directly to test them.
 - Q: May the pure core import the Pydantic models? → A: Yes.
 - Q: May the four sample maps be committed? → A: Yes, for testing only; they must not be
   used to train or fine-tune a model.
+- Q: Who decides what geometry a document contains? → A: The agent alone. Every wall, door
+  and light is created by an agent decision; no tool creates, classifies or removes one on its
+  own. Detection returns unclassified hints that are never written to a document; geometry
+  enters a document only from coordinates the agent supplies; the tools that change geometry
+  act only on items the agent has already placed and report what they changed; no tool
+  detects doors or lights (FR-065 to FR-069).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -238,10 +253,12 @@ place, in its kind's colour, with its identifier.
 An agent asks for candidate straight line segments in a region. Each candidate has an
 identifier, endpoints and a strength, and may lie at any angle. A curved edge, such as a cave
 wall or a round tower, comes back as a chain of short candidates linked end to end, which the
-agent can accept whole by the chain's identifier. The agent picks the real walls by identifier.
-It then has
-the chosen segments cleaned up: collinear pieces that overlap or nearly touch are merged into
-single segments, and endpoints that lie close together are joined so walls meet at corners.
+agent can take or leave as a whole. Candidates are hints: none is labelled as a wall or a door,
+and detection changes nothing. The agent decides which candidates are real walls or doors and
+places them itself, copying their endpoints, and their identifiers if it wishes, into its own
+geometry. It then has the walls it placed cleaned up: collinear pieces that overlap or nearly
+touch are merged into single segments, and endpoints that lie close together are joined so
+walls meet at corners.
 
 **Why this priority**: This is what lets agents select instead of inventing coordinates, and
 what makes walls light-tight. It comes after the earlier stories because an agent can still
@@ -286,6 +303,10 @@ and confirm the cleaned result has the expected segments and no gaps within tole
 14. **Given** walls in grid units and no tolerance, **When** the agent asks for segments to
     be merged or endpoints to be joined, **Then** the default fraction of a cell is used and
     no grid is needed.
+15. **Given** a map and a Universal VTT document already in the store, **When** the agent asks
+    for candidate segments, **Then** the document, and every other stored file, is unchanged
+    byte for byte, nothing is added to the store, and no candidate is labelled as a wall, door
+    or light.
 
 ---
 
@@ -396,6 +417,24 @@ original set.
   input, not on earlier calls.
 - **FR-011**: The feature MUST include sample maps for running the tools, including at least
   one map with a grid and one without.
+
+#### Authorship
+
+- **FR-065**: Every wall, door and light in an assembled document MUST come from an agent
+  decision. A tool MUST NOT create, classify or remove a wall, door or light on its own.
+- **FR-066**: The detection tool MUST return hints only: unclassified line segments, and
+  chains of them, with identifiers. Nothing in its result may label a candidate as a wall, a
+  door or a light. It MUST NOT write to the store, and MUST leave every stored document
+  unchanged.
+- **FR-067**: Geometry MUST enter a document only through the assemble tool, from walls, doors
+  and lights the agent supplies with explicit coordinates. An agent may reuse a candidate's
+  identifier for an item it places, but no tool turns a candidate into a wall or a door.
+- **FR-068**: The tools that change geometry (snap, merge, join, clip, translate, combine) MUST
+  act only on items or points supplied in their input, MUST NOT add an item of their own
+  (every output item carries the identifier of an input item of the same kind), and MUST
+  report what they changed: per point for snapping, and as provenance for the others
+  (FR-037).
+- **FR-069**: There MUST be no tool that detects doors or lights.
 
 #### Image tools
 
@@ -556,10 +595,10 @@ original set.
 - **Snap target**: a grid intersection, a cell edge or a cell centre.
 - **Candidate segment**: a detected straight line with an identifier, two endpoints and a
   strength, and, when it is part of a curve, a chain identifier and a position in the chain.
-  A suggestion, not yet a wall.
+  A hint: never labelled as a wall, door or light, and never written to a document.
 - **Chain**: an ordered run of candidate segments linked end to end that together follow one
-  curved edge. Has an identifier and a strength. Once accepted, its members are ordinary
-  walls.
+  curved edge. Has an identifier and a strength. Like a candidate, it is a hint: an agent that
+  takes it places walls or doors along its members itself.
 - **Wall**: a straight segment that blocks light and movement, with an identifier and two
   endpoints.
 - **Door**: a straight segment that can be opened, with an identifier, two endpoints and an
@@ -655,7 +694,7 @@ original set.
 - **Supported maps**: maps are PNG, JPEG or WebP images up to 8192 pixels on the longer side.
   Returned images are limited to 4096 pixels on the longer side.
 - **Agents decide what things are**: the tools never decide whether a line is a wall or a
-  door, and never detect doors or lights. Doors and lights are accepted as input, drawn,
+  door, and never detect doors or lights (FR-065 to FR-069). Doors and lights are accepted as input, drawn,
   clipped, translated, combined and exported exactly as the agent supplies them.
 - **Light and door defaults**: a door with no stated state is closed. A light with no stated
   colour or intensity gets documented default values.

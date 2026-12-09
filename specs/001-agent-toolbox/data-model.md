@@ -90,8 +90,10 @@ Kinds never mix: no tool turns a wall into a door or merges one into the other (
 | **Candidate** | `id`, `a`, `b`, `strength`, `chain_id`, `chain_index` | `chain_id` and `chain_index` are both set or both absent. |
 | **Chain** | `id`, `strength`, `closed`, `candidate_ids` | At least two members. Each member starts exactly where the previous ends. When `closed`, the last ends where the first starts. |
 
-A candidate is not geometry. An agent turns chosen candidates into walls by copying their
-endpoints and identifiers.
+A candidate is not geometry, and neither is a chain (spec FR-065 to FR-067). Neither has a
+field that classifies it as a wall, door or light, and neither is ever written to a document.
+An agent that judges a candidate to be a wall or a door places that item itself, copying the
+candidate's endpoints and, if it wishes, its identifier.
 
 ### Provenance
 
@@ -162,7 +164,9 @@ Rules beyond what the schemas enforce.
 | `crop_region`, overlays, `detect_segments` | The region lies wholly inside the image, else `region_out_of_bounds`, stating the image size. |
 | `crop_region`, overlays | `region size × scale` at most 4096, else `output_too_large`, stating the largest scale allowed. |
 | `overlay_geometry` | Colours are fixed: walls, doors and lights each have one, chosen to stay distinct for colour-blind viewers. Every item inside the region is drawn and labelled. |
+| `detect_segments` | Writes nothing to the store and leaves every stored document unchanged. Returns candidates and chains only, never walls, doors or lights (FR-066). |
 | `snap_points` | Ties go to the first target in the order intersection, edge, centre; then to the smaller x, then the smaller y. |
+| `merge_segments`, `join_endpoints`, `clip_geometry`, `translate_geometry`, `combine_areas` | Every output item carries the identifier of an input item of the same kind: no tool adds an item of its own (FR-068). |
 | `merge_segments` | Only walls merge with walls. Idempotent: merging a merged set changes nothing. |
 | `join_endpoints` | Wall and door ends both take part. Two ends meet where their lines cross if that point is within tolerance of both, else at their midpoint; three or more meet at their average (FR-057). An end within tolerance of another segment's length moves onto it (FR-030). Ends are grouped transitively. Zero-length results are removed and reported. |
 | `clip_geometry` | Walls and doors are cut at the boundary; lights outside are removed. |
