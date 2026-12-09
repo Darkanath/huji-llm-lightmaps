@@ -1,0 +1,897 @@
+"""Geometry tools' pure functions.
+
+Each tool is one public function in its own section, built from private stage functions, and
+shares nothing with the others but the small helpers at the top. Nothing here reads or writes
+a file.
+
+``detect_segments`` is the only function that touches pixels (research.md R6). It works in
+pixels of a window cut from the map and converts to cells once, at the end. It uses no
+randomised step, and it fixes OpenCV's thread count from the configuration, so the same image
+and request always give the same result (research.md R10).
+"""
+
+import hashlib
+import itertools
+import math
+from dataclasses import dataclass
+from typing import Final
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+
+from toolbox import config
+from toolbox.core import coords
+from toolbox.core import image as images
+from toolbox.core.errors import CellSizeMissing
+from toolbox.models import Candidate, Chain, DetectSegmentsOutput, Grid, GridPoint, PixelRect
+
+type _Floats = NDArray[np.float64]
+type _Mask = NDArray[np.bool_]
+type _Bytes = NDArray[np.uint8]
+
+_EPSILON: Final = 1e-9
+
+# ============================================================================ detection
+#
+# The stages, in the order of research.md R6:
+#
+#   1. _find_edges         blur, then Canny
+#   5a. _collapse_strokes  the two sides of a thin drawn line become its centre line
+#   2. _link_paths         edge pixels linked into ordered paths
+#   3. _simplify           Douglas-Peucker, within the permitted deviation
+#   4. _split_runs         straight pieces and chains
+#   5b. _merge_collinear   fragments of one line become one candidate
+#       _drop_covered_chains
+#   6. _measure_contrast, _rank, _cut, _identify
+#
+# Step 5 is in two parts. The two sides of a drawn line are merged while they are still
+# pixels, before linking, because that is the only point at which a drawn curve can be given
+# one centre line; fragments are merged after step 4, when they are segments.
+
+# Detection constants. Distances are in cells, so they mean the same at any resolution.
+_BLUR_SIGMA: Final = 0.02
+"""Gaussian blur before edge detection, in cells; kept between 1 and 3 pixels."""
+_EDGE_CONTRAST_STRONG: Final = 20.0
+"""A step of this many levels (of 255) between two surfaces starts an edge."""
+_EDGE_CONTRAST_WEAK: Final = 8.0
+"""A step of this many levels continues an edge that has started."""
+_NOISE_STRONG: Final = 4.5
+_NOISE_WEAK: Final = 3.0
+"""Nor does an edge start, or continue, below these multiples of the median gradient of the
+window: where the whole surface is textured, only what stands out from the texture counts."""
+_STROKE_WIDTH: Final = config.DUPLICATE_TOLERANCE
+"""Two opposite edges closer than this are the two sides of one drawn line."""
+_LOCALISATION_PX: Final = 1.0
+"""How far a linked path may lie from the true edge, in pixels; taken off the deviation given
+to the simplification so that a chain stays within the caller's deviation of the edge."""
+_SMOOTH_TURN: Final = 12.0
+"""A vertex is part of a curve when (longer adjacent piece x turn in radians) is at most this
+many times the permitted deviation. A circle simplified to deviation d gives at most 8 d; a
+corner between long pieces gives far more."""
+_MIN_CHAIN_TURN: Final = math.radians(15.0)
+"""A run that turns less than this in all is a bent line, returned as straight candidates."""
+_BAND_NEAR: Final = 0.05
+"""Strength: the band sampled on each side of a candidate starts this far from it."""
+_BAND_WIDTH: Final = 0.25
+"""Strength: and is this wide."""
+_RIDGE_WEIGHT: Final = 0.5
+"""Strength: weight of a line standing out from one surface, against a border between two."""
+_LENGTH_SCALE: Final = 1.0
+"""Strength: a candidate this many cells long has half the strength of a very long one."""
+_SAMPLE_STEP_PX: Final = 2.0
+_COLOUR_RANGE: Final = 255.0 * math.sqrt(3.0)
+
+_CELL_SIZE_REMEDY: Final = (
+    "Resolve a cell size first (detect it with propose_grids, estimate it, or ask the user), "
+    "then call again."
+)
+
+
+def detect_segments(
+    image: images.ImageArray,
+    grid: Grid | None,
+    region: PixelRect | None = None,
+    *,
+    min_length: float = config.MIN_CANDIDATE_LENGTH,
+    max_candidates: int = config.MAX_CANDIDATES,
+    max_deviation: float = config.CURVE_DEVIATION,
+) -> DetectSegmentsOutput:
+    """Candidate segments and chains in a region of the map, strongest first, in cells.
+
+    Candidates are unclassified hints (FR-066): nothing here says what one is. A straight edge
+    is one candidate; a curved edge is a chain of candidates sharing endpoints, no point of
+    which lies further than ``max_deviation`` cells from the edge (FR-046, FR-047).
+    ``min_length`` applies to a straight candidate and to a chain's total length. A chain is
+    returned whole or not at all (FR-048). Without a grid nothing is detected (FR-053).
+    """
+    if grid is None:
+        raise CellSizeMissing(
+            "no grid was given, and candidates are returned in grid units",
+            field="grid",
+            accepted="a grid with a cell size and an origin",
+            remedy=_CELL_SIZE_REMEDY,
+        )
+    cv2.setNumThreads(config.OPENCV_THREADS)
+    whole = region or images.full_region(image)
+    images.check_region(whole, image)
+    cell = grid.cell_size_px
+    window = _cut_window(images.to_rgb(image), whole, cell)
+    if window is None:
+        return _output([], 0)
+
+    deviation_px = max_deviation * cell
+    edges = _find_edges(window.pixels, cell)
+    lines, strokes = _collapse_strokes(edges, cell)
+    lines &= window.inside
+    strokes &= window.inside
+    shortest_path = max(2.0, 0.5 * min_length * cell)
+    fine = max(deviation_px - _LOCALISATION_PX, 0.5 * deviation_px)
+
+    straight: list[_Floats] = []
+    curves: list[_Curve] = []
+    for path in _link_paths(lines):
+        path = _extend_ends(path, lines, strokes, _stroke_reach(cell))
+        if len(path.points) < shortest_path:
+            continue
+        vertices, closed = _simplify(path.points, deviation_px, path.closed)
+        pieces, runs = _split_runs(vertices, closed, _SMOOTH_TURN * deviation_px)
+        straight.extend(pieces)
+        curves.extend(_refine(run, path, fine) for run in runs)
+
+    segments = _merge_collinear(
+        _as_segments(straight),
+        offset=config.MERGE_OFFSET_TOLERANCE * cell,
+        gap=config.MERGE_GAP_TOLERANCE * cell,
+        angle=math.radians(config.MERGE_ANGLE_TOLERANCE_DEG),
+    )
+
+    sampler = _Sampler(window.pixels, cell)
+    units = [
+        *_straight_units(segments, sampler, window, grid, min_length),
+        *_chain_units(curves, sampler, window, grid, min_length, config.DUPLICATE_TOLERANCE * cell),
+    ]
+    ranked = _rank(units)
+    return _output(_cut(ranked, max_candidates), sum(len(unit.members) for unit in ranked))
+
+
+# ------------------------------------------------------------------------------ window
+
+
+@dataclass(frozen=True)
+class _Window:
+    """The part of the map detection reads: the region and a margin round it, so that edges
+    and strengths at the region's boundary are those of the map, not of the cut."""
+
+    pixels: _Bytes
+    """RGB, shape (height, width, 3)."""
+    x0: int
+    y0: int
+    """Map pixel of the window's pixel (0, 0). A pixel's index is its position."""
+    inside: _Mask
+    """True for the window's pixels that lie in the region."""
+
+
+def _cut_window(rgb: _Bytes, region: PixelRect, cell: float) -> _Window | None:
+    height, width = rgb.shape[:2]
+    left = math.ceil(region.x_px - _EPSILON)
+    top = math.ceil(region.y_px - _EPSILON)
+    right = min(width, math.ceil(region.x_px + region.width_px - _EPSILON))
+    bottom = min(height, math.ceil(region.y_px + region.height_px - _EPSILON))
+    if right <= left or bottom <= top:
+        return None
+    margin = math.ceil((_BAND_NEAR + _BAND_WIDTH + _STROKE_WIDTH) * cell) + 8
+    x0, y0 = max(0, left - margin), max(0, top - margin)
+    x1, y1 = min(width, right + margin), min(height, bottom + margin)
+    inside = np.zeros((y1 - y0, x1 - x0), dtype=np.bool_)
+    inside[top - y0 : bottom - y0, left - x0 : right - x0] = True
+    return _Window(np.ascontiguousarray(rgb[y0:y1, x0:x1]), x0, y0, inside)
+
+
+# ----------------------------------------------------------------------- step 1: edges
+
+
+@dataclass(frozen=True)
+class _Edges:
+    mask: _Mask
+    dx: NDArray[np.int32]
+    dy: NDArray[np.int32]
+    """The image gradient at every pixel, pointing from dark to light, taken from whichever
+    colour channel changes most there."""
+
+
+def _blur_sigma(cell: float) -> float:
+    return min(3.0, max(1.0, _BLUR_SIGMA * cell))
+
+
+def _find_edges(pixels: _Bytes, cell: float) -> _Edges:
+    """Blur, then Canny on the gradient of the strongest colour channel."""
+    sigma = _blur_sigma(cell)
+    blurred = cv2.GaussianBlur(pixels, (0, 0), sigmaX=sigma, sigmaY=sigma)
+    dx3 = cv2.Sobel(blurred, cv2.CV_16S, 1, 0, ksize=3).astype(np.int32)
+    dy3 = cv2.Sobel(blurred, cv2.CV_16S, 0, 1, ksize=3).astype(np.int32)
+    strongest = np.argmax(dx3 * dx3 + dy3 * dy3, axis=2)[:, :, np.newaxis]
+    dx = np.take_along_axis(dx3, strongest, axis=2)[:, :, 0]
+    dy = np.take_along_axis(dy3, strongest, axis=2)[:, :, 0]
+    # What the 3 by 3 Sobel operator returns on a step of one level blurred this much.
+    response = 8.0 / math.sqrt(2.0 * math.pi * (sigma * sigma + 0.5))
+    noise = float(np.median(np.hypot(dx, dy)))
+    edges = cv2.Canny(
+        dx.astype(np.int16),
+        dy.astype(np.int16),
+        max(_EDGE_CONTRAST_WEAK * response, _NOISE_WEAK * noise),
+        max(_EDGE_CONTRAST_STRONG * response, _NOISE_STRONG * noise),
+        L2gradient=True,
+    )
+    return _Edges(np.asarray(edges, dtype=np.uint8) > 0, dx, dy)
+
+
+# ---------------------------------------------- step 5a: the two sides of a drawn line
+
+
+def _stroke_reach(cell: float) -> int:
+    """The widest stroke treated as one drawn line, in pixels."""
+    return max(2, math.ceil(_STROKE_WIDTH * cell))
+
+
+def _collapse_strokes(edges: _Edges, cell: float) -> tuple[_Mask, _Mask]:
+    """Edge pixels, with every thin stroke reduced to its centre line; and the strokes.
+
+    A drawn line gives two edges with opposite gradients, a stroke's width apart. From each
+    edge pixel this looks along its gradient, both ways, for such a partner no further than
+    the stroke width, fills the pixels between the two, and thins the result to lines one
+    pixel wide. An edge with no partner, the border between two surfaces, stays where it is.
+    The second mask returned is the filled strokes, before thinning.
+    """
+    mask = edges.mask
+    height, width = mask.shape
+    ys, xs = np.nonzero(mask)
+    if len(ys) == 0:
+        return mask.copy(), np.zeros_like(mask)
+    gx = edges.dx[ys, xs].astype(np.float64)
+    gy = edges.dy[ys, xs].astype(np.float64)
+    norm = np.maximum(np.hypot(gx, gy), _EPSILON)
+    ux, uy = gx / norm, gy / norm
+    reach = _stroke_reach(cell)
+
+    fill = np.zeros_like(mask)
+    for sign in (1.0, -1.0):
+        partner_at = np.zeros(len(ys), dtype=np.int64)
+        for step in range(1, reach + 1):
+            qx = np.rint(xs + sign * step * ux).astype(np.int64)
+            qy = np.rint(ys + sign * step * uy).astype(np.int64)
+            open_ = (partner_at == 0) & (qx >= 0) & (qx < width) & (qy >= 0) & (qy < height)
+            index = np.nonzero(open_)[0]
+            px, py = qx[index], qy[index]
+            facing = edges.dx[py, px] * gx[index] + edges.dy[py, px] * gy[index]
+            other = np.hypot(edges.dx[py, px], edges.dy[py, px])
+            alike = (other >= 0.5 * norm[index]) & (other <= 2.0 * norm[index])
+            opposite = mask[py, px] & alike & (facing < -0.5 * norm[index] * other)
+            partner_at[index[opposite]] = step
+        for step in range(reach + 1):
+            between = np.nonzero(partner_at >= max(step, 1))[0]
+            fill[
+                np.rint(ys[between] + sign * step * uy[between]).astype(np.int64),
+                np.rint(xs[between] + sign * step * ux[between]).astype(np.int64),
+            ] = True
+    closed = cv2.morphologyEx(
+        fill.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), dtype=np.uint8)
+    )
+    strokes = np.asarray(closed, dtype=np.uint8) > 0
+    return _thin(mask | strokes), strokes
+
+
+def _thinning_tables() -> tuple[_Mask, _Mask]:
+    """For each arrangement of a pixel's eight neighbours, whether the pixel is removed in
+    the first and in the second half of a Zhang-Suen pass. Bit ``i`` is neighbour ``i`` of
+    ``_NEIGHBOURS``: north first, then clockwise."""
+    first = np.zeros(256, dtype=np.bool_)
+    second = np.zeros(256, dtype=np.bool_)
+    for code in range(256):
+        p = [(code >> bit) & 1 for bit in range(8)]
+        count = sum(p)
+        transitions = sum(p[i] == 0 and p[(i + 1) % 8] == 1 for i in range(8))
+        if 2 <= count <= 6 and transitions == 1:
+            north, east, south, west = p[0], p[2], p[4], p[6]
+            first[code] = north * east * south == 0 and east * south * west == 0
+            second[code] = north * east * west == 0 and north * south * west == 0
+    return first, second
+
+
+_NEIGHBOURS: Final = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))
+_THINNING_TABLES: Final = _thinning_tables()
+
+
+def _thin(mask: _Mask) -> _Mask:
+    """The mask thinned to lines one pixel wide (Zhang and Suen, 1984). Connected shapes
+    stay connected, and line ends stay where they are."""
+    result = mask.copy()
+    height, width = result.shape
+    changed = True
+    while changed:
+        changed = False
+        for table in _THINNING_TABLES:
+            padded = np.pad(result, 1).astype(np.uint8)
+            code = np.zeros((height, width), dtype=np.uint8)
+            for bit, (dy, dx) in enumerate(_NEIGHBOURS):
+                code |= padded[1 + dy : 1 + dy + height, 1 + dx : 1 + dx + width] << bit
+            remove = result & table[code]
+            if remove.any():
+                result &= ~remove
+                changed = True
+    return result
+
+
+# --------------------------------------------------------------------- step 2: linking
+
+
+@dataclass(frozen=True)
+class _Path:
+    points: NDArray[np.int32]
+    """Pixels in order, shape (n, 2) as (x, y); each next to the one before."""
+    closed: bool
+    """True when the last pixel is next to the first: a loop."""
+
+
+def _link_paths(lines: _Mask) -> list[_Path]:
+    """Line pixels linked into ordered paths, each pixel in exactly one path.
+
+    A contour of a line one pixel wide runs out along it and back, visiting every pixel
+    twice. Starting from a line end, the pixels a contour visits for the first time are the
+    line itself, in order, split where it branches.
+    """
+    # RETR_CCOMP, not RETR_LIST: OpenCV documents the sequential algorithm for it, so the
+    # order of contours, which decides which path a shared pixel joins, is fixed.
+    contours, _ = cv2.findContours(lines.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    visited = np.zeros_like(lines)
+    width = lines.shape[1]
+    paths: list[_Path] = []
+    for contour in contours:
+        points = np.asarray(contour, dtype=np.int32).reshape(-1, 2)
+        count = len(points)
+        if count < 2:
+            continue
+        tips = np.nonzero(np.all(np.roll(points, 1, axis=0) == np.roll(points, -1, axis=0), axis=1))
+        if len(tips[0]) > 0:
+            points = np.roll(points, -int(tips[0][0]), axis=0)
+        xs, ys = points[:, 0], points[:, 1]
+        fresh = np.zeros(count, dtype=np.bool_)
+        fresh[np.unique(ys.astype(np.int64) * width + xs, return_index=True)[1]] = True
+        fresh &= ~visited[ys, xs]
+        visited[ys, xs] = True
+        if not fresh.all() and fresh[0] and fresh[-1]:
+            shift = int(np.argmin(fresh))
+            points, fresh = np.roll(points, -shift, axis=0), np.roll(fresh, -shift)
+        bounds = np.flatnonzero(np.diff(np.concatenate(([False], fresh, [False])).astype(np.int8)))
+        for start, stop in zip(bounds[0::2].tolist(), bounds[1::2].tolist(), strict=True):
+            run = points[start:stop]
+            if len(run) < 2:
+                continue
+            loop = len(run) > 4 and int(np.abs(run[0] - run[-1]).max()) <= 1
+            paths.append(_Path(run, loop))
+    return paths
+
+
+def _extend_ends(path: _Path, lines: _Mask, strokes: _Mask, limit: int) -> _Path:
+    """The path with each end carried on, straight, through the stroke it was thinned from.
+
+    Thinning a stroke to its centre line also eats into its two ends, by about half its
+    width. This puts back what was lost, so a drawn line's candidate ends where the line
+    does. It stops at any other line, and the border between two surfaces has no stroke to
+    extend into.
+    """
+    if path.closed:
+        return path
+    head = _extension(path.points[::-1], lines, strokes, limit)
+    tail = _extension(path.points, lines, strokes, limit)
+    if not head and not tail:
+        return path
+    points = np.vstack(
+        [
+            np.asarray(head[::-1], dtype=np.int32).reshape(-1, 2),
+            path.points,
+            np.asarray(tail, dtype=np.int32).reshape(-1, 2),
+        ]
+    )
+    return _Path(points, False)
+
+
+def _extension(
+    points: NDArray[np.int32], lines: _Mask, strokes: _Mask, limit: int
+) -> list[tuple[int, int]]:
+    """Pixels beyond the last point, continuing the way the path was going."""
+    height, width = lines.shape
+    end = points[-1].astype(np.float64)
+    heading = end - points[max(0, len(points) - 1 - limit)]
+    size = float(np.hypot(heading[0], heading[1]))
+    if size == 0:
+        return []
+    heading /= size
+    extra: list[tuple[int, int]] = []
+    last = (int(points[-1][0]), int(points[-1][1]))
+    for step in range(1, limit + 1):
+        x = round(float(end[0] + step * heading[0]))
+        y = round(float(end[1] + step * heading[1]))
+        if (x, y) == last:
+            continue
+        if not (0 <= x < width and 0 <= y < height) or not strokes[y, x] or lines[y, x]:
+            break
+        extra.append((x, y))
+        last = (x, y)
+    return extra
+
+
+# ---------------------------------------------------------------- step 3: simplifying
+
+
+def _simplify(points: NDArray[np.int32], tolerance: float, closed: bool) -> tuple[_Floats, bool]:
+    """The path as a polyline no further than ``tolerance`` pixels from it (Douglas-Peucker).
+    Returns the vertices, shape (n, 2), and whether the polyline is closed."""
+    approx = cv2.approxPolyDP(points.reshape(-1, 1, 2), tolerance, closed)
+    vertices = np.asarray(approx, dtype=np.float64).reshape(-1, 2)
+    if closed and len(vertices) < 3:
+        return vertices, False
+    return vertices, closed
+
+
+def _refine(curve: "_Curve", path: _Path, tolerance: float) -> "_Curve":
+    """The curve, simplified again from the path's own pixels to a finer tolerance.
+
+    Straight pieces and curves are told apart on a polyline simplified to the whole
+    permitted deviation, so that a pixel's wobble does not break a straight line in two. A
+    chain must stay within that deviation of the true edge, and the path is itself only
+    known to about a pixel, so the chain is cut again, more finely, between the same ends.
+    """
+    points = path.points
+    if curve.closed:
+        vertices, closed = _simplify(points, tolerance, True)
+        return _Curve(np.vstack([vertices, vertices[:1]]), True) if closed else curve
+    index = {(int(x), int(y)): i for i, (x, y) in enumerate(points.tolist())}
+    start = index.get((round(curve.vertices[0][0]), round(curve.vertices[0][1])))
+    stop = index.get((round(curve.vertices[-1][0]), round(curve.vertices[-1][1])))
+    if start is None or stop is None:
+        return curve
+    if start < stop:
+        between = points[start : stop + 1]
+    elif path.closed:
+        between = np.vstack([points[start:], points[: stop + 1]])
+    else:
+        return curve
+    vertices, _ = _simplify(between, tolerance, False)
+    return _Curve(vertices, False) if len(vertices) >= 3 else curve
+
+
+# ------------------------------------------------- step 4: straight pieces and chains
+
+
+@dataclass(frozen=True)
+class _Curve:
+    vertices: _Floats
+    """Shape (n, 2), in window pixels: member ``i`` runs from vertex ``i`` to vertex
+    ``i + 1``, so neighbours share an end exactly. A closed curve repeats its first vertex
+    as its last."""
+    closed: bool
+
+
+def _split_runs(
+    vertices: _Floats, closed: bool, smooth_limit: float
+) -> tuple[list[_Floats], list[_Curve]]:
+    """Split a polyline into straight pieces, each shape (2, 2), and curves.
+
+    A vertex is smooth when both pieces meeting there are short for the angle they turn
+    through, as the chords of a simplified curve are and the sides of a corner are not. A
+    run of pieces joined by smooth vertices that all turn the same way is a curve. Every
+    other piece is straight.
+    """
+    count = len(vertices)
+    if count < 2:
+        return [], []
+    ring = np.vstack([vertices, vertices[:1]]) if closed else vertices
+    steps = np.diff(ring, axis=0)
+    lengths = np.hypot(steps[:, 0], steps[:, 1])
+    pieces = len(steps)
+
+    # joint[i] describes the vertex where piece i ends and piece i + 1 begins.
+    following = np.roll(steps, -1, axis=0)
+    turn = np.arctan2(
+        steps[:, 0] * following[:, 1] - steps[:, 1] * following[:, 0],
+        steps[:, 0] * following[:, 0] + steps[:, 1] * following[:, 1],
+    )
+    longer = np.maximum(lengths, np.roll(lengths, -1))
+    smooth = (longer * np.abs(turn) <= smooth_limit) & (
+        np.abs(turn) >= math.radians(config.MERGE_ANGLE_TOLERANCE_DEG)
+    )
+    side = np.sign(turn)
+    # A joint links its two pieces when it is smooth and turns the way the joint before it
+    # did, or the joint before it is not smooth.
+    before_smooth, before_side = np.roll(smooth, 1), np.roll(side, 1)
+    if not closed:
+        smooth[-1] = False
+        before_smooth[0] = False
+    links = smooth & (~before_smooth | (before_side == side))
+
+    if closed and links.all():
+        return _as_run(ring, lengths, turn[:-1] if pieces > 1 else turn, True)
+    start = 0
+    if closed:
+        # Begin with the piece after a joint that does not link, so no run wraps round.
+        start = (int(np.argmin(links)) + 1) % pieces
+    order = [(start + i) % pieces for i in range(pieces)]
+
+    straight: list[_Floats] = []
+    curves: list[_Curve] = []
+    run = [order[0]]
+    for piece in order[1:]:
+        if links[run[-1]]:
+            run.append(piece)
+            continue
+        _close_run(run, ring, lengths, turn, straight, curves)
+        run = [piece]
+    _close_run(run, ring, lengths, turn, straight, curves)
+    return straight, curves
+
+
+def _close_run(
+    run: list[int],
+    ring: _Floats,
+    lengths: _Floats,
+    turn: _Floats,
+    straight: list[_Floats],
+    curves: list[_Curve],
+) -> None:
+    points = np.vstack([ring[run], ring[run[-1] + 1 : run[-1] + 2]])
+    pieces, runs = _as_run(points, lengths[run], turn[run[:-1]], False)
+    straight.extend(pieces)
+    curves.extend(runs)
+
+
+def _as_run(
+    points: _Floats, lengths: _Floats, turns: _Floats, closed: bool
+) -> tuple[list[_Floats], list[_Curve]]:
+    """A run of linked pieces as one curve, or as straight pieces when it is a single piece
+    or barely turns."""
+    usable = lengths > 0
+    if len(lengths) >= 2 and usable.all() and float(np.abs(turns).sum()) >= _MIN_CHAIN_TURN:
+        return [], [_Curve(points, closed)]
+    return [points[i : i + 2] for i in range(len(lengths)) if usable[i]], []
+
+
+# -------------------------------------------------- step 5b: fragments of one line
+
+
+def _as_segments(pieces: list[_Floats]) -> _Floats:
+    """Straight pieces as rows (ax, ay, bx, by)."""
+    if not pieces:
+        return np.zeros((0, 4), dtype=np.float64)
+    return np.asarray(pieces, dtype=np.float64).reshape(-1, 4)
+
+
+def _orient(segments: _Floats) -> _Floats:
+    """Each segment with its ends in order: the smaller x first, then the smaller y."""
+    swap = (segments[:, 0] > segments[:, 2]) | (
+        (segments[:, 0] == segments[:, 2]) & (segments[:, 1] > segments[:, 3])
+    )
+    result = segments.copy()
+    result[swap] = segments[swap][:, [2, 3, 0, 1]]
+    return result
+
+
+def _merge_collinear(segments: _Floats, *, offset: float, gap: float, angle: float) -> _Floats:
+    """Segments that lie on one line and overlap or nearly touch, as one segment each.
+
+    Two segments are on one line when their directions differ by at most ``angle`` (radians,
+    with allowance for a short segment's ends each being a pixel out), and both ends of the
+    shorter lie within ``offset`` of the longer one's line. They join when the gap between
+    them along that line is at most ``gap``. Repeated until nothing more joins, so a
+    fragment that bridges two others brings all three together.
+    """
+    current = _orient(segments)
+    while True:
+        merged = _merge_pass(current, offset, gap, angle)
+        if len(merged) == len(current):
+            return merged
+        current = merged
+
+
+def _merge_pass(segments: _Floats, offset: float, gap: float, angle: float) -> _Floats:
+    count = len(segments)
+    if count < 2:
+        return segments
+    delta = segments[:, 2:] - segments[:, :2]
+    lengths = np.hypot(delta[:, 0], delta[:, 1])
+    # Longest first, so the longest piece of a line decides where the line is; ties by
+    # position, so the result does not depend on the order found.
+    order = np.lexsort(
+        (segments[:, 3], segments[:, 2], segments[:, 1], segments[:, 0], -lengths)
+    ).tolist()
+
+    origin = np.zeros((count, 2))
+    direction = np.zeros((count, 2))
+    low = np.zeros(count)
+    high = np.zeros(count)
+    groups: list[list[int]] = []
+    for index in order:
+        a, b = segments[index, :2], segments[index, 2:]
+        length = float(lengths[index])
+        if length <= 0:
+            continue
+        unit = delta[index] / length
+        n = len(groups)
+        if n:
+            d = direction[:n]
+            from_a, from_b = a - origin[:n], b - origin[:n]
+            limit = math.sin(min(math.pi / 2, angle + math.atan2(1.5, length)))
+            parallel = np.abs(d[:, 0] * unit[1] - d[:, 1] * unit[0]) <= limit
+            near = (np.abs(d[:, 0] * from_a[:, 1] - d[:, 1] * from_a[:, 0]) <= offset) & (
+                np.abs(d[:, 0] * from_b[:, 1] - d[:, 1] * from_b[:, 0]) <= offset
+            )
+            along_a = d[:, 0] * from_a[:, 0] + d[:, 1] * from_a[:, 1]
+            along_b = d[:, 0] * from_b[:, 0] + d[:, 1] * from_b[:, 1]
+            first, last = np.minimum(along_a, along_b), np.maximum(along_a, along_b)
+            touching = (first <= high[:n] + gap) & (last >= low[:n] - gap)
+            found = np.flatnonzero(parallel & near & touching)
+            if len(found):
+                group = int(found[0])
+                groups[group].append(index)
+                low[group] = min(low[group], float(first[group]))
+                high[group] = max(high[group], float(last[group]))
+                continue
+        origin[n], direction[n], low[n], high[n] = a, unit, 0.0, length
+        groups.append([index])
+
+    merged = [
+        segments[group[0]] if len(group) == 1 else _fit_line(segments[group], lengths[group])
+        for group in groups
+    ]
+    return _orient(np.asarray(merged, dtype=np.float64).reshape(-1, 4))
+
+
+def _fit_line(segments: _Floats, lengths: _Floats) -> _Floats:
+    """One segment through several on the same line: the line that best fits their ends,
+    each weighted by its segment's length, as far as the outermost ends reach."""
+    ends = segments.reshape(-1, 2)
+    weights = np.repeat(lengths, 2)
+    centre = (ends * weights[:, np.newaxis]).sum(axis=0) / weights.sum()
+    offsets = ends - centre
+    spread = (offsets * weights[:, np.newaxis]).T @ offsets
+    axis = np.linalg.eigh(spread)[1][:, -1]
+    along = offsets @ axis
+    return np.concatenate([centre + along.min() * axis, centre + along.max() * axis])
+
+
+# -------------------------------------------------------------------- step 6: strength
+
+
+class _Sampler:
+    """Measures how strongly segments stand out, by comparing the image on their two sides.
+
+    A wall separates two different surfaces; a grid line or a mark in a texture has the same
+    surface on both sides (research.md R6). So the main measure, ``step``, is the difference
+    between the mean colour of a band on the left of the segment and of a band on its right.
+    The difference is signed and averaged along the segment before its size is taken, so
+    texture, whose differences point every way, cancels, and a real border does not.
+    ``ridge`` is how far the colour on the segment itself is from the mean of its two sides:
+    nothing on a border, large on a drawn line. It counts for less.
+    """
+
+    def __init__(self, pixels: _Bytes, cell: float) -> None:
+        band = max(3, round(_BAND_WIDTH * cell) | 1)
+        sigma = _blur_sigma(cell)
+        self._sides = np.asarray(cv2.blur(pixels, (band, band)), dtype=np.float64)
+        self._centre = np.asarray(
+            cv2.GaussianBlur(pixels, (0, 0), sigmaX=sigma, sigmaY=sigma), dtype=np.float64
+        )
+        self._reach = (_BAND_NEAR + _BAND_WIDTH / 2) * cell
+        self._height, self._width = pixels.shape[:2]
+
+    def measure(self, segments: _Floats) -> tuple[_Floats, _Floats, _Floats]:
+        """For each segment (ax, ay, bx, by): the sum over its samples of left minus right,
+        the sum of centre minus the mean of the sides, each shape (n, 3), and the number of
+        samples. Sums, so that a chain's members can be added together."""
+        count = len(segments)
+        if count == 0:
+            return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
+        a, delta = segments[:, :2], segments[:, 2:] - segments[:, :2]
+        lengths = np.maximum(np.hypot(delta[:, 0], delta[:, 1]), _EPSILON)
+        samples = np.maximum(3, np.ceil(lengths / _SAMPLE_STEP_PX)).astype(np.int64)
+        starts = np.concatenate(([0], np.cumsum(samples)[:-1]))
+        owner = np.repeat(np.arange(count), samples)
+        position = (np.arange(int(samples.sum())) - starts[owner] + 0.5) / samples[owner]
+        points = a[owner] + position[:, np.newaxis] * delta[owner]
+        normal = (np.stack([-delta[:, 1], delta[:, 0]], axis=1) / lengths[:, np.newaxis])[owner]
+        left = self._read(self._sides, points + self._reach * normal)
+        right = self._read(self._sides, points - self._reach * normal)
+        centre = self._read(self._centre, points)
+        step = np.add.reduceat(left - right, starts, axis=0)
+        ridge = np.add.reduceat(centre - (left + right) / 2, starts, axis=0)
+        return step, ridge, samples.astype(np.float64)
+
+    def _read(self, source: _Floats, points: _Floats) -> _Floats:
+        xs = np.clip(np.rint(points[:, 0]), 0, self._width - 1).astype(np.int64)
+        ys = np.clip(np.rint(points[:, 1]), 0, self._height - 1).astype(np.int64)
+        return source[ys, xs]
+
+
+def _strength(step: _Floats, ridge: _Floats, samples: float, length_cells: float) -> float:
+    """Between 0 and 1: how strongly the two sides differ, scaled so that a longer candidate
+    outranks a shorter one of the same contrast."""
+    border = float(np.hypot.reduce(step / samples)) / _COLOUR_RANGE
+    line = float(np.hypot.reduce(ridge / samples)) / _COLOUR_RANGE
+    contrast = min(1.0, max(border, _RIDGE_WEIGHT * line))
+    return coords.round_cells(contrast * length_cells / (length_cells + _LENGTH_SCALE))
+
+
+# ------------------------------------------------------------ step 6: units and ranking
+
+type _Ends = tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class _Unit:
+    """What is ranked and cut as a whole: one straight candidate, or one chain."""
+
+    strength: float
+    members: tuple[_Ends, ...]
+    """Each member's ends in cells, rounded: (ax, ay, bx, by)."""
+    member_strengths: tuple[float, ...]
+    chain: bool
+    closed: bool
+
+
+def _to_cells(points: _Floats, window: _Window, grid: Grid) -> list[tuple[float, float]]:
+    return [
+        coords.round_cells_pair(
+            coords.px_to_cells((float(x) + window.x0, float(y) + window.y0), grid)
+        )
+        for x, y in points.tolist()
+    ]
+
+
+def _length(ends: _Ends) -> float:
+    return math.hypot(ends[2] - ends[0], ends[3] - ends[1])
+
+
+def _straight_units(
+    segments: _Floats, sampler: _Sampler, window: _Window, grid: Grid, min_length: float
+) -> list[_Unit]:
+    step, ridge, samples = sampler.measure(segments)
+    units: dict[_Ends, _Unit] = {}
+    for index in range(len(segments)):
+        a, b = sorted(_to_cells(segments[index].reshape(2, 2), window, grid))
+        ends = (*a, *b)
+        length = _length(ends)
+        if length < min_length or length == 0 or ends in units:
+            continue
+        strength = _strength(step[index], ridge[index], float(samples[index]), length)
+        units[ends] = _Unit(strength, (ends,), (strength,), chain=False, closed=False)
+    return list(units.values())
+
+
+def _chain_units(
+    curves: list[_Curve],
+    sampler: _Sampler,
+    window: _Window,
+    grid: Grid,
+    min_length: float,
+    duplicate_px: float,
+) -> list[_Unit]:
+    scored: list[tuple[_Unit, _Curve]] = []
+    for curve in curves:
+        corners = _to_cells(curve.vertices, window, grid)
+        members = tuple((*a, *b) for a, b in itertools.pairwise(corners) if a != b)
+        total = sum(_length(ends) for ends in members)
+        if len(members) < 2 or len(members) != len(corners) - 1 or total < min_length:
+            continue
+        segments = np.hstack([curve.vertices[:-1], curve.vertices[1:]])
+        step, ridge, samples = sampler.measure(segments)
+        strengths = tuple(
+            _strength(step[i], ridge[i], float(samples[i]), _length(ends))
+            for i, ends in enumerate(members)
+        )
+        strength = _strength(step.sum(axis=0), ridge.sum(axis=0), float(samples.sum()), total)
+        scored.append((_Unit(strength, members, strengths, chain=True, closed=curve.closed), curve))
+    return _drop_covered_chains(scored, window, duplicate_px)
+
+
+def _drop_covered_chains(
+    scored: list[tuple[_Unit, _Curve]], window: _Window, duplicate_px: float
+) -> list[_Unit]:
+    """Chains, without any that runs its whole length along a stronger one: the same edge
+    found twice (step 5)."""
+    covered = np.zeros(window.inside.shape, dtype=np.uint8)
+    height, width = covered.shape
+    thickness = 2 * max(1, round(duplicate_px)) + 1
+    kept: list[_Unit] = []
+    for unit, curve in sorted(scored, key=lambda pair: _rank_key(pair[0])):
+        along = np.vstack([curve.vertices, (curve.vertices[:-1] + curve.vertices[1:]) / 2])
+        xs = np.clip(np.rint(along[:, 0]), 0, width - 1).astype(np.int64)
+        ys = np.clip(np.rint(along[:, 1]), 0, height - 1).astype(np.int64)
+        if covered[ys, xs].all():
+            continue
+        outline = np.rint(curve.vertices).astype(np.int32).reshape(-1, 1, 2)
+        cv2.polylines(covered, [outline], False, 1, thickness=thickness)
+        kept.append(unit)
+    return kept
+
+
+def _rank_key(unit: _Unit) -> tuple[float, tuple[_Ends, ...]]:
+    return (-unit.strength, unit.members)
+
+
+def _rank(units: list[_Unit]) -> list[_Unit]:
+    """Strongest first; equal strengths in order of position, so the order is always the
+    same."""
+    return sorted(units, key=_rank_key)
+
+
+def _cut(ranked: list[_Unit], max_candidates: int) -> list[_Unit]:
+    """The strongest units holding at most ``max_candidates`` candidates between them. A
+    chain that does not fit in what is left is left out whole (FR-048), and weaker units
+    that do fit follow."""
+    kept: list[_Unit] = []
+    used = 0
+    for unit in ranked:
+        if used + len(unit.members) <= max_candidates:
+            kept.append(unit)
+            used += len(unit.members)
+    return kept
+
+
+# --------------------------------------------------------------- identifiers and output
+
+
+def _digest(prefix: str, text: str, taken: set[str]) -> str:
+    """``prefix`` and 8 hexadecimal digits of the SHA-256 of ``text``. Should two texts in
+    one result ever share those digits, the later one is hashed again with a counter, so
+    identifiers stay unique within a result (FR-026)."""
+    attempt = 0
+    while True:
+        salted = text if attempt == 0 else f"{text}#{attempt}"
+        identifier = prefix + hashlib.sha256(salted.encode("ascii")).hexdigest()[:8]
+        if identifier not in taken:
+            taken.add(identifier)
+            return identifier
+        attempt += 1
+
+
+def _output(units: list[_Unit], total_found: int) -> DetectSegmentsOutput:
+    """Units as candidates and chains, with identifiers derived from their content
+    (data-model.md "Identifier rules")."""
+    decimals = config.ROUND_CELLS_DECIMALS
+    taken: set[str] = set()
+    candidates: list[Candidate] = []
+    chains: list[Chain] = []
+    for unit in units:
+        member_ids = [
+            _digest("c-", ",".join(f"{value:.{decimals}f}" for value in ends), taken)
+            for ends in unit.members
+        ]
+        chain_id = _digest("ch-", ",".join(member_ids), taken) if unit.chain else None
+        for index, (ends, strength, member_id) in enumerate(
+            zip(unit.members, unit.member_strengths, member_ids, strict=True)
+        ):
+            candidates.append(
+                Candidate(
+                    id=member_id,
+                    a=GridPoint(x=ends[0], y=ends[1]),
+                    b=GridPoint(x=ends[2], y=ends[3]),
+                    strength=strength,
+                    chain_id=chain_id,
+                    chain_index=index if unit.chain else None,
+                )
+            )
+        if chain_id is not None:
+            chains.append(
+                Chain(
+                    id=chain_id,
+                    strength=unit.strength,
+                    closed=unit.closed,
+                    candidate_ids=member_ids,
+                )
+            )
+    return DetectSegmentsOutput(
+        candidates=candidates,
+        chains=chains,
+        truncated=total_found > len(candidates),
+        total_found=total_found,
+    )
