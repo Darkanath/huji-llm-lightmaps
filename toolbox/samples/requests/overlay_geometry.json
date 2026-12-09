@@ -1,0 +1,24 @@
+{
+  "image_id": "img-ab7fb74f8040aac1",
+  "grid": {
+    "cell_size_px": 70,
+    "origin_px": {"x_px": 0, "y_px": 0},
+    "source": "given",
+    "confirmed": true
+  },
+  "geometry": {
+    "unit": "grid",
+    "walls": [
+      {"id": "w-north", "a": {"x": 8, "y": 8}, "b": {"x": 14, "y": 8}},
+      {"id": "w-west", "a": {"x": 8, "y": 8}, "b": {"x": 8, "y": 12}}
+    ],
+    "doors": [
+      {"id": "d-hall", "a": {"x": 11, "y": 12}, "b": {"x": 12, "y": 12}, "state": "closed"}
+    ],
+    "lights": [
+      {"id": "l-hearth", "position": {"x": 11, "y": 10}, "range": 4, "color": "#ffcc88", "intensity": 1}
+    ]
+  },
+  "region": {"x_px": 490, "y_px": 490, "width_px": 560, "height_px": 420},
+  "scale": 1.5
+}

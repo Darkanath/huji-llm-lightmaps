@@ -1,0 +1,33 @@
+"""The ``crop_region`` tool: its agent-facing description and its ``run`` function."""
+
+from pathlib import Path
+from typing import Final
+
+from toolbox.core import image as core
+from toolbox.models import CropRegionInput, CropRegionOutput
+from toolbox.store.images import ImageStore
+
+DESCRIPTION: Final = (
+    "Cut a rectangle out of the map and return it as a new image, optionally enlarged. Use it "
+    "to look closely at one part of the map when detail is too small to judge on the whole "
+    "image. Returns the new image's identifier, the map region it shows and its scale, so a "
+    "position in the crop can be related back to the map."
+)
+INPUT: Final = CropRegionInput
+OUTPUT: Final = CropRegionOutput
+WRITES_TO_STORE: Final = True
+
+
+def run(request: CropRegionInput, root: Path) -> CropRegionOutput:
+    """Load the map from the store under ``root``, crop it, store the crop."""
+    store = ImageStore(root)
+    source = core.decode(store.get(request.image_id).data)
+    cropped = core.crop(source, request.region, request.scale)
+    height, width = cropped.shape[:2]
+    return CropRegionOutput(
+        image_id=store.put(core.encode_png(cropped)),
+        width_px=width,
+        height_px=height,
+        region=request.region,
+        scale=request.scale,
+    )

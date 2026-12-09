@@ -140,13 +140,13 @@ and a known geometry set and check each element's position, colour and label.
 `toolbox/src/toolbox/tools/{crop_region,overlay_grid,overlay_geometry}.py`,
 `toolbox/tests/unit/image/`.
 
-- [ ] T029 [P] [US4] Write `toolbox/tests/unit/image/test_crop_region.py`: returned pixels equal the region; enlargement by `scale`; result states region and scale (FR-014); `region_out_of_bounds` states the image size; `output_too_large` states the largest scale allowed; the original is unchanged (FR-009); same request gives the same image identifier
-- [ ] T030 [US4] Implement `crop_region` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/crop_region.py`, including the deterministic PNG encoding that the other image tools reuse
-- [ ] T031 [P] [US4] Write `toolbox/tests/unit/image/test_overlay_grid.py`: lines fall at `origin + n × cell size` for whole and fractional data-model.md `Grid.cell_size_px`; lines are visible on a light and on a dark map (FR-015); optional region and scale (FR-018); `lines_drawn`; a grid of each data-model.md `Grid.source` (given, detected, estimated), confirmed or not, is drawn the same way (FR-051)
-- [ ] T032 [US4] Implement `overlay_grid` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/overlay_grid.py`, drawing from data-model.md `Grid.cell_size_px` and `Grid.origin_px`
-- [ ] T033 [P] [US4] Write `toolbox/tests/unit/image/test_overlay_geometry.py`: each wall, door and light is drawn at its position; three distinct fixed colours reported in `legend`; every identifier drawn exactly as supplied (FR-017); a region shows only items inside it and lists them in `drawn_ids`; `duplicate_id`
-- [ ] T034 [US4] Implement `overlay_geometry` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/overlay_geometry.py`
-- [ ] T035 [US4] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T029 [P] [US4] Write `toolbox/tests/unit/image/test_crop_region.py`: returned pixels equal the region; enlargement by `scale`; result states region and scale (FR-014); `region_out_of_bounds` states the image size; `output_too_large` states the largest scale allowed; the original is unchanged (FR-009); same request gives the same image identifier
+- [X] T030 [US4] Implement `crop_region` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/crop_region.py`, including the deterministic PNG encoding that the other image tools reuse
+- [X] T031 [P] [US4] Write `toolbox/tests/unit/image/test_overlay_grid.py`: lines fall at `origin + n × cell size` for whole and fractional data-model.md `Grid.cell_size_px`; lines are visible on a light and on a dark map (FR-015); optional region and scale (FR-018); `lines_drawn`; a grid of each data-model.md `Grid.source` (given, detected, estimated), confirmed or not, is drawn the same way (FR-051)
+- [X] T032 [US4] Implement `overlay_grid` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/overlay_grid.py`, drawing from data-model.md `Grid.cell_size_px` and `Grid.origin_px`
+- [X] T033 [P] [US4] Write `toolbox/tests/unit/image/test_overlay_geometry.py`: each wall, door and light is drawn at its position; three distinct fixed colours reported in `legend`; every identifier drawn exactly as supplied (FR-017); a region shows only items inside it and lists them in `drawn_ids`; `duplicate_id`
+- [X] T034 [US4] Implement `overlay_geometry` in `toolbox/src/toolbox/core/image.py` and `toolbox/src/toolbox/tools/overlay_geometry.py`
+- [X] T035 [US4] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 **Checkpoint**: Image tools work through their `run` functions against a temporary store.
 
