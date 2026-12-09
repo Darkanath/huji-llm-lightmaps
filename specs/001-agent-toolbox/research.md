@@ -196,9 +196,10 @@ the sample maps were measured once, afterwards, and nothing was changed to fit t
 - **Offset** (step 5): the profile folded at the cell size, and the centre of mass around its
   highest point.
 
-*Decisions.* A candidate is proposed when its periodicity is at least 0.2. It is marked
-`detected` when its line coverage is at least 2/3 and `estimated` otherwise. Both constants
-were fixed before the sample maps were measured.
+*Decisions.* A candidate is proposed when its periodicity reaches a floor. It is marked
+`detected` when its line coverage reaches a threshold and `estimated` otherwise. The two
+constants were first fixed on generated images, at 0.2 and 2/3, before the sample maps were
+measured; the project owner then set them to 0.15 and 0.6 (see below).
 
 *Step 7 differs from its wording above.* Step 7 says "below a confidence floor". FR-061
 forbids any behaviour that depends on a confidence value, so the floor is on periodicity, a
@@ -239,16 +240,31 @@ constants and checks that the same grids, sources and `found` come back.
   0.09, well under the floor. SC-004 (c) accepts a floor-pattern proposal as correct but
   does not require one, so no clause is broken, but an estimate that was available is lost.
 
-*Open for the project owner.* Whether to move either constant is not decided here, because
-moving them now would be fitting four maps. On these six maps a line-coverage threshold of
-0.6 and a periodicity floor of 0.15 would agree with every label and still return "no grid
-found" for the gridless tavern. Bringing back the tavern's floor-pattern estimate has
-almost no margin: its periodicity is 0.08 to 0.10, and on the generated gridless images the
-highest periodicity that is not a true cell size is 0.07. Six maps from one tool, all at 70
-pixels, cannot show whether any of these values hold elsewhere.
+*Decided by the project owner* (2026-12-09, after seeing the table above): the line-coverage
+threshold is 0.6 and the periodicity floor is 0.15. The table shows the measurement made
+with the earlier values (2/3 and 0.2), which is why the decision was needed. With the new
+values:
 
-*SC-003 on the samples*: 3 of the 4 drawn-grid maps have the right size and offset on top
-(75%, under the 90% asked). On the 39 generated images with a drawn grid: 39 of 39.
+| Map | Result | Against its label |
+|-----|--------|-------------------|
+| `castle_map` | 70.005, detected, confidence 0.318 | Matches |
+| `mine_map` | 69.994, detected, confidence 0.158 | Matches |
+| `tavern_map_grid` | 69.988, detected, confidence 0.325 | Matches |
+| `tavern_map_grid_no_light` | 69.99, detected, confidence 0.396 | Matches |
+| `tavern_map_no_grid` | No grid found | No clause of SC-004 broken |
+| `tavern_map_no_grid_no_light` | No grid found | No clause of SC-004 broken |
+
+The margins are small and come from six maps made in one tool at one cell size: the mine's
+periodicity (0.197) is 0.047 above the floor, and the lowest drawn-grid coverage (0.65) is
+0.05 above the threshold. A grid of half the true size scores about 0.5 to 0.58 on
+coverage, so the threshold of 0.6 has little room below it either. The tavern's floor
+pattern (periodicity 0.08 to 0.10) is still not proposed; lowering the floor far enough to
+bring it back would leave almost no margin over the generated gridless images, whose highest
+periodicity that is not a true cell size is 0.07. These values should be measured again when
+maps from other tools and at other cell sizes are added.
+
+*SC-003 on the samples*: 4 of the 4 drawn-grid maps have the right size and offset on top
+(3 of 4 before the owner's decision). On the 39 generated images with a drawn grid: 39 of 39.
 
 *SC-004 clause (b)*: **0 of the 20 labelled maps it needs.** No sample map is labelled as
 having no drawn grid and no pattern at the cell size; the two gridless samples are both the
@@ -259,7 +275,7 @@ toward the 20. SC-004 stays provisional.
 
 *Known limits.* A tiled floor whose joints cover the whole map cannot be told from a drawn
 grid and is marked `detected`. A drawn grid whose lines are wider than about a tenth of a
-cell, or hidden over more than a third of their length, is marked `estimated`. Cell sizes
+cell, or hidden over more than two fifths of their length, is marked `estimated`. Cell sizes
 under 12 or over 300 pixels, or of which fewer than three fit across the image, are not
 looked for.
 

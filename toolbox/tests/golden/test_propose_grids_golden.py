@@ -28,20 +28,9 @@ MAP_ORIGIN_PX: Final = (0.0, 0.0)
 """Every sample map's grid starts at its top-left corner (samples/maps/README.md)."""
 MAPS_NEEDED_FOR_CLAUSE_B: Final = 20
 
-KNOWN_DISAGREEMENTS: Final = {
-    ("size", "mine_map"): (
-        "no grid found: periodicity at 70 px is 0.47 across but 0.197 down, under the 0.2 floor"
-    ),
-    ("source", "mine_map"): "no grid found, so nothing is marked detected",
-    ("source", "tavern_map_grid"): (
-        "right size, marked estimated: line coverage 0.65 across, under the 2/3 needed"
-    ),
-    ("source", "tavern_map_grid_no_light"): (
-        "right size, marked estimated: line coverage 0.66 across, under the 2/3 needed"
-    ),
-}
-"""Where the detector disagrees with a label (measured 2026-12-09, research.md R5). The
-labels were not changed and the detector was not tuned to the samples."""
+KNOWN_DISAGREEMENTS: Final[dict[tuple[str, str], str]] = {}
+"""Where the detector disagrees with a label: (check, map name) to the reason. Empty since
+the project owner set the two thresholds on 2026-12-09 (research.md R5)."""
 
 
 @pytest.fixture

@@ -69,9 +69,10 @@ _DIVISORS: Final = (2, 3, 5, 7)
 _MAX_MULTIPLES: Final = 12
 _MIN_LAG_PX: Final = 8.0
 """Autocorrelation below this lag shows the width of single lines, not their spacing."""
-_PERIODICITY_FLOOR: Final = 0.2
+_PERIODICITY_FLOOR: Final = 0.15
 """Step 7. A candidate is proposed when its periodicity is at least this on both axes. This
-is a floor on a measurement of the image, not on the confidence."""
+is a floor on a measurement of the image, not on the confidence. Set by the project owner on
+2026-12-09 from the sample maps (research.md R5)."""
 _SAME_SIZE: Final = 0.01
 """Two candidates closer than this fraction of the cell size are one candidate."""
 
@@ -88,10 +89,11 @@ _STROKE_RANK: Final = 0.9
 places beside the line do."""
 _STROKE_MIN_LEVELS: Final = 1.0
 """Line coverage: and by at least this many grey levels (of 255)."""
-_DRAWN_COVERAGE: Final = 2.0 / 3.0
+_DRAWN_COVERAGE: Final = 0.6
 """A grid is "detected" when a stroke is present along at least this share of its lines'
 length, on both axes. A grid of half the true size has every other line missing and reaches
-only a half; a tiled floor reaches the share of the map the floor covers."""
+little more than a half; a tiled floor reaches the share of the map the floor covers. Set by
+the project owner on 2026-12-09 from the sample maps (research.md R5)."""
 
 _PATTERN_WEIGHT: Final = 0.4
 """Confidence: the share of a candidate's periodicity that counts when no line is drawn."""
