@@ -209,8 +209,8 @@ combining depends on. Then clipping and translating. Combining last.
 
 ### Merging and joining (US5)
 
-- [ ] T049 [P] [US5] Write `toolbox/tests/unit/geometry/test_merge_segments.py` and `toolbox/tests/property/test_merge_segments_properties.py`: collinear overlapping and nearly touching walls become one; close but not collinear walls are untouched; the three tolerances and their defaults; a door is never merged into a wall (FR-036); the merged wall takes the smallest source identifier; provenance accounts for every input identifier; merging twice equals merging once; the result does not depend on input order; `duplicate_id`
-- [ ] T050 [US5] Implement `merge_segments` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/merge_segments.py`
+- [X] T049 [P] [US5] Write `toolbox/tests/unit/geometry/test_merge_segments.py` and `toolbox/tests/property/test_merge_segments_properties.py`: collinear overlapping and nearly touching walls become one; close but not collinear walls are untouched; the three tolerances and their defaults; a door is never merged into a wall (FR-036); the merged wall takes the smallest source identifier; provenance accounts for every input identifier; merging twice equals merging once; the result does not depend on input order; `duplicate_id`
+- [X] T050 [US5] Implement `merge_segments` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/merge_segments.py`
 - [ ] T051 [P] [US5] Write `toolbox/tests/unit/geometry/test_join_endpoints.py` and `toolbox/tests/property/test_join_endpoints_properties.py`: two ends meet where their lines cross and each wall keeps its direction; parallel walls meet at the midpoint; three or more ends meet at their average (FR-057); an end near the middle of another wall moves onto it (FR-030); chained ends join transitively; wall and door ends both take part; zero-length results are removed and reported; afterwards no two ends are closer than the tolerance without coinciding (SC-007); provenance complete; `duplicate_id`
 - [ ] T052 [US5] Implement `join_endpoints` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/join_endpoints.py`
 

@@ -14,7 +14,7 @@ import hashlib
 import itertools
 import math
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 import cv2
 import numpy as np
@@ -24,11 +24,27 @@ from toolbox import config
 from toolbox.core import coords
 from toolbox.core import image as images
 from toolbox.core.errors import CellSizeMissing
-from toolbox.models import Candidate, Chain, DetectSegmentsOutput, Grid, GridPoint, PixelRect
+from toolbox.models import (
+    Candidate,
+    Chain,
+    Derivation,
+    DetectSegmentsOutput,
+    Door,
+    GeometrySet,
+    Grid,
+    GridPoint,
+    Light,
+    MergeSegmentsOutput,
+    PixelRect,
+    Provenance,
+    Removal,
+    Wall,
+)
 
 type _Floats = NDArray[np.float64]
 type _Mask = NDArray[np.bool_]
 type _Bytes = NDArray[np.uint8]
+type _Point = tuple[float, float]
 
 _EPSILON: Final = 1e-9
 
@@ -894,4 +910,172 @@ def _output(units: list[_Unit], total_found: int) -> DetectSegmentsOutput:
         chains=chains,
         truncated=total_found > len(candidates),
         total_found=total_found,
+    )
+
+
+# ============================================================================== merging
+#
+# Works on the walls' own coordinates and emits no coordinate of its own: a merged wall runs
+# between two ends the caller supplied. Nothing is rounded, so there is nothing a second merge
+# could see differently from the first.
+
+
+@dataclass
+class _Piece:
+    """A wall while it is being merged."""
+
+    id: str
+    a: _Point
+    b: _Point
+    sources: list[str]
+
+
+def merge_segments(
+    geometry: GeometrySet,
+    gap_tolerance: float = config.MERGE_GAP_TOLERANCE,
+    offset_tolerance: float = config.MERGE_OFFSET_TOLERANCE,
+    angle_tolerance_deg: float = config.MERGE_ANGLE_TOLERANCE_DEG,
+) -> MergeSegmentsOutput:
+    """Walls that lie on one line and overlap or nearly touch, as one wall each (FR-028).
+
+    Two walls are on one line when their directions differ by at most ``angle_tolerance_deg``
+    and both ends of the shorter lie within ``offset_tolerance`` cells of the longer one's
+    line. They merge when, along that line, they overlap or the gap between them is at most
+    ``gap_tolerance`` cells. The merged wall runs between the two ends furthest apart, takes
+    the smallest of its sources' identifiers, compared as text, and points the way that
+    source did.
+
+    Walls merge two at a time until no two qualify, so a piece that bridges two others brings
+    all three together, while the pieces of a curve, each on one line with the next but not
+    with the whole, are not flattened into one wall. Walls are taken in order of identifier,
+    so the result does not depend on the order of the input, and merging a merged set changes
+    nothing.
+
+    Only walls merge, and only with walls: doors and lights are returned as given (FR-036).
+    Every list in the result is ordered by identifier. Provenance names, for every output
+    item, the input items it came from, and lists each wall merged away with the wall it went
+    into (FR-037).
+    """
+    sine = math.sin(math.radians(angle_tolerance_deg))
+    pieces = [
+        _Piece(wall.id, (wall.a.x, wall.a.y), (wall.b.x, wall.b.y), [wall.id])
+        for wall in sorted(geometry.walls, key=lambda wall: wall.id)
+    ]
+    merged_any = True
+    while merged_any:
+        merged_any = False
+        first = 0
+        while first < len(pieces):
+            # `pieces` is in identifier order, so `keeper` has the smallest identifier of
+            # any pair it forms with a later piece.
+            keeper = pieces[first]
+            index = first + 1
+            while index < len(pieces):
+                other = pieces[index]
+                if _on_one_line(keeper, other, gap_tolerance, offset_tolerance, sine):
+                    keeper.a, keeper.b = _span(keeper, other)
+                    keeper.sources.extend(other.sources)
+                    del pieces[index]
+                    merged_any = True
+                    index = first + 1
+                else:
+                    index += 1
+            first += 1
+
+    given = {wall.id: wall for wall in geometry.walls}
+    walls = [
+        given[piece.id]
+        if len(piece.sources) == 1
+        else Wall(id=piece.id, a=_grid_point(piece.a), b=_grid_point(piece.b))
+        for piece in pieces
+    ]
+    sources = {piece.id: sorted(piece.sources) for piece in pieces}
+    removed = [
+        Removal(id=source, kind="wall", reason="merged_into", into=piece.id)
+        for piece in pieces
+        for source in piece.sources
+        if source != piece.id
+    ]
+    return MergeSegmentsOutput(
+        geometry=_geometry_set(walls, geometry.doors, geometry.lights),
+        provenance=_provenance(
+            [
+                Derivation(
+                    id=wall.id,
+                    kind="wall",
+                    sources=sources[wall.id],
+                    change="merged" if len(sources[wall.id]) > 1 else "unchanged",
+                )
+                for wall in walls
+            ]
+            + [_unchanged(door.id, "door") for door in geometry.doors]
+            + [_unchanged(light.id, "light") for light in geometry.lights],
+            removed,
+        ),
+    )
+
+
+def _on_one_line(p: _Piece, q: _Piece, gap: float, offset: float, sine: float) -> bool:
+    """Whether two walls lie on one line and overlap or nearly touch. The answer is the same
+    whichever is given first: the longer decides where the line is, ties going by position."""
+    longer, shorter = sorted((p, q), key=_longest_first)
+    ax, ay = longer.a
+    dx, dy = longer.b[0] - ax, longer.b[1] - ay
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    ex, ey = shorter.b[0] - shorter.a[0], shorter.b[1] - shorter.a[1]
+    if abs(ux * ey - uy * ex) > (sine + _EPSILON) * math.hypot(ex, ey):
+        return False
+    along: list[float] = []
+    for x, y in (shorter.a, shorter.b):
+        if abs(ux * (y - ay) - uy * (x - ax)) > offset + _EPSILON:
+            return False
+        along.append(ux * (x - ax) + uy * (y - ay))
+    return min(along) <= length + gap + _EPSILON and max(along) >= -gap - _EPSILON
+
+
+def _longest_first(piece: _Piece) -> tuple[float, _Point, _Point]:
+    length = math.hypot(piece.b[0] - piece.a[0], piece.b[1] - piece.a[1])
+    return (-length, min(piece.a, piece.b), max(piece.a, piece.b))
+
+
+def _span(keeper: _Piece, other: _Piece) -> tuple[_Point, _Point]:
+    """The two of the walls' four ends that are furthest apart, pointing the way ``keeper``
+    does. Ties go to the pair that comes first by position."""
+    ends = sorted({keeper.a, keeper.b, other.a, other.b})
+    a, b = max(
+        itertools.combinations(ends, 2),
+        key=lambda pair: math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]),
+    )
+    forward = (b[0] - a[0]) * (keeper.b[0] - keeper.a[0]) + (b[1] - a[1]) * (
+        keeper.b[1] - keeper.a[1]
+    )
+    return (b, a) if forward < 0 else (a, b)
+
+
+# ------------------------------------------------- shared by the tools that change geometry
+
+
+def _grid_point(point: _Point) -> GridPoint:
+    return GridPoint(x=point[0], y=point[1])
+
+
+def _geometry_set(walls: list[Wall], doors: list[Door], lights: list[Light]) -> GeometrySet:
+    """A geometry set with every list ordered by identifier (research.md R10)."""
+    return GeometrySet(
+        walls=sorted(walls, key=lambda item: item.id),
+        doors=sorted(doors, key=lambda item: item.id),
+        lights=sorted(lights, key=lambda item: item.id),
+    )
+
+
+def _unchanged(item_id: str, kind: Literal["wall", "door", "light"]) -> Derivation:
+    return Derivation(id=item_id, kind=kind, sources=[item_id], change="unchanged")
+
+
+def _provenance(derived: list[Derivation], removed: list[Removal]) -> Provenance:
+    """Provenance with both lists ordered by identifier."""
+    return Provenance(
+        derived=sorted(derived, key=lambda entry: entry.id),
+        removed=sorted(removed, key=lambda entry: entry.id),
     )
