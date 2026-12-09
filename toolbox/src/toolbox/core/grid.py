@@ -8,6 +8,7 @@ always gives the same proposals in the same order (research.md R10).
 """
 
 import math
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -18,7 +19,17 @@ from numpy.typing import NDArray
 from toolbox import config
 from toolbox.core import coords
 from toolbox.core import image as images
-from toolbox.models import Grid, GridProposal, PixelPoint, ProposeGridsOutput
+from toolbox.models import (
+    ConvertPointsOutput,
+    Grid,
+    GridPoint,
+    GridProposal,
+    PixelPoint,
+    ProposeGridsOutput,
+    SnapPointsOutput,
+    SnapResult,
+    SnapTarget,
+)
 
 type _Floats = NDArray[np.float64]
 type _Pixels = NDArray[np.float32]
@@ -479,3 +490,91 @@ class _Strokes:
             present += int(np.count_nonzero(ridge[:, line] > needed))
             measured += ridge.shape[0]
         return present / measured if measured else 0.0
+
+
+# ====================================================================== point conversion
+
+
+def convert_points(
+    grid: Grid, from_unit: Literal["px", "grid"], points: Sequence[coords.Pair]
+) -> ConvertPointsOutput:
+    """The points in the other unit, in the same order (FR-021).
+
+    The conversion is the one in ``core.coords``; this function only picks the direction and
+    rounds each result once, to the output precision of its unit (research.md R10). The
+    grid's source and confirmation do not matter here: any grid converts (FR-051).
+    """
+    if from_unit == "px":
+        cells = [coords.round_cells_pair(coords.px_to_cells(p, grid)) for p in points]
+        return ConvertPointsOutput(unit="grid", points=cells)
+    pixels = [coords.round_px_pair(coords.cells_to_px(p, grid)) for p in points]
+    return ConvertPointsOutput(unit="px", points=pixels)
+
+
+# ====================================================================== snapping
+#
+# Every target lies on the half-cell lattice, in cells (owner's decision of 2026-12-09):
+#
+#   intersection   (n, m)
+#   edge           (n + 0.5, m) and (n, m + 0.5): the midpoint of a cell side
+#   centre         (n + 0.5, m + 0.5)
+#
+# for whole n and m. Points are already in cells, so no grid is needed.
+
+_TIE_ORDER: Final[tuple[SnapTarget, ...]] = ("intersection", "edge", "centre")
+"""data-model.md "Rules by tool": a tie goes to the first kind here, then to the smaller x,
+then to the smaller y. Also the default: every kind is permitted."""
+_LATTICES: Final[dict[SnapTarget, tuple[tuple[float, float], ...]]] = {
+    "intersection": ((0.0, 0.0),),
+    "edge": ((0.5, 0.0), (0.0, 0.5)),
+    "centre": ((0.5, 0.5),),
+}
+"""Each kind's targets, as offsets from the whole-cell lattice."""
+
+
+def snap_points(
+    points: Sequence[GridPoint],
+    targets: Iterable[SnapTarget] = _TIE_ORDER,
+    tolerance: float = config.SNAP_TOLERANCE,
+) -> SnapPointsOutput:
+    """Each point moved onto the nearest permitted target, when one is within ``tolerance``
+    cells, a target exactly at the tolerance included (FR-022, FR-023).
+
+    One result per point, in input order, saying whether it moved, where to, onto what kind
+    of target and how far (FR-068). A point with nothing in range is returned exactly as given,
+    with ``snapped: false`` (FR-024). The order of ``targets`` does not matter.
+    """
+    permitted = set(targets)
+    kinds: list[SnapTarget] = [kind for kind in _TIE_ORDER if kind in permitted]
+    return SnapPointsOutput(results=[_snap(point, kinds, tolerance) for point in points])
+
+
+def _snap(point: GridPoint, kinds: list[SnapTarget], tolerance: float) -> SnapResult:
+    best: tuple[float, int, float, float] | None = None
+    for rank, kind in enumerate(kinds):
+        for x, y in _around(point, _LATTICES[kind]):
+            key = (math.hypot(point.x - x, point.y - y), rank, x, y)
+            if best is None or key < best:
+                best = key
+    if best is None or best[0] > tolerance:
+        return SnapResult(snapped=False, point=point, target=None, distance=0.0)
+    distance, rank, x, y = best
+    return SnapResult(
+        snapped=True,
+        point=GridPoint(x=coords.round_cells(x), y=coords.round_cells(y)),
+        target=kinds[rank],
+        distance=coords.round_cells(distance),
+    )
+
+
+def _around(
+    point: GridPoint, offsets: tuple[tuple[float, float], ...]
+) -> Iterable[tuple[float, float]]:
+    """The targets of one kind at the corners of the lattice cell holding ``point``. The
+    nearest target of that kind is among them, and so is every target tied with it."""
+    for ox, oy in offsets:
+        left = math.floor(point.x - ox) + ox
+        top = math.floor(point.y - oy) + oy
+        for x in (left, left + 1.0):
+            for y in (top, top + 1.0):
+                yield (x, y)

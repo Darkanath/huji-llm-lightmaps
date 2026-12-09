@@ -1,0 +1,22 @@
+"""The ``convert_points`` tool: its agent-facing description and its ``run`` function."""
+
+from pathlib import Path
+from typing import Final
+
+from toolbox.core import grid as core
+from toolbox.models import ConvertPointsInput, ConvertPointsOutput
+
+DESCRIPTION: Final = (
+    "Convert points between map pixels and grid cells, in either direction, for a given grid. "
+    "Use it whenever a position read from an image has to become grid coordinates, or the "
+    "reverse. Never do this arithmetic yourself. Returns the converted points in the same "
+    "order, labelled with their unit."
+)
+INPUT: Final = ConvertPointsInput
+OUTPUT: Final = ConvertPointsOutput
+WRITES_TO_STORE: Final = False
+
+
+def run(request: ConvertPointsInput, root: Path) -> ConvertPointsOutput:
+    """Convert the request's points. Nothing is read from or written to the store at ``root``."""
+    return core.convert_points(request.grid, request.from_unit, request.points)
