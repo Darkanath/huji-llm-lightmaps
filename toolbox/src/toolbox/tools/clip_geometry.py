@@ -1,0 +1,21 @@
+"""The ``clip_geometry`` tool: its agent-facing description and its ``run`` function."""
+
+from pathlib import Path
+from typing import Final
+
+from toolbox.core import geometry as core
+from toolbox.models import ClipGeometryInput, ClipGeometryOutput
+
+DESCRIPTION: Final = (
+    "Keep only the geometry inside a rectangle, cutting walls and doors that cross its edge "
+    "and dropping lights outside it. Use it to limit geometry to the area you are "
+    "responsible for. Returns the clipped geometry and which items were cut or removed."
+)
+INPUT: Final = ClipGeometryInput
+OUTPUT: Final = ClipGeometryOutput
+WRITES_TO_STORE: Final = False
+
+
+def run(request: ClipGeometryInput, root: Path) -> ClipGeometryOutput:
+    """Clip the request's geometry. Nothing is read from or written to the store at ``root``."""
+    return core.clip_geometry(request.geometry, request.area)

@@ -216,8 +216,8 @@ combining depends on. Then clipping and translating. Combining last.
 
 ### Areas (US6)
 
-- [ ] T053 [P] [US6] Write `toolbox/tests/unit/geometry/test_clip_geometry.py` and `toolbox/tests/property/test_clip_geometry_properties.py`: items inside are kept; walls and doors crossing the boundary are cut at it and keep their identifier; lights outside are removed; provenance lists what was cut and removed (FR-037); every output point lies inside the area; `duplicate_id`
-- [ ] T054 [US6] Implement `clip_geometry` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/clip_geometry.py`
+- [X] T053 [P] [US6] Write `toolbox/tests/unit/geometry/test_clip_geometry.py` and `toolbox/tests/property/test_clip_geometry_properties.py`: items inside are kept; walls and doors crossing the boundary are cut at it and keep their identifier; lights outside are removed; provenance lists what was cut and removed (FR-037); every output point lies inside the area; `duplicate_id`
+- [X] T054 [US6] Implement `clip_geometry` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/clip_geometry.py`
 - [ ] T055 [P] [US6] Write `toolbox/tests/unit/geometry/test_translate_geometry.py` and `toolbox/tests/property/test_translate_geometry_properties.py`: both directions; identifiers and kinds unchanged; `map_to_area` then `area_to_map` returns the input exactly
 - [ ] T056 [US6] Implement `translate_geometry` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/translate_geometry.py`
 - [ ] T057 [P] [US6] Write `toolbox/tests/unit/geometry/test_combine_areas.py` and `toolbox/tests/property/test_combine_areas_properties.py`: a wall continuing across a shared border becomes one wall (FR-034); a wall, door or light present in two overlapping areas is kept once, the smallest identifier surviving (FR-035); kinds never mix; provenance lists merges and removals; the result does not depend on the order of `areas`; identifiers repeated across areas give `duplicate_id`

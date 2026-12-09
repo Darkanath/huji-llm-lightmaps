@@ -27,12 +27,14 @@ from toolbox.core.errors import CellSizeMissing
 from toolbox.models import (
     Candidate,
     Chain,
+    ClipGeometryOutput,
     Derivation,
     DetectSegmentsOutput,
     Door,
     GeometrySet,
     Grid,
     GridPoint,
+    GridRect,
     JoinEndpointsOutput,
     Light,
     MergeSegmentsOutput,
@@ -1337,6 +1339,154 @@ def _nearest_on_segment(point: _Point, a: _Point, b: _Point) -> tuple[float, _Po
 def _drop_zero_length(ends: dict[str, list[_Point]]) -> None:
     for item_id in [item_id for item_id, (a, b) in ends.items() if a == b]:
         del ends[item_id]
+
+
+# --------------------------------------------------------------------------- clip_geometry
+#
+# The rectangle is closed: a point on its edge is inside. A wall or door is cut with the
+# Liang-Barsky method, which finds where along the item it enters and leaves the rectangle.
+# A rectangle cuts a segment into at most one piece, so the piece keeps the item's
+# identifier (data-model.md "Identifier rules"). A cut end gets the edge's own coordinate
+# exactly, and the other coordinate rounded and then held within the rectangle, so every
+# output point lies inside it however the rounding falls. An end that was inside is kept as
+# given, as is a coordinate that does not change along the item.
+
+type _Bounds = tuple[float, float, float, float]
+"""The area's left, top, right and bottom, in cells."""
+type _Edge = tuple[int, float]
+"""One edge of the area: the axis it fixes, 0 for x or 1 for y, and its coordinate there."""
+
+
+def clip_geometry(geometry: GeometrySet, area: GridRect) -> ClipGeometryOutput:
+    """Only the geometry inside ``area``, with walls and doors that cross its edge cut there
+    and lights outside it removed (FR-031).
+
+    The area is closed, so an item on its edge is inside. An item wholly inside is returned
+    exactly as given. A wall or door that crosses the edge is cut where it crosses, keeps its
+    identifier, its direction and, for a door, its state. One with no point inside is
+    removed as ``outside_area``; one left with no length, because it only meets the area at a
+    point or because its part inside is shorter than the output precision, is removed as
+    ``zero_length``. A light is kept, unchanged, when its position is inside; its range does
+    not count.
+
+    Walls stay walls and doors stay doors (FR-036). Every list in the result is ordered by
+    identifier, so it does not depend on the order of the input, and clipping a clipped set
+    changes nothing. Provenance gives every output item as ``unchanged`` or ``cut`` and every
+    removed item with its reason (FR-037).
+    """
+    bounds = (area.x, area.y, area.x + area.width, area.y + area.height)
+    walls: list[Wall] = []
+    doors: list[Door] = []
+    lights: list[Light] = []
+    derived: list[Derivation] = []
+    removed: list[Removal] = []
+    for item in [*geometry.walls, *geometry.doors]:
+        kind: Literal["wall", "door"] = "wall" if isinstance(item, Wall) else "door"
+        a, b = (item.a.x, item.a.y), (item.b.x, item.b.y)
+        piece = _clip_segment(a, b, bounds)
+        if piece is None or piece[0] == piece[1]:
+            reason = "outside_area" if piece is None else "zero_length"
+            removed.append(Removal(id=item.id, kind=kind, reason=reason))
+            continue
+        cut = piece != (a, b)
+        after = (
+            item.model_copy(update={"a": _grid_point(piece[0]), "b": _grid_point(piece[1])})
+            if cut
+            else item
+        )
+        if isinstance(after, Wall):
+            walls.append(after)
+        else:
+            doors.append(after)
+        derived.append(
+            Derivation(
+                id=item.id, kind=kind, sources=[item.id], change="cut" if cut else "unchanged"
+            )
+        )
+    for lamp in geometry.lights:
+        if _inside((lamp.position.x, lamp.position.y), bounds):
+            lights.append(lamp)
+            derived.append(_unchanged(lamp.id, "light"))
+        else:
+            removed.append(Removal(id=lamp.id, kind="light", reason="outside_area"))
+    return ClipGeometryOutput(
+        geometry=_geometry_set(walls, doors, lights),
+        provenance=_provenance(derived, removed),
+    )
+
+
+def _inside(point: _Point, bounds: _Bounds) -> bool:
+    left, top, right, bottom = bounds
+    return left <= point[0] <= right and top <= point[1] <= bottom
+
+
+def _clip_segment(a: _Point, b: _Point, bounds: _Bounds) -> tuple[_Point, _Point] | None:
+    """The part of the segment from ``a`` to ``b`` inside ``bounds``, in the same direction,
+    or None when no point of it is inside. The part may have no length."""
+    if _inside(a, bounds) and _inside(b, bounds):
+        return a, b
+    left, top, right, bottom = bounds
+    # Both ends beyond one edge: decided on the coordinates themselves, which is exact, as
+    # the parameters below are not when an end is beyond the edge by a tiny amount.
+    if (
+        max(a[0], b[0]) < left
+        or min(a[0], b[0]) > right
+        or max(a[1], b[1]) < top
+        or min(a[1], b[1]) > bottom
+    ):
+        return None
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    enter, leave = 0.0, 1.0
+    enter_edge: _Edge | None = None
+    leave_edge: _Edge | None = None
+    # Each edge as (rate at which the item moves towards outside it, room inside it at `a`).
+    for p, q, edge in (
+        (-dx, a[0] - left, (0, left)),
+        (dx, right - a[0], (0, right)),
+        (-dy, a[1] - top, (1, top)),
+        (dy, bottom - a[1], (1, bottom)),
+    ):
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        t = q / p
+        if p < 0 and t > enter:
+            enter, enter_edge = t, edge
+        elif p > 0 and t < leave:
+            leave, leave_edge = t, edge
+    if enter > leave:
+        return None
+    start = a if enter_edge is None else _on_edge(a, (dx, dy), enter, enter_edge, bounds)
+    end = b if leave_edge is None else _on_edge(a, (dx, dy), leave, leave_edge, bounds)
+    # An end kept as given can lie outside by less than the arithmetic above can see (its
+    # parameter comes out as exactly 0 or 1); it is pulled onto the edge.
+    start, end = _held_inside(start, bounds), _held_inside(end, bounds)
+    # A piece with no extent along the item, or one that rounding has turned round, is no
+    # piece at all.
+    if enter == leave or (end[0] - start[0]) * dx + (end[1] - start[1]) * dy <= 0:
+        return start, start
+    return start, end
+
+
+def _held_inside(point: _Point, bounds: _Bounds) -> _Point:
+    left, top, right, bottom = bounds
+    return (min(right, max(left, point[0])), min(bottom, max(top, point[1])))
+
+
+def _on_edge(a: _Point, step: _Point, t: float, edge: _Edge, bounds: _Bounds) -> _Point:
+    """The point ``a + t * step`` lying on ``edge``: the edge's coordinate exactly, the other
+    rounded and held within the area, or copied from ``a`` if the item does not move along
+    it."""
+    axis, value = edge
+    other = 1 - axis
+    low, high = bounds[other], bounds[other + 2]
+    along = (
+        a[other]
+        if step[other] == 0
+        else min(high, max(low, coords.round_cells(a[other] + t * step[other])))
+    )
+    return (value, along) if axis == 0 else (along, value)
 
 
 # ------------------------------------------------- shared by the tools that change geometry
