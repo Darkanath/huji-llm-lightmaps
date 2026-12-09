@@ -175,6 +175,94 @@ result recorded here.
 - Maps whose only periodic content is texture at a different period (planks, bricks) may
   produce a wrong, low-confidence proposal.
 
+**As implemented and measured** (2026-12-09, tasks T037 and T038). This settles the signal
+left open above. The detector was built and its constants chosen on generated images only;
+the sample maps were measured once, afterwards, and nothing was changed to fit them.
+
+*Three measurements, kept apart.* For each candidate cell size the tool measures:
+
+- **Periodicity** (steps 3 and 6): the autocorrelation at the multiples of the size, taken
+  as the weakest of four averages (all multiples, and those not divisible by 2, 3 and 5),
+  minus the strongest average found between the multiples (at the multiples of the size's
+  half, third, fifth and seventh). The first part rejects half the true size, the second
+  rejects double and other multiples. The value used is the smaller of the two axes.
+- **Line coverage** (the signal for FR-060): the share of the candidate grid's line length
+  on which a thin stroke is present. A stroke is a pixel darker, or lighter, than the map a
+  few pixels to both of its sides, after averaging 15 pixels along the line. It counts as
+  present where it stands out more than 90% of the places beside the line in the same rows,
+  so plain texture scores about 0.1 whatever its contrast. The edge between two floor tiles
+  is a step and not a stroke, and the joints of a tiled floor end where the floor ends, so
+  both score low. The value used is the smaller of the two axes.
+- **Offset** (step 5): the profile folded at the cell size, and the centre of mass around its
+  highest point.
+
+*Decisions.* A candidate is proposed when its periodicity is at least 0.2. It is marked
+`detected` when its line coverage is at least 2/3 and `estimated` otherwise. Both constants
+were fixed before the sample maps were measured.
+
+*Step 7 differs from its wording above.* Step 7 says "below a confidence floor". FR-061
+forbids any behaviour that depends on a confidence value, so the floor is on periodicity, a
+measurement of the image. The confidence is computed last, as periodicity x (0.4 + 0.6 x
+line coverage), and is used only to sort. A test replaces the confidence function with
+constants and checks that the same grids, sources and `found` come back.
+
+*On the six sample maps* (all labelled 70 pixels a cell, origin at 0):
+
+| Map | Label: drawn grid | Size found | Periodicity (across / down) | Line coverage (across / down) | Result |
+|-----|:---:|---:|---|---|---|
+| `castle_map` | yes | 70.005 | 0.46 / 0.39 | 0.71 / 0.69 | 70.005, detected. Matches. |
+| `mine_map` | yes | 69.99 | 0.47 / 0.197 | 0.70 / 0.67 | No grid found: 0.197 is under the 0.2 floor. **Disagrees.** |
+| `tavern_map_grid` | yes | 69.988 | 0.42 / 0.41 | 0.65 / 0.68 | 69.988, estimated: 0.65 is under 2/3. Size and offset match, **source disagrees.** |
+| `tavern_map_grid_no_light` | yes | 69.99 | 0.50 / 0.51 | 0.66 / 0.69 | 69.99, estimated: 0.66 is under 2/3. Size and offset match, **source disagrees.** |
+| `tavern_map_no_grid` | no | 70.00 | 0.09 / 0.08 | 0.12 / 0.13 | No grid found. No clause of SC-004 is broken. |
+| `tavern_map_no_grid_no_light` | no | 70.00 | 0.10 / 0.10 | 0.08 / 0.11 | No grid found. No clause of SC-004 is broken. |
+
+*How well the signals separated the samples.*
+
+- **Cell size.** On all six maps the candidate with the highest periodicity was 70 pixels,
+  within 0.02%, and every multiple of it (140, 210, 280) scored between -0.03 and 0.03. The
+  doubles that made up every failure in the first measurement did not occur. Offsets were
+  within 0.5 pixel on the four maps where a grid was proposed or measured.
+- **Line coverage separates drawn from not drawn with a wide gap**: 0.65 to 0.71 on the four
+  maps with a drawn grid, 0.08 to 0.13 on the two without. Any threshold from about 0.2 to
+  0.6 would have marked all six as labelled. The threshold chosen beforehand, 2/3, lies
+  inside the drawn group, so two of the four drawn-grid maps came back `estimated`. This is
+  the conservative error FR-060 allows, but it disagrees with the labels. The 2/3 came from
+  the reasoning that a grid of half the true size has every other line missing and scores
+  about 0.5 to 0.58; on real maps a drawn grid reaches only about 0.7, because lines are
+  lost under dark and busy areas.
+- **Periodicity separates gridded from gridless**: 0.39 to 0.51 on three drawn-grid maps
+  and 0.197 on the mine's vertical axis, against 0.08 to 0.10 on the gridless tavern. The
+  floor of 0.2 lies 0.003 above the mine's value, so the mine returns "no grid found".
+- **The gridless tavern is no longer proposed.** The first measurement returned 70 for it in
+  two of three cases from the floor pattern. With multiples subtracted, its periodicity is
+  0.09, well under the floor. SC-004 (c) accepts a floor-pattern proposal as correct but
+  does not require one, so no clause is broken, but an estimate that was available is lost.
+
+*Open for the project owner.* Whether to move either constant is not decided here, because
+moving them now would be fitting four maps. On these six maps a line-coverage threshold of
+0.6 and a periodicity floor of 0.15 would agree with every label and still return "no grid
+found" for the gridless tavern. Bringing back the tavern's floor-pattern estimate has
+almost no margin: its periodicity is 0.08 to 0.10, and on the generated gridless images the
+highest periodicity that is not a true cell size is 0.07. Six maps from one tool, all at 70
+pixels, cannot show whether any of these values hold elsewhere.
+
+*SC-003 on the samples*: 3 of the 4 drawn-grid maps have the right size and offset on top
+(75%, under the 90% asked). On the 39 generated images with a drawn grid: 39 of 39.
+
+*SC-004 clause (b)*: **0 of the 20 labelled maps it needs.** No sample map is labelled as
+having no drawn grid and no pattern at the cell size; the two gridless samples are both the
+tavern, labelled with a floor pattern. On 26 generated images with that label, 24 returned
+"no grid found" (92%); the two that did not have walls on multiples of the cell size and
+returned that size, estimated, at a confidence under 0.16. Generated images do not count
+toward the 20. SC-004 stays provisional.
+
+*Known limits.* A tiled floor whose joints cover the whole map cannot be told from a drawn
+grid and is marked `detected`. A drawn grid whose lines are wider than about a tenth of a
+cell, or hidden over more than a third of their length, is marked `estimated`. Cell sizes
+under 12 or over 300 pixels, or of which fewer than three fit across the image, are not
+looked for.
+
 **Alternatives considered**: Hough-based detection of the grid lines themselves was rejected
 because drawn grids are faint and often broken by map content, where a summed profile is
 robust to both.

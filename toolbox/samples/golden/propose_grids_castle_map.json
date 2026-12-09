@@ -1,0 +1,19 @@
+{
+  "found": true,
+  "image_height_px": 1750,
+  "image_width_px": 1750,
+  "proposals": [
+    {
+      "confidence": 0.317606,
+      "grid": {
+        "cell_size_px": 70.005,
+        "confirmed": false,
+        "origin_px": {
+          "x_px": 69.59,
+          "y_px": 69.768
+        },
+        "source": "detected"
+      }
+    }
+  ]
+}
