@@ -1,0 +1,13 @@
+services:
+  toolbox:
+    build: ./toolbox
+    ports:
+      - "8000:8000"
+    environment:
+      # Host names the MCP server accepts (research.md R3). Loopback names are always accepted.
+      TOOLBOX_ALLOWED_HOSTS: toolbox
+    volumes:
+      - lightmap-data:/data
+
+volumes:
+  lightmap-data:

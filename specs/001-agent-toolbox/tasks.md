@@ -76,12 +76,12 @@ These apply to every test and implementation task in Phases 3 to 6 and are not r
 
 **Purpose**: Repository layout, container and Compose service.
 
-- [ ] T001 Confirm that `specs/001-agent-toolbox/spec.md` still matches the plan's "Differences from the spec" (reconciled on 2026-12-09), and record in `specs/001-agent-toolbox/plan.md` any difference found
-- [ ] T002 Create the directory layout from plan.md "Source Code": `toolbox/src/toolbox/{models,core,store,tools,server}/`, `toolbox/tests/{unit,property,golden,contract,integration,support}/`, `toolbox/samples/{maps,requests,golden}/`, `toolbox/contracts/`, each package with `__init__.py`, plus a smoke test `toolbox/tests/unit/test_package.py` that imports `toolbox` and checks its version is `0.1.0`
-- [ ] T003 Create `toolbox/pyproject.toml` with the versions pinned in research.md R1, a dev dependency group, the `toolbox = "toolbox.cli:main"` script, ruff settings, pyright strict settings, and pytest settings (`asyncio_mode = "auto"`, an `integration` marker deselected by default); generate `toolbox/uv.lock`
-- [ ] T004 [P] Create `toolbox/Dockerfile` (base `ubuntu:24.04`, system Python 3.12, uv 0.13.13, `uv sync --frozen --no-dev`, non-root user, `/data` volume) and `toolbox/.dockerignore`
-- [ ] T005 [P] Create `compose.yaml` at the repository root (service `toolbox`, build `./toolbox`, port 8000, volume `lightmap-data:/data`, `TOOLBOX_ALLOWED_HOSTS`) and `compose.dev.yaml` binding the volume to `./data`; add `data/` to `.gitignore`
-- [ ] T006 Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright` and `docker compose build toolbox` all pass; commit
+- [X] T001 Confirm that `specs/001-agent-toolbox/spec.md` still matches the plan's "Differences from the spec" (reconciled on 2026-12-09), and record in `specs/001-agent-toolbox/plan.md` any difference found
+- [X] T002 Create the directory layout from plan.md "Source Code": `toolbox/src/toolbox/{models,core,store,tools,server}/`, `toolbox/tests/{unit,property,golden,contract,integration,support}/`, `toolbox/samples/{maps,requests,golden}/`, `toolbox/contracts/`, each package with `__init__.py`, plus a smoke test `toolbox/tests/unit/test_package.py` that imports `toolbox` and checks its version is `0.1.0`
+- [X] T003 Create `toolbox/pyproject.toml` with the versions pinned in research.md R1, a dev dependency group, the `toolbox = "toolbox.cli:main"` script, ruff settings, pyright strict settings, and pytest settings (`asyncio_mode = "auto"`, an `integration` marker deselected by default); generate `toolbox/uv.lock`
+- [X] T004 [P] Create `toolbox/Dockerfile` (base `ubuntu:24.04`, system Python 3.12, uv 0.13.13, `uv sync --frozen --no-dev`, non-root user, `/data` volume) and `toolbox/.dockerignore`
+- [X] T005 [P] Create `compose.yaml` at the repository root (service `toolbox`, build `./toolbox`, port 8000, volume `lightmap-data:/data`, `TOOLBOX_ALLOWED_HOSTS`) and `compose.dev.yaml` binding the volume to `./data`; add `data/` to `.gitignore`
+- [X] T006 Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright` and `docker compose build toolbox` all pass; commit
 
 ---
 

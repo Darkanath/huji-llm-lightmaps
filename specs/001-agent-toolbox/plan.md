@@ -301,6 +301,11 @@ points, which began as differences, are now in the spec:
 SC-004 was restated and approved on 2026-12-09. It is provisional until the test set holds 20
 labelled maps with no drawn grid and no repeating pattern. No difference remains open.
 
+Re-checked by task T001 on 2026-12-09: every point above is present in `spec.md` as stated
+(FR-022, FR-024, FR-049, FR-053, FR-058, FR-059, the two assumptions, the identifier table,
+and SC-004), and the unconfirmed-export rules (FR-056, FR-062 to FR-064) agree with the
+plan's Principle VII row. No difference found.
+
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
