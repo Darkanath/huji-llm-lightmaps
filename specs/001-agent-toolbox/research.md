@@ -248,8 +248,14 @@ randomised by design. Learned edge detectors were rejected outright (Principle I
 
 ### Gate measurement (task T047, 2026-12-09)
 
-**Result: the tavern meets the target and the castle keep misses it. Decision pending with the
-project owner; the detector was not changed after measuring.**
+**Result: the tavern meets the target and the castle keep misses it. The detector was not
+changed after measuring.**
+
+**Decision (project owner, 2026-12-09): accept the figures as measured and continue.** The
+castle's 60.6% is accepted as a known limit of this approach on walls drawn as rows of blocks.
+Candidates are an aid, not a requirement: where they are poor, agents place wall ends
+themselves with `convert_points` and `snap_points`. Ranking changes and detection of walls
+drawn as a band were considered and not taken up in this feature.
 
 Measured with `toolbox/scripts/measure_candidates.py` on the detector as committed in
 `4e1f60a`, default settings, 60 candidates per region.
