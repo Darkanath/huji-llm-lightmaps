@@ -1,5 +1,5 @@
 # Agent toolbox: the MCP server for VTT Lightmap Tracer (specs/001-agent-toolbox/plan.md).
-# The container command and the health check are added with the server (task T082).
+# Serves MCP at http://<host>:8000/mcp; Compose checks /health (compose.yaml).
 FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
 FROM ubuntu:24.04
@@ -45,3 +45,7 @@ RUN python -c "from toolbox.tools.validate_uvtt import uvtt_schema; print('uvtt 
 
 VOLUME /data
 EXPOSE 8000
+
+# The MCP server (research.md R2). Any other toolbox command can replace it, as in
+# `docker compose run --rm toolbox toolbox propose_grids --input ...`.
+CMD ["toolbox", "serve"]
