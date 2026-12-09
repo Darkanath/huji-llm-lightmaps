@@ -14,6 +14,7 @@ import hashlib
 import itertools
 import math
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Final, Literal
 
 import cv2
@@ -23,7 +24,7 @@ from numpy.typing import NDArray
 from toolbox import config
 from toolbox.core import coords
 from toolbox.core import image as images
-from toolbox.core.errors import CellSizeMissing
+from toolbox.core.errors import CellSizeMissing, InvalidInput
 from toolbox.models import (
     Candidate,
     Chain,
@@ -1487,6 +1488,81 @@ def _on_edge(a: _Point, step: _Point, t: float, edge: _Edge, bounds: _Bounds) ->
         else min(high, max(low, coords.round_cells(a[other] + t * step[other])))
     )
     return (value, along) if axis == 0 else (along, value)
+
+
+# ---------------------------------------------------------------------- translate_geometry
+#
+# Positions move in whole millionths of a cell, the output precision (research.md R10). Each
+# coordinate, and the origin, becomes a whole number of millionths, taken from the float's
+# exact value; the shift is whole-number arithmetic; and the result is divided back, which
+# Python rounds correctly. Taking a whole number away and adding it back is exact, so for
+# positions at the output precision, which is every position a tool returns, either round
+# trip gives back the input exactly. Floating-point arithmetic would not:
+# (0.1 - 17.333333) + 17.333333 is 0.10000000000000142.
+
+_MILLIONTHS: Final = 10**config.ROUND_CELLS_DECIMALS
+
+
+def translate_geometry(
+    geometry: GeometrySet,
+    area_origin: GridPoint,
+    direction: Literal["area_to_map", "map_to_area"],
+) -> GeometrySet:
+    """The geometry moved between an area's own coordinates, measured from its top-left
+    corner ``area_origin``, and whole-map coordinates (FR-032).
+
+    ``map_to_area`` takes the origin away from every position and ``area_to_map`` adds it.
+    Positions in the result are rounded to 6 decimals, and ``map_to_area`` followed by
+    ``area_to_map`` with the same origin, or the reverse, returns any input at that precision
+    exactly. Identifiers, kinds, door states and light ranges, colours and intensities are
+    unchanged (FR-036, FR-068), and every list is ordered by identifier.
+
+    Raises ``InvalidInput`` for a coordinate that is not a finite number, and for a wall or
+    door shorter than the output precision, whose two ends would round to one point.
+    """
+    sign = -1 if direction == "map_to_area" else 1
+    shift = (
+        sign * _millionths(area_origin.x, "area_origin"),
+        sign * _millionths(area_origin.y, "area_origin"),
+    )
+
+    def move(point: GridPoint) -> GridPoint:
+        return GridPoint(
+            x=(_millionths(point.x, "geometry") + shift[0]) / _MILLIONTHS,
+            y=(_millionths(point.y, "geometry") + shift[1]) / _MILLIONTHS,
+        )
+
+    walls: list[Wall] = []
+    doors: list[Door] = []
+    for item in [*geometry.walls, *geometry.doors]:
+        a, b = move(item.a), move(item.b)
+        if a == b:
+            kind = "wall" if isinstance(item, Wall) else "door"
+            raise InvalidInput(
+                f"{kind} '{item.id}' is shorter than {1 / _MILLIONTHS} cell, the precision of "
+                "output positions, so its two ends would become one point",
+                field="geometry",
+                accepted=f"walls and doors at least {1 / _MILLIONTHS} cell long",
+                remedy=f"Remove {kind} '{item.id}' or lengthen it",
+            )
+        if isinstance(item, Wall):
+            walls.append(item.model_copy(update={"a": a, "b": b}))
+        else:
+            doors.append(item.model_copy(update={"a": a, "b": b}))
+    lights = [lamp.model_copy(update={"position": move(lamp.position)}) for lamp in geometry.lights]
+    return _geometry_set(walls, doors, lights)
+
+
+def _millionths(value: float, field: str) -> int:
+    """The value as a whole number of millionths of a cell, rounded half to even from the
+    float's exact value."""
+    if not math.isfinite(value):
+        raise InvalidInput(
+            f"a coordinate is {value}; coordinates must be finite numbers",
+            field=field,
+            accepted="finite numbers, in cells",
+        )
+    return round(Decimal(value) * _MILLIONTHS)
 
 
 # ------------------------------------------------- shared by the tools that change geometry
