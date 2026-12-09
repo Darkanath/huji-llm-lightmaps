@@ -246,6 +246,63 @@ configuration module so results do not depend on the number of processor cores.
 Probabilistic Hough was rejected as the primary method because it cannot return curves and is
 randomised by design. Learned edge detectors were rejected outright (Principle II).
 
+### Gate measurement (task T047, 2026-12-09)
+
+**Result: the tavern meets the target and the castle keep misses it. Decision pending with the
+project owner; the detector was not changed after measuring.**
+
+Measured with `toolbox/scripts/measure_candidates.py` on the detector as committed in
+`4e1f60a`, default settings, 60 candidates per region.
+
+How it measures. A point of a reference wall (the `line_of_sight` polylines of the map's own
+`.dd2vtt`; doors are not walls) is covered when it lies within 0.15 cell of a candidate whose
+direction is within 15 degrees of the wall's. The angle keeps a candidate that only crosses a
+wall from counting. A 25 by 25 cell map needs four 8-cell regions each way to be covered, so
+each map is measured in 16 regions starting at cells 0, 6, 11 and 17, which overlap evenly. A
+map's figure is covered length over wall length, summed over its regions. A region with less
+than one cell of wall would be skipped; none was.
+
+| Map | Covered by the 60 strongest | Regions | Regions at 80% or more | Covered with no limit |
+|-----|-----------------------------|---------|------------------------|-----------------------|
+| Tavern (`tavern_map_grid`) | **80.6%** of 179.1 cells | 16 | 11 | 92.1% |
+| Castle keep (`castle_map`) | **60.6%** of 282.9 cells | 16 | 4 | 77.5% |
+
+"No limit" asks for 500 candidates. It is not the gate; it separates walls that were never
+detected from walls that were detected and ranked below the sixtieth place.
+
+Worst three regions (x and y in cells):
+
+| Map | Region | Covered | Wall missed |
+|-----|--------|---------|-------------|
+| Tavern | x 11-19, y 0-8 | 56.8% (80.6% with no limit) | Interior partitions between two rooms: a timber beam with the same parquet on both sides. Detected, ranked out. |
+| Tavern | x 0-8, y 11-19 | 62.9% (68.6%) | The diagonal outer wall beside a window, and a short upright next to it. Mostly not detected; most of the 60 places went to the dotted grid on the grass. |
+| Tavern | x 6-14, y 0-8 | 66.2% (91.4%) | Interior partitions again, and the wall between two rooms. Detected, ranked out behind bed and pillow outlines. |
+| Castle | x 11-19, y 11-19 | 0.0% (0.0%) | One cell of the courtyard building's wall, the only wall in the region. Not detected. |
+| Castle | x 6-14, y 11-19 | 40.2% (69.0%) | The top wall of the courtyard building: irregular stone blocks, the reference running through the middle of them. |
+| Castle | x 0-8, y 11-19 | 43.0% (61.4%) | Both parapets of the curtain wall: a row of separate outlined stone blocks, with no continuous edge where the reference runs. |
+
+The next worst castle region, x 0-8, y 17-25 (43.8%), is the round corner tower: the left
+half of its ring of blocks was not returned; the right half came back as a chain.
+
+Why the castle misses.
+
+- **Not detected at all: 22.5% of its wall length**, with any number of candidates. Its walls
+  are drawn as rows of separate stone blocks, each with its own black outline. The reference
+  wall runs down the middle of the row, where the image has no continuous edge. The nearest
+  continuous edges, the rims of the walls' soft shadows, lie 0.25 to 0.3 cell away, outside
+  the 0.15 cell that counts.
+- **Detected but ranked out: a further 17 points** (11.5 on the tavern). Three things take the
+  60 places. Chains of short pieces (grass tufts, furniture, block outlines) hold 33 to 50 of
+  the 60, and the median candidate is 0.14 to 0.25 cell long. The dotted grid lines are long
+  and score through the "line on one surface" part of the strength. The edges of baked
+  lighting and of shadows are real borders between two surfaces and are long, so they rank
+  high legitimately. Against these, a partition with the same floor on both sides has almost
+  no two-sided difference and depends on the weaker line score.
+
+For information only, not part of the gate: tavern without lighting 78.6%, tavern without a
+grid 82.5%, tavern without either 75.8%, mine 13.4%. The mine's cave walls are far below any
+of the others and need their own look before this approach is relied on for caves.
+
 ## R7. Units, tolerances and where a grid is required
 
 **Decision**: geometry is exchanged in grid units only. Pixels appear in exactly three places:
