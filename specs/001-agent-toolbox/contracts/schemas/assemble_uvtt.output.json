@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "GridPoint": {
+      "additionalProperties": false,
+      "description": "A position in grid units (cells) from the top-left of the map.",
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "GridPoint",
+      "type": "object"
+    }
+  },
+  "$id": "toolbox/0.1.0/assemble_uvtt.output",
+  "additionalProperties": false,
+  "properties": {
+    "document_id": {
+      "description": "Identifier of a Universal VTT document in the store.",
+      "pattern": "^doc-[0-9a-f]{16}$",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "doors": {
+      "title": "Doors",
+      "type": "integer"
+    },
+    "grid_confidence": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "As supplied; null when the grid has none.",
+      "title": "Grid Confidence"
+    },
+    "grid_source": {
+      "enum": [
+        "given",
+        "detected",
+        "estimated"
+      ],
+      "title": "Grid Source",
+      "type": "string"
+    },
+    "grid_unconfirmed": {
+      "description": "True when the document was built from a grid the user had not confirmed.",
+      "title": "Grid Unconfirmed",
+      "type": "boolean"
+    },
+    "lights": {
+      "title": "Lights",
+      "type": "integer"
+    },
+    "map_size_cells": {
+      "$ref": "#/$defs/GridPoint",
+      "description": "Map width (x) and height (y), in cells."
+    },
+    "pixels_per_grid": {
+      "title": "Pixels Per Grid",
+      "type": "integer"
+    },
+    "walls": {
+      "title": "Walls",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "document_id",
+    "map_size_cells",
+    "pixels_per_grid",
+    "walls",
+    "doors",
+    "lights",
+    "grid_unconfirmed",
+    "grid_source",
+    "grid_confidence"
+  ],
+  "title": "AssembleUvttOutput",
+  "type": "object"
+}

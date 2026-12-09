@@ -1,0 +1,459 @@
+# Research: Agent Toolbox
+
+**Date**: 2026-12-09 | **Plan**: [plan.md](plan.md)
+
+Everything marked **Verified** was run or read on 2026-12-09, not recalled. Library behaviour
+was checked in a scratch environment with the pinned versions below. Detection approaches were
+compared on six real maps (see R5 and R6).
+
+## R1. Library versions
+
+**Decision**: pin the latest stable release of each library, as listed on PyPI on 2026-12-09.
+
+| Library                | Version   | Notes                                                       |
+|------------------------|-----------|-------------------------------------------------------------|
+| Python                 | 3.12      | Ubuntu 24.04 system interpreter (3.12.3)                    |
+| uv                     | 0.13.13   | Lockfile `uv.lock`, `uv sync --frozen` in the image         |
+| fastmcp                | 4.2.8     | Built on the MCP Python SDK v2 (`mcp` 2.3.0)                |
+| pydantic               | 2.14.4    |                                                             |
+| numpy                  | 2.5.5     | Requires Python 3.12 or later                               |
+| opencv-python-headless | 5.1.0.95  | Major version 5; `HoughLinesP` and `LineSegmentDetector` present |
+| pillow                 | 13.0.0    |                                                             |
+| shapely                | 2.2.0     |                                                             |
+| jsonschema             | 4.26.0    | Validates Universal VTT documents against the schema file   |
+| pytest                 | 9.2.0     |                                                             |
+| pytest-asyncio         | 1.5.0     | Required by FastMCP's testing guide (`asyncio_mode = "auto"`) |
+| hypothesis             | 6.170.35  |                                                             |
+| ruff                   | 0.17.6    |                                                             |
+| pyright                | 1.1.414   | Strict mode                                                 |
+
+**Verified**: all runtime libraries install together on Python 3.12 and import.
+
+**Rationale**: the project owner asked for latest stable, pinned. Two of these (FastMCP 4,
+OpenCV 5) are major versions with changed APIs, which is why nothing below relies on memory.
+
+**Alternatives considered**: `jsonschema` is the one library not on the owner's list. Hand-coded
+validation was rejected because the plan requires the format to be a JSON Schema file used by
+both builder and validator. `fastjsonschema` was rejected as less maintained and weaker on
+error paths.
+
+## R2. FastMCP 4.2 over streamable HTTP
+
+**Decision**: one FastMCP server, run with `mcp.run(transport="http", host="0.0.0.0",
+port=8000, stateless_http=True, ...)`. The MCP endpoint is `/mcp`. A health route is added with
+`@mcp.custom_route("/health", methods=["GET"])`.
+
+**Verified** (FastMCP docs "HTTP Deployment", and by running the server in process):
+
+- `transport="http"` is streamable HTTP. `"sse"` is the legacy transport and is not used.
+- `stateless_http=True` creates a fresh context per request. It fits this feature because
+  every tool call is self-contained (FR-010), and it means a restarted container never strands
+  a client session.
+- Custom routes sit beside `/mcp` and are not subject to MCP authentication.
+- FastMCP 4 ships `httpx2`, not `httpx`. Tests that drive the ASGI app import `httpx2`.
+
+**Alternatives considered**: mounting the MCP app inside a FastAPI application was rejected as
+an extra framework with nothing to do (Principle XII). Stateful sessions were rejected because
+nothing in the toolbox needs a session.
+
+## R3. Host and origin checks with a Docker Compose service name
+
+**Decision**: `host_origin_protection=True` with `allowed_hosts` read from the environment
+variable `TOOLBOX_ALLOWED_HOSTS`, defaulting to `["toolbox"]` (the Compose service name).
+`allowed_origins` stays empty: no browser calls this server.
+
+**Verified** by sending `initialize` requests with different `Host` headers:
+
+| `Host` header     | Result with `allowed_hosts=["toolbox"]` |
+|-------------------|------------------------------------------|
+| `toolbox:8000`    | 200                                      |
+| `toolbox`         | 200                                      |
+| `localhost:8000`  | 200 (loopback names are always allowed)  |
+| `127.0.0.1:8000`  | 200                                      |
+| `evil.com`        | 421                                      |
+
+A bare hostname in `allowed_hosts` matches that host on any port, so no port needs listing.
+`/health` answers 200 under the same settings.
+
+**Rationale**: the default (`False`) gives no protection at all, and `"auto"` only protects
+servers bound to localhost, which a container bound to `0.0.0.0` is not. Explicit protection
+with the service name gives a server reachable as `http://toolbox:8000/mcp` from other
+containers and as `http://localhost:8000/mcp` from the host, and nothing else.
+
+## R4. Tool registration, schemas and errors
+
+**Decision**:
+
+- Each tool has one Pydantic input model and one output model. A small registration helper
+  turns the input model's fields into the tool's parameters, so an agent sees flat arguments
+  (`points`, `tolerance`), not a wrapper (`request: {...}`).
+- Output models are returned directly; FastMCP publishes them as the tool's output schema and
+  sends them as structured content.
+- Core raises typed errors. The server converts each into `fastmcp.exceptions.ToolError`, whose
+  text is the JSON body defined in `contracts/schemas/tool_error.json`. The client receives a
+  tool result with `isError: true`.
+- Input validation failures raised by FastMCP are intercepted in an `on_call_tool` middleware
+  and rewritten into the same body.
+- Every tool is registered with `annotations={"readOnlyHint": ..., "idempotentHint": True}`.
+
+**Verified**:
+
+- A function whose single parameter is a model is advertised with one top-level property,
+  `request`. A function whose signature is generated from the model's fields is advertised
+  with the model's own properties, `additionalProperties: false`, and the same required list.
+- A misspelt argument (`tolrance`) is rejected, not ignored.
+- `ToolError("...")` arrives at the client as `is_error=True` with the message intact.
+- FastMCP's own validation message is raw Pydantic text ending in a documentation link. It
+  names the field but does not say what is acceptable, so it does not meet FR-003 unaided.
+  Hence the middleware.
+
+**Rationale**: flat arguments are what agents handle best and what the JSON Schemas in
+`contracts/` describe. A JSON body in the error text keeps the message readable to a model and
+parseable by code.
+
+**Alternatives considered**: FastMCP's built-in `ErrorHandlingMiddleware` was rejected because
+it turns exceptions into JSON-RPC errors, and a tool failure the agent can act on belongs in a
+tool result.
+
+## R5. Grid proposals
+
+**Decision**: autocorrelation of edge profiles, per axis.
+
+1. Convert to grey, take the absolute horizontal and vertical gradients, and sum each along
+   its axis to get two one-dimensional profiles.
+2. Remove the slow trend from each profile and normalise it.
+3. Autocorrelate. The lag of the strongest peak is the cell size; its height is the raw
+   confidence.
+4. Refine the cell size to a fraction of a pixel from the position of the peak at a high
+   multiple of the lag.
+5. Find the offset from the phase of the profile at that period.
+6. Resolve multiples: for each candidate period, also score its half and its double, and
+   require the two axes to agree. Return up to five proposals, most confident first.
+7. Below a confidence floor, return "no grid found".
+
+**Measured** on six maps at three scales (18 cases). "Correct" means within 1% of the true
+cell size on both axes.
+
+| Method              | Correct | Typical failure                                              |
+|---------------------|---------|--------------------------------------------------------------|
+| Autocorrelation     | 11 / 18 | Returns double the true size (84 for 42, 197 for 98.6)       |
+| Fourier peak        | 10 / 18 | Locks onto a harmonic (19.2 for 95.9, 21 for 42)             |
+
+On the 12 cases with a drawn grid, autocorrelation was right on both axes in 9. In the other
+3 it returned exactly double the true size, on one axis or both. When right, it was within
+0.02 pixel of the true size, including the fractional sizes 95.9 and 98.64, and the offset was
+within 1.5 pixels. Each run took under 10 ms on a 2400 pixel map.
+
+**Rationale**: every autocorrelation failure on a gridded map was an exact double. Step 6
+(score the half and the double, require the axes to agree) addresses exactly that failure. The Fourier failures are not multiples of anything simple and are harder to
+correct.
+
+**Known failure cases**:
+
+- **A map with no drawn grid can still produce a proposal.** The tavern exported without a
+  grid gave the correct cell size (70) in two of three cases, because floor tiles repeat at
+  the cell size. This is useful, but it is not "no grid found".
+- **Peak height alone does not separate gridded from gridless maps.** Scores were 0.63 to
+  0.79 for the three Dungeondraft maps with a grid, but only 0.30 to 0.55 for the gridded
+  Dungeon Alchemist map, which overlaps the gridless tavern (0.35 to 0.45). The second
+  gridless map scored 0.15 to 0.27. The confidence measure therefore needs a second signal,
+  such as how narrow the periodic lines are, and is settled during implementation against the
+  sample maps and recorded here.
+- **SC-004 was restated on 2026-12-09** and is provisional. It now has three clauses judged
+  against human-assigned map labels, counts harmonics as wrong, and needs 20 labelled maps
+  for its "no grid found" clause, which the test set does not yet have.
+
+**Telling drawn lines from a repeating pattern** (added 2026-12-09, FR-060). The project
+owner decided that a proposal inferred from a floor pattern is marked estimated, and one from
+drawn grid lines detected. The tool therefore has to tell the two apart. This is the same
+second signal the confidence measure needs (for example, how narrow and how continuous the
+periodic lines are), and **it has not been demonstrated yet**: the measurements above used
+peak height only. The rule is conservative by design: when the tool cannot tell, it marks the
+proposal estimated, so the worst outcome of a weak signal is an unnecessary confirmation, not
+an unconfirmed export. The signal is chosen and measured in the first grid task, and the
+result recorded here.
+- Maps whose only periodic content is texture at a different period (planks, bricks) may
+  produce a wrong, low-confidence proposal.
+
+**Alternatives considered**: Hough-based detection of the grid lines themselves was rejected
+because drawn grids are faint and often broken by map content, where a summed profile is
+robust to both.
+
+## R6. Candidate segments and chains
+
+**Decision**: one pipeline for straight candidates and chains.
+
+1. Blur, then detect edges (Canny).
+2. Link edge pixels into contours.
+3. Simplify each contour to a polyline that strays no further than `max_deviation` from it
+   (Douglas-Peucker, `approxPolyDP`).
+4. A run of the polyline that is one long piece is a straight candidate. A run of several
+   short pieces turning the same way is a chain.
+5. Merge candidates that describe the same edge (the two sides of a drawn wall, fragments of
+   one line) before ranking.
+6. Score strength, rank, and cut to `max_candidates` without splitting a chain.
+
+**Measured**: share of true wall length that lies within 0.15 cell of some candidate, using
+the walls stored in each map's file as the reference, on whole maps of 25 by 25 cells.
+
+| Map                  | Hough (probabilistic) | Line segment detector | Contours + simplification |
+|----------------------|-----------------------|-----------------------|---------------------------|
+| Tavern               | 99.9% (1,966)         | 97.3% (2,000)         | 99.9% (11,677)            |
+| Tavern, no grid      | 90.9% (1,139)         | 77.7% (296)           | 99.9% (12,443)            |
+| Mine (cave)          | 50.4% (2,110)         | 4.8% (566)            | 84.3% (23,836)            |
+| Castle (curved)      | 72.9% (1,995)         | 22.6% (1,729)         | 100.0% (22,629)           |
+| Dungeon Alchemist    | 67.8% (1,531)         | 81.6% (457)           | 95.6% (22,813)            |
+
+Numbers in brackets are how many candidates were returned. All three methods gave identical
+output on repeated runs. Each took 40 to 250 ms per map.
+
+**Rationale**: contours with simplification is the only approach that finds cave and curved
+walls (84% to 100%), and it yields chains directly, because a simplified contour is already an
+ordered run of segments sharing endpoints. The other two find straight pieces only and miss
+most of a cave.
+
+**Main risk: far too many candidates.** Every method returns thousands of candidates per map,
+because floor texture, grid lines and furniture all produce edges. An agent cannot choose among
+thousands. Ranking by a simple strength (mean gradient along the segment, weighted by length)
+does not solve it: the 100 strongest candidates cover only 6% to 61% of true wall length, and
+the 300 strongest 7% to 78%. An 8 by 8 cell region of the castle still gives 56 to 242 Hough
+candidates.
+
+This is the largest technical risk in the feature. The plan handles it in four ways:
+
+- **Merge before ranking** (step 5), which removes the doubled and fragmented candidates that
+  make up much of the count.
+- **A better strength score.** Walls separate two different surfaces; grid lines and texture
+  do not. Strength will compare the image on the two sides of a candidate at cell scale, not
+  only the gradient on it.
+- **Detection by region.** Agents work area by area, so the limit of 60 applies to a few
+  cells, not to a whole map.
+- **A first implementation task that measures this again** with steps 5 and 6 in place, on the
+  sample maps, before the remaining geometry tools are built. Its target: in an 8 by 8 cell
+  region, the 60 strongest candidates cover at least 80% of true wall length on the tavern and
+  castle maps. If the target is missed, the result is recorded here and the project owner
+  decides whether to accept a lower figure or change the approach.
+
+Agents are not blocked if candidates stay noisy: they can still place wall ends themselves
+with `convert_points` and `snap_points`. Candidates are an aid, and SC-006 and SC-014 are
+stated on test images with known lines, which this approach meets.
+
+**Determinism**: `HoughLinesP` is randomised internally, though it repeated exactly in these
+runs. The chosen pipeline uses no randomised step. OpenCV's thread count is fixed in the
+configuration module so results do not depend on the number of processor cores.
+
+**Alternatives considered**: the line segment detector was rejected (4.8% on the cave map).
+Probabilistic Hough was rejected as the primary method because it cannot return curves and is
+randomised by design. Learned edge detectors were rejected outright (Principle II).
+
+## R7. Units, tolerances and where a grid is required
+
+**Decision**: geometry is exchanged in grid units only. Pixels appear in exactly three places:
+image regions, the grid's own definition, and `convert_points`. Tolerances are in cells and
+their defaults live in one configuration module.
+
+**Consequence for the spec**: with geometry in cells, a tolerance of 0.10 of a cell needs no
+grid to interpret, so `merge_segments`, `join_endpoints`, `clip_geometry`,
+`translate_geometry`, `combine_areas` and `snap_points` take no grid at all. The refusal
+required by FR-053 and FR-054 can therefore arise at one tool only, `detect_segments`, which
+turns pixels into cells and so requires a grid. Its error tells the caller to resolve a cell
+size first.
+
+This is stricter than the spec, which allowed geometry tools to accept pixels (FR-005, FR-040,
+the "Units in geometry tools" assumption). The invariant the project owner asked for, that an
+agent holds a cell size before calling any geometry tool, becomes structural: geometry in
+cells cannot be written down without one. The spec should be updated to match; see the plan's
+"Differences from the spec".
+
+**Alternatives considered**: accepting both units in every geometry tool was rejected. It
+doubles the input shapes, makes mixed-unit mistakes possible, and re-creates the missing-grid
+case in six tools.
+
+## R8. Image and document storage
+
+**Decision**: a store on one declared volume, addressed by content.
+
+- An identifier is `img-` or `doc-` plus the first 16 hexadecimal digits of the SHA-256 of
+  the file's bytes.
+- Files are written to a temporary name and renamed, so a reader never sees half a file.
+- The layout is a documented contract (`contracts/store-layout.md`). The agent service puts
+  an uploaded map into the store by following that contract, and reads returned images the
+  same way. No code is shared between the containers (Principle I).
+
+**Rationale**: content addressing gives determinism for free. The same crop request produces
+the same bytes, hence the same identifier, hence identical tool output (FR-001). It also makes
+writes idempotent and safe when two containers write the same file.
+
+**Universal VTT documents go through the store too**, because a document embeds the whole
+image and would otherwise travel through a tool call. `assemble_uvtt` returns a document
+identifier and `validate_uvtt` takes one.
+
+**Not in this feature**: removing old files from the volume. Derived images accumulate. A
+clean-up policy belongs to the feature that owns jobs.
+
+**Alternatives considered**: returning images as MCP image content was rejected by the project
+owner's design decision, and would also make every result large. Random identifiers were
+rejected because they break FR-001.
+
+## R9. Universal VTT format
+
+**Decision**: the format is `uvtt.schema.json`, written from the published description and
+used by both the builder and the validator. Rules a schema cannot express are checked in code.
+
+**Verified** against the developer section of the published description
+(`https://arkenforge.com/universal-vtt-files/`) and against files exported by Dungeondraft
+(format 0.3) and Dungeon Alchemist (format 0.2):
+
+- Top-level fields: `format`, `resolution` (`map_origin`, `map_size`, `pixels_per_grid`),
+  `line_of_sight`, `objects_line_of_sight`, `portals`, `environment`, `lights`, `image`.
+- All positions and sizes are in grid squares.
+- **`pixels_per_grid` is an integer.**
+- A door is a portal: `position`, `bounds` (two points), `rotation` in radians, `closed`,
+  `freestanding`.
+- A light has `position`, `range`, `intensity`, `color`, `shadows`.
+- Colours in real files are eight hexadecimal digits, alpha first, with no `#`.
+- The description says the image is PNG or WEBP. Dungeon Alchemist embeds JPEG, and
+  importers accept it, so the validator accepts all three.
+- Dungeon Alchemist omits `objects_line_of_sight`, so it is optional.
+
+**How the toolbox writes a document**: format 0.3; each wall as a two-point entry in
+`line_of_sight`; each door as a portal with `closed` taken from its state, `position` at its
+midpoint and `rotation` from its direction; colours as `ff` plus the six digits; `environment`
+with `baked_lighting: true` and white ambient light; `objects_line_of_sight` empty; and a
+top-level `lightmap_tracer` field recording the grid's source, whether it was confirmed and
+its confidence. The published description says exporters may add their own top-level fields
+and gives Arkenforge's `software` and `creator` as examples, so this is within the format.
+
+**Known limitations**:
+
+- **Fractional cell sizes cannot be exported exactly.** The format holds a whole number of
+  pixels per cell, and the image must be embedded unchanged (FR-041), so it cannot be
+  resampled to fit. `assemble_uvtt` therefore refuses a grid whose cell size is more than 0.01
+  pixel from a whole number, with error code `grid_not_exportable`. It does not round the
+  value itself. The recovery, decided by the project owner, belongs to the agent: round the
+  cell size to a whole number, show the user the rounded grid, and export once the user
+  confirms it. Rounding shifts the grid against the image by the rounding difference per
+  cell (0.1 pixel per cell when 95.9 becomes 96, or 2.5 pixels across a 25 cell map), which
+  is why the user must see and confirm it.
+- **A grid that does not start at the image corner** is written with `map_origin` set to the
+  grid coordinates of the image's top-left corner. The format allows this ("usually 0"), but
+  how each virtual tabletop treats a non-zero origin was not verified. It is checked by hand
+  in the quickstart's import step and the result recorded here.
+
+**Alternatives considered**: rounding a fractional cell size silently was rejected: walls
+would drift from the image across the map, and the file would still pass validation.
+
+## R10. Determinism
+
+**Decision**:
+
+- No randomised algorithm anywhere in core.
+- Every list in an output has a defined order: by strength then identifier for candidates, by
+  identifier for geometry, by document order for problems.
+- Floats are rounded once, at the output boundary: 6 decimal places for cells, 3 for pixels.
+- Identifiers are derived, never generated: a candidate's from its rounded endpoints, a merged
+  wall's as the smallest of its sources' identifiers, an image's from its bytes.
+- OpenCV thread count is fixed. PNG output uses fixed encoder settings.
+
+**Rationale**: 6 decimal places of a cell is 0.0002 pixel at 200 pixels per cell, inside
+SC-005's 0.01 pixel. Taking the smallest source identifier makes merging and combining
+independent of input order, which the property tests check.
+
+**Limit**: byte-identical images are guaranteed for one locked set of library versions, which
+the lockfile and the container provide. A library upgrade may change image bytes and so image
+identifiers; golden files are regenerated and reviewed when that happens.
+
+## R11. Layering
+
+**Decision**: four layers, imports pointing inward only.
+
+1. `models`: the Pydantic input and output models. Data only.
+2. `core`: pure functions from models and arrays to models and arrays. Imports `models`,
+   NumPy, OpenCV, Pillow and Shapely. No file access, no FastMCP, no environment.
+3. `store`: reads and writes image and document files by identifier.
+4. `server` and `cli`: the two adapters. Each loads from the store, calls core, saves to the
+   store.
+
+A unit test parses the imports of every module and fails on any that point outward.
+
+**Confirmed by the project owner on 2026-12-09**: the owner's structure says core works on "plain data" with "no
+framework imports". This plan treats the Pydantic models as that plain data and lets core
+import them, to avoid keeping two parallel sets of types and converting between them at every
+call. Core still imports no FastMCP and does no I/O. If Pydantic counts as a framework for
+this rule, core needs its own dataclasses and a mapping layer, at a cost of roughly 40 extra
+types.
+
+**Alternatives considered**: an import-checking library was rejected as a dependency a
+30-line test replaces.
+
+## R12. Command-line adapter
+
+**Decision**: a `toolbox` command built on the standard library's `argparse`.
+
+- `toolbox <tool> --input request.json` runs one tool and prints its output as JSON.
+- `toolbox import-image <file>` puts an image in the store and prints its identifier.
+- `toolbox export-image <id> <file>` and `toolbox export-document <id> <file>` copy results out.
+- `toolbox export-contracts` writes the JSON Schemas; `toolbox catalogue` writes the tool
+  catalogue.
+- `toolbox serve` starts the MCP server.
+
+The command line and the server register tools from the same table, so a tool cannot exist in
+one and not the other.
+
+**Alternatives considered**: Typer (0.29.3) was rejected as a dependency for what is one
+sub-command per tool taking one JSON file.
+
+## R13. Logging
+
+**Decision**: one structured log line per tool call, written to standard output by an
+`on_call_tool` middleware: tool name, duration in milliseconds, outcome (`ok` or the error
+code), and the contract version. Arguments are not logged.
+
+**Rationale**: this is the per-call record the owner asked for, in the place Docker collects
+it. It is not the per-job LLM tracing of Principle IX, which does not apply here: this feature
+makes no LLM call and has no notion of a job.
+
+**Alternatives considered**: FastMCP's `StructuredLoggingMiddleware` and `TimingMiddleware`
+were considered. Two middlewares would write two lines per call, and neither records the
+toolbox's own error code, so one small middleware is used instead.
+
+## R14. Sample maps and golden files
+
+**Decision**: four of the project owner's own Dungeondraft exports, already used as reference
+maps in the earlier `battlemap-walls` project, plus generated test images.
+
+| Sample        | Why                                                     |
+|---------------|---------------------------------------------------------|
+| Tavern        | Ordinary building, drawn grid, straight walls           |
+| Tavern, no grid | The "no grid found" case                              |
+| Mine          | Cave: irregular rock walls, tests chains                |
+| Castle keep   | Curved walls and many doors                             |
+
+Generated images (a plain grid at a known size and offset; known straight, diagonal and curved
+lines) carry SC-003, SC-005, SC-006 and SC-014, where the right answer must be known exactly.
+
+**Confirmed by the project owner on 2026-12-09**: the four maps may be committed to this
+repository. They are for testing only and must not be used to train or fine-tune a model,
+which Principle II forbids in any case. The `README.md` beside them says so.
+
+Each map is committed as its image and as its original `.dd2vtt` export. The export's walls
+are the reference for the detection gate (R6), so anyone can repeat that measurement from the
+repository. The reference walls are used by that one measurement script and by nothing in the
+toolbox itself: scoring against ground truth stays out of scope for this feature.
+
+Golden files hold the expected output of `propose_grids`, `detect_segments` and
+`assemble_uvtt` for each sample. They are regenerated by an explicit command and reviewed as a
+diff, never updated silently.
+
+## R15. How agents will connect (not built here)
+
+**Decision**: nothing agent-side is built. The server is proven with FastMCP's own client.
+
+**For the agent feature**: `langchain-mcp-adapters` (0.3.2 on 2026-12-09) is LangChain's MCP
+client integration and supports streamable HTTP servers. The agent service will point it at
+`http://toolbox:8000/mcp`, mount the image volume, and follow `contracts/store-layout.md`.
+Its exact API should be read from current documentation when that feature is planned.
+
+**For development**: a project-level `.mcp.json` lets Claude Code connect to the running
+container at `http://localhost:8000/mcp`. Claude Code cannot see images by identifier, so the
+image volume is also bound to a host directory in the development Compose profile.

@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "GridPoint": {
+      "additionalProperties": false,
+      "description": "A position in grid units (cells) from the top-left of the map.",
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "GridPoint",
+      "type": "object"
+    },
+    "SnapResult": {
+      "additionalProperties": false,
+      "properties": {
+        "distance": {
+          "description": "How far the point moved, in cells. 0 when not snapped.",
+          "title": "Distance",
+          "type": "number"
+        },
+        "point": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "snapped": {
+          "description": "False means nothing was within tolerance; point is unchanged.",
+          "title": "Snapped",
+          "type": "boolean"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "intersection",
+                "edge",
+                "centre"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target"
+        }
+      },
+      "required": [
+        "snapped",
+        "point",
+        "target",
+        "distance"
+      ],
+      "title": "SnapResult",
+      "type": "object"
+    }
+  },
+  "$id": "toolbox/0.1.0/snap_points.output",
+  "additionalProperties": false,
+  "properties": {
+    "results": {
+      "description": "One per input point, in input order.",
+      "items": {
+        "$ref": "#/$defs/SnapResult"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "unit": {
+      "const": "grid",
+      "default": "grid",
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "results"
+  ],
+  "title": "SnapPointsOutput",
+  "type": "object"
+}

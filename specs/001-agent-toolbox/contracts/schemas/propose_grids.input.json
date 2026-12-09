@@ -1,0 +1,24 @@
+{
+  "$id": "toolbox/0.1.0/propose_grids.input",
+  "additionalProperties": false,
+  "properties": {
+    "image_id": {
+      "description": "Identifier of an image in the store. Image bytes never travel in a tool call.",
+      "pattern": "^img-[0-9a-f]{16}$",
+      "title": "Image Id",
+      "type": "string"
+    },
+    "max_proposals": {
+      "default": 5,
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Max Proposals",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "image_id"
+  ],
+  "title": "ProposeGridsInput",
+  "type": "object"
+}
