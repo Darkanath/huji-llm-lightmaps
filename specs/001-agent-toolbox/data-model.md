@@ -165,7 +165,7 @@ Rules beyond what the schemas enforce.
 | `crop_region`, overlays | `region size × scale` at most 4096, else `output_too_large`, stating the largest scale allowed. |
 | `overlay_geometry` | Colours are fixed: walls, doors and lights each have one, chosen to stay distinct for colour-blind viewers. Every item inside the region is drawn and labelled. |
 | `detect_segments` | Writes nothing to the store and leaves every stored document unchanged. Returns candidates and chains only, never walls, doors or lights (FR-066). |
-| `snap_points` | Ties go to the first target in the order intersection, edge, centre; then to the smaller x, then the smaller y. |
+| `snap_points` | Targets, in cells, for whole `n` and `m`: an intersection is `(n, m)`; an edge is the midpoint of a cell side, `(n + 0.5, m)` or `(n, m + 0.5)`; a centre is `(n + 0.5, m + 0.5)` (decided by the project owner on 2026-12-09). Ties go to the first target in the order intersection, edge, centre; then to the smaller x, then the smaller y. |
 | `merge_segments`, `join_endpoints`, `clip_geometry`, `translate_geometry`, `combine_areas` | Every output item carries the identifier of an input item of the same kind: no tool adds an item of its own (FR-068). |
 | `merge_segments` | Only walls merge with walls. Idempotent: merging a merged set changes nothing. |
 | `join_endpoints` | Wall and door ends both take part. Two ends meet where their lines cross if that point is within tolerance of both, else at their midpoint; three or more meet at their average (FR-057). An end within tolerance of another segment's length moves onto it (FR-030). Ends are grouped transitively. Zero-length results are removed and reported. |
