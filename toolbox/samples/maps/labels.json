@@ -2,25 +2,25 @@
   "tavern": {
     "cell_size_px": 70,
     "drawn_grid": true,
-    "pattern_at_cell_size": false,
+    "pattern_at_cell_size": true,
     "files": ["tavern_map_grid", "tavern_map_grid_no_light"]
   },
   "tavern-no-grid": {
     "cell_size_px": 70,
     "drawn_grid": false,
-    "pattern_at_cell_size": false,
+    "pattern_at_cell_size": true,
     "files": ["tavern_map_no_grid", "tavern_map_no_grid_no_light"]
   },
   "mine": {
     "cell_size_px": 70,
-    "drawn_grid": false,
+    "drawn_grid": true,
     "pattern_at_cell_size": false,
     "files": ["mine_map"]
   },
   "castle-keep": {
     "cell_size_px": 70,
     "drawn_grid": true,
-    "pattern_at_cell_size": true,
+    "pattern_at_cell_size": false,
     "files": ["castle_map"]
   }
 }
