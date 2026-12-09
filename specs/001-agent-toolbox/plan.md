@@ -158,7 +158,7 @@ toolbox/
 ├── scripts/
 │   └── measure_candidates.py    # the detection gate's measurement (research R6); tested, not shipped in the image
 ├── samples/
-│   ├── maps/                    # four sample maps with reference files and labels.json; for testing only
+│   ├── maps/                    # six sample maps with reference files and labels.json; for testing only
 │   ├── requests/                # example input for each tool
 │   └── golden/                  # expected output for grid proposal, detection and export
 └── tests/
@@ -182,12 +182,17 @@ imports point inward only (models ← core ← store ← tools ← server and cl
 |-------|------------|----------|
 | `models` | Pydantic, the standard library | Anything else in the package |
 | `core` | `models`, `config`, NumPy, OpenCV, Pillow, Shapely, jsonschema | Read or write files, read the environment, import FastMCP, `store`, `server` or `cli` |
-| `store` | `models`, `config`, the standard library | Import `server` or `cli` |
+| `store` | `models`, `config`, `core.errors`, Pillow, the standard library | Import any other `core` module, `tools`, `server` or `cli` |
 | `tools`, `registry`, `invoke`, `catalogue`, `contracts_export` | `models`, `config`, `core`, `store` | Import `server` or `cli` |
 | `server`, `cli` | Everything above | Contain tool logic |
 
 Core functions take decoded images as arrays and return arrays; the adapters load and save.
 `core.export` receives the Universal VTT schema as a parsed value, loaded by the adapter.
+
+The `store` row was amended on 2026-12-09 by the project owner's decision (task T019): the
+store raises the typed errors of `core.errors` for `image_not_found`, `image_unreadable` and
+`image_too_large`, and needs Pillow to check an image's real type and size. It imports no other
+core module.
 
 The owner's structure describes core as working on "plain data" with "no framework imports".
 This plan lets core import the Pydantic models and treats them as that plain data. The

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "toolbox/0.1.0/uvtt",
+  "title": "Universal VTT document",
+  "description": "Derived from the developer section of https://arkenforge.com/universal-vtt-files/ (read 2026-12-09) and checked against files exported by Dungeondraft (format 0.3) and Dungeon Alchemist (format 0.2). All positions and sizes are in grid squares. Unknown top-level fields are allowed because exporters add their own. Rules that a schema cannot express (image decodes, map size agrees with image and grid, geometry inside the map) are checked in code by validate_uvtt.",
+  "type": "object",
+  "required": ["format", "resolution", "line_of_sight", "portals", "lights", "image"],
+  "additionalProperties": true,
+  "properties": {
+    "format": { "type": "number", "exclusiveMinimum": 0 },
+    "resolution": {
+      "type": "object",
+      "required": ["map_origin", "map_size", "pixels_per_grid"],
+      "additionalProperties": true,
+      "properties": {
+        "map_origin": { "$ref": "#/$defs/point" },
+        "map_size": {
+          "type": "object",
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number", "exclusiveMinimum": 0 },
+            "y": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "pixels_per_grid": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "line_of_sight": { "$ref": "#/$defs/polylines" },
+    "objects_line_of_sight": { "$ref": "#/$defs/polylines" },
+    "portals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["position", "bounds", "rotation", "closed", "freestanding"],
+        "additionalProperties": true,
+        "properties": {
+          "position": { "$ref": "#/$defs/point" },
+          "bounds": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "$ref": "#/$defs/point" }
+          },
+          "rotation": { "type": "number" },
+          "closed": { "type": "boolean" },
+          "freestanding": { "type": "boolean" }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "baked_lighting": { "type": "boolean" },
+        "ambient_light": { "$ref": "#/$defs/colour" }
+      }
+    },
+    "lights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["position", "range", "intensity", "color", "shadows"],
+        "additionalProperties": true,
+        "properties": {
+          "position": { "$ref": "#/$defs/point" },
+          "range": { "type": "number", "exclusiveMinimum": 0 },
+          "intensity": { "type": "number", "minimum": 0 },
+          "color": { "$ref": "#/$defs/colour" },
+          "shadows": { "type": "boolean" }
+        }
+      }
+    },
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+      "description": "The map image, base64 encoded. The published description names PNG and WEBP; Dungeon Alchemist embeds JPEG, so all three are accepted."
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "polylines": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "items": { "$ref": "#/$defs/point" }
+      }
+    },
+    "colour": {
+      "type": "string",
+      "pattern": "^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+      "description": "Hex colour. Exporters write eight digits, alpha first, with no leading #."
+    }
+  }
+}

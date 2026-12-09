@@ -93,37 +93,37 @@ These apply to every test and implementation task in Phases 3 to 6 and are not r
 
 ### Configuration and models
 
-- [ ] T007 [P] Write `toolbox/tests/unit/test_config.py` asserting every value in data-model.md "Defaults and limits"; run it and confirm it fails
-- [ ] T008 Implement `toolbox/src/toolbox/config.py` as the single home of tolerances, limits, rounding precision and the OpenCV thread count
-- [ ] T009 [P] Write `toolbox/tests/contract/test_models_match_design.py` asserting that each model's JSON Schema equals the matching file in `specs/001-agent-toolbox/contracts/schemas/`, and `toolbox/tests/unit/test_model_rules.py` for the rules a schema cannot hold, and for geometry offered in any unit other than `grid` being rejected by every geometry input (FR-058); run both and confirm they fail
-- [ ] T010 Port the models from `specs/001-agent-toolbox/contracts/models.py` into `toolbox/src/toolbox/models/` (`common.py`, `image.py`, `grid.py`, `geometry.py`, `export.py`, `errors.py`) without changing any schema, and add validators for data-model.md `Wall.a`, `Wall.b`, `Door.a`, `Door.b` (ends differ), `GeometrySet.walls`, `GeometrySet.doors`, `GeometrySet.lights` (identifiers unique across the three), `Candidate.chain_id`, `Candidate.chain_index` (both set or both absent) and `Chain.candidate_ids` (at least two) The same task implements the constraints the schemas already carry for data-model.md `Grid.cell_size_px`, `Grid.origin_px`, `Grid.source`, `Grid.confirmed`, `Door.state`, `Light.range`, `Light.color` and `Light.intensity`
+- [X] T007 [P] Write `toolbox/tests/unit/test_config.py` asserting every value in data-model.md "Defaults and limits"; run it and confirm it fails
+- [X] T008 Implement `toolbox/src/toolbox/config.py` as the single home of tolerances, limits, rounding precision and the OpenCV thread count
+- [X] T009 [P] Write `toolbox/tests/contract/test_models_match_design.py` asserting that each model's JSON Schema equals the matching file in `specs/001-agent-toolbox/contracts/schemas/`, and `toolbox/tests/unit/test_model_rules.py` for the rules a schema cannot hold, and for geometry offered in any unit other than `grid` being rejected by every geometry input (FR-058); run both and confirm they fail
+- [X] T010 Port the models from `specs/001-agent-toolbox/contracts/models.py` into `toolbox/src/toolbox/models/` (`common.py`, `image.py`, `grid.py`, `geometry.py`, `export.py`, `errors.py`) without changing any schema, and add validators for data-model.md `Wall.a`, `Wall.b`, `Door.a`, `Door.b` (ends differ), `GeometrySet.walls`, `GeometrySet.doors`, `GeometrySet.lights` (identifiers unique across the three), `Candidate.chain_id`, `Candidate.chain_index` (both set or both absent) and `Chain.candidate_ids` (at least two) The same task implements the constraints the schemas already carry for data-model.md `Grid.cell_size_px`, `Grid.origin_px`, `Grid.source`, `Grid.confirmed`, `Door.state`, `Light.range`, `Light.color` and `Light.intensity`
 
 ### Errors and coordinates
 
-- [ ] T011 [P] Write `toolbox/tests/unit/test_core_errors.py`: one typed error per code in `ToolErrorBody.code`, each producing a body with `code`, `field`, `message`, `accepted` and `remedy`; run it and confirm it fails
-- [ ] T012 Implement `toolbox/src/toolbox/core/errors.py`
-- [ ] T013 [P] Write `toolbox/tests/unit/test_coords.py` and `toolbox/tests/property/test_coords_roundtrip.py` for the conversion formulas in data-model.md "Coordinate systems", normalisation of data-model.md `Grid.origin_px`, fractional data-model.md `Grid.cell_size_px`, and output rounding (round trip within 0.01 pixel, SC-005); run them and confirm they fail
-- [ ] T014 Implement `toolbox/src/toolbox/core/coords.py` (pixel and cell conversion, origin normalisation, rounding helpers); this is the only conversion code, used by every group, implementing the conversion and normalisation rules of data-model.md `Grid.cell_size_px` and `Grid.origin_px`
+- [X] T011 [P] Write `toolbox/tests/unit/test_core_errors.py`: one typed error per code in `ToolErrorBody.code`, each producing a body with `code`, `field`, `message`, `accepted` and `remedy`; run it and confirm it fails
+- [X] T012 Implement `toolbox/src/toolbox/core/errors.py`
+- [X] T013 [P] Write `toolbox/tests/unit/test_coords.py` and `toolbox/tests/property/test_coords_roundtrip.py` for the conversion formulas in data-model.md "Coordinate systems", normalisation of data-model.md `Grid.origin_px`, fractional data-model.md `Grid.cell_size_px`, and output rounding (round trip within 0.01 pixel, SC-005); run them and confirm they fail
+- [X] T014 Implement `toolbox/src/toolbox/core/coords.py` (pixel and cell conversion, origin normalisation, rounding helpers); this is the only conversion code, used by every group, implementing the conversion and normalisation rules of data-model.md `Grid.cell_size_px` and `Grid.origin_px`
 
 ### Store
 
-- [ ] T015 [P] Write `toolbox/tests/contract/test_store_layout.py`: a file written by hand following `specs/001-agent-toolbox/contracts/store-layout.md` is readable through the store, and a file written by the store matches the layout; run it and confirm it fails
-- [ ] T016 [P] Write `toolbox/tests/unit/test_store_ids.py` (identifier from bytes, prefixes, pattern, stability); run it and confirm it fails
-- [ ] T017 Implement `toolbox/src/toolbox/store/ids.py`
-- [ ] T018 [P] Write `toolbox/tests/unit/test_store_images.py` (atomic write, idempotent write, read by identifier, `image_not_found`, `image_unreadable`, `image_too_large` per data-model.md "Stored objects" Image, extension matches real type); run it and confirm it fails
-- [ ] T019 Implement `toolbox/src/toolbox/store/images.py`, enforcing the size and type rules of data-model.md "Stored objects" `Image`
-- [ ] T020 [P] Write `toolbox/tests/unit/test_store_documents.py` (write, read, `document_not_found`); run it and confirm it fails
-- [ ] T021 Implement `toolbox/src/toolbox/store/documents.py`
+- [X] T015 [P] Write `toolbox/tests/contract/test_store_layout.py`: a file written by hand following `specs/001-agent-toolbox/contracts/store-layout.md` is readable through the store, and a file written by the store matches the layout; run it and confirm it fails
+- [X] T016 [P] Write `toolbox/tests/unit/test_store_ids.py` (identifier from bytes, prefixes, pattern, stability); run it and confirm it fails
+- [X] T017 Implement `toolbox/src/toolbox/store/ids.py`
+- [X] T018 [P] Write `toolbox/tests/unit/test_store_images.py` (atomic write, idempotent write, read by identifier, `image_not_found`, `image_unreadable`, `image_too_large` per data-model.md "Stored objects" Image, extension matches real type); run it and confirm it fails
+- [X] T019 Implement `toolbox/src/toolbox/store/images.py`, enforcing the size and type rules of data-model.md "Stored objects" `Image`
+- [X] T020 [P] Write `toolbox/tests/unit/test_store_documents.py` (write, read, `document_not_found`); run it and confirm it fails
+- [X] T021 Implement `toolbox/src/toolbox/store/documents.py`
 
 ### Samples and shared test support
 
-- [ ] T022 [P] Write `toolbox/tests/unit/test_synth.py` for a generator of test images with exactly known content (a grid at a given cell size and offset, including fractional sizes; straight and diagonal lines; arcs and circles; a gridless textured image), asserting identical bytes on repeated generation; run it and confirm it fails
-- [ ] T023 Implement `toolbox/tests/support/synth.py`
-- [ ] T024 [P] Add the four sample maps to `toolbox/samples/maps/` (tavern, tavern without grid, mine, castle keep), each as its image and its original `.dd2vtt` export, with `toolbox/samples/maps/README.md` giving each map's source and what it tests, with `toolbox/samples/maps/labels.json` holding each map's human-assigned label (true cell size; whether it has a drawn grid; whether a pattern repeats at the cell size), written before any detector is run and never edited to fit a result, and stating that the maps are for testing only and must not be used to train or fine-tune a model
-- [ ] T025 [P] Copy `specs/001-agent-toolbox/contracts/uvtt.schema.json` to `toolbox/contracts/uvtt.schema.json`
-- [ ] T026 Create `toolbox/tests/conftest.py` (temporary store, sample maps as arrays, the Universal VTT schema, Hypothesis strategies for points, grids and geometry sets) and `toolbox/tests/support/golden.py` (compare with a golden file; rewrite only when `--update-golden` is passed)
-- [ ] T027 [P] Write `toolbox/tests/contract/test_layering.py`, which parses every module's imports and fails on any that break the table in plan.md "Layers"; prove it by pointing it at a temporary module with a forbidden import
-- [ ] T028 Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T022 [P] Write `toolbox/tests/unit/test_synth.py` for a generator of test images with exactly known content (a grid at a given cell size and offset, including fractional sizes; straight and diagonal lines; arcs and circles; a gridless textured image), asserting identical bytes on repeated generation; run it and confirm it fails
+- [X] T023 Implement `toolbox/tests/support/synth.py`
+- [X] T024 [P] Add the six sample maps to `toolbox/samples/maps/` (tavern with grid, tavern with grid and no baked lighting, tavern without grid, tavern without grid and no baked lighting, mine, castle keep), each as its original `.dd2vtt` export and its image extracted byte for byte from that export, with `toolbox/samples/maps/README.md` giving each map's source and what it tests, with `toolbox/samples/maps/labels.json` holding each map's human-assigned label (true cell size; whether it has a drawn grid; whether a pattern repeats at the cell size) and the files it applies to, the lit and unlit variants of a map sharing one label, written before any detector is run and never edited to fit a result, and stating that the maps are for testing only and must not be used to train or fine-tune a model
+- [X] T025 [P] Copy `specs/001-agent-toolbox/contracts/uvtt.schema.json` to `toolbox/contracts/uvtt.schema.json`
+- [X] T026 Create `toolbox/tests/conftest.py` (temporary store, sample maps as arrays, the Universal VTT schema, Hypothesis strategies for points, grids and geometry sets) and `toolbox/tests/support/golden.py` (compare with a golden file; rewrite only when `--update-golden` is passed)
+- [X] T027 [P] Write `toolbox/tests/contract/test_layering.py`, which parses every module's imports and fails on any that break the table in plan.md "Layers"; prove it by pointing it at a temporary module with a forbidden import
+- [X] T028 Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 **Checkpoint**: Foundation ready. The four tool groups can now start, in parallel.
 
