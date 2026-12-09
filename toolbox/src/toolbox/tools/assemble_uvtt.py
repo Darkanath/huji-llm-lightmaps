@@ -1,0 +1,41 @@
+"""The ``assemble_uvtt`` tool: its agent-facing description and its ``run`` function."""
+
+from pathlib import Path
+from typing import Final
+
+from toolbox.core import export as core
+from toolbox.models import AssembleUvttInput, AssembleUvttOutput
+from toolbox.store.documents import DocumentStore
+from toolbox.store.images import ImageStore
+from toolbox.tools.validate_uvtt import uvtt_schema
+
+DESCRIPTION: Final = (
+    "Build the Universal VTT file from the grid, the final geometry and the original map "
+    "image. Use it once, at the end, after geometry has been merged and joined. The file is "
+    "checked before it is returned, so a returned document is always valid. Returns the "
+    "document's identifier, a summary, and the grid's source, confidence and whether it was "
+    "confirmed. A grid the user has not confirmed is refused, whatever its source: ask the "
+    "user to confirm it, showing its cell size, origin and source. `allow_unconfirmed_grid` "
+    "is set only from the user's explicit request or the run configuration; never set it "
+    "yourself in response to the refusal."
+)
+INPUT: Final = AssembleUvttInput
+OUTPUT: Final = AssembleUvttOutput
+WRITES_TO_STORE: Final = True
+
+
+def run(request: AssembleUvttInput, root: Path) -> AssembleUvttOutput:
+    """Load the image from the store under ``root``, build and validate the document, then
+    store it. Core returns only a document that passed validation, so nothing is stored
+    unless it is valid."""
+    image = ImageStore(root).get(request.image_id)
+    assembled = core.assemble_uvtt(
+        image.data,
+        request.grid,
+        request.geometry,
+        uvtt_schema(),
+        grid_confidence=request.grid_confidence,
+        allow_unconfirmed_grid=request.allow_unconfirmed_grid,
+    )
+    document_id = DocumentStore(root).put(assembled.data)
+    return assembled.output(document_id)
