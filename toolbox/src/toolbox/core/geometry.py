@@ -33,6 +33,7 @@ from toolbox.models import (
     GeometrySet,
     Grid,
     GridPoint,
+    JoinEndpointsOutput,
     Light,
     MergeSegmentsOutput,
     PixelRect,
@@ -1051,6 +1052,291 @@ def _span(keeper: _Piece, other: _Piece) -> tuple[_Point, _Point]:
         keeper.b[1] - keeper.a[1]
     )
     return (b, a) if forward < 0 else (a, b)
+
+
+# ============================================================================== joining
+#
+# Two steps, repeated until neither has anything to do:
+#
+#   1. _join_groups          ends within the tolerance of each other, grouped transitively,
+#                            all moved to one point
+#   2. _move_onto_segments   an end within the tolerance of the length of another segment,
+#                            moved onto it
+#
+# Both steps take items in order of identifier, never in the order of the input, and step 1
+# reads every position before it moves anything, so the result is the same whichever end
+# comes first in the input. Step 1 runs
+# until it finds nothing, and every time it finds something there are fewer distinct end
+# positions than before, so it ends, and when it ends no two ends are within the tolerance of
+# each other without coinciding (SC-007). Step 2 can bring an end within reach of another, so
+# step 1 always runs again after it.
+#
+# A position the tool computes is rounded to output precision when it is computed
+# (research.md R10); a coordinate that does not change is passed on exactly as given, which
+# is what keeps a horizontal or vertical wall exactly horizontal or vertical.
+
+_MAX_ONTO_ROUNDS: Final = 64
+"""Step 2 runs at most this many times: a backstop, since step 2 refuses the moves that would
+make items chase each other. Step 1 still finishes after the last round, so SC-007 holds
+regardless."""
+_ON_SEGMENT: Final = 10.0**-config.ROUND_CELLS_DECIMALS
+"""An end this close to a segment, in cells, is on it: the precision of an output position."""
+
+type _End = tuple[str, int]
+"""One end of a wall or door: the item's identifier, and 0 for ``a`` or 1 for ``b``."""
+
+
+def join_endpoints(
+    geometry: GeometrySet, tolerance: float = config.JOIN_TOLERANCE
+) -> JoinEndpointsOutput:
+    """Wall and door ends within ``tolerance`` cells of each other, moved to one shared
+    position, and ends within ``tolerance`` of another wall or door, moved onto it.
+
+    Ends are grouped transitively: when A is near B and B near C, all three join, whether or
+    not A is near C (FR-029). Where a group meets (FR-057):
+
+    - two ends: where the lines of their two items cross, if that point is within the
+      tolerance of both ends, so that each item keeps its direction; otherwise, and when the
+      lines are parallel, the midpoint between the two ends;
+    - three or more ends: their average position.
+
+    An end still within the tolerance of another item's length is then moved to the nearest
+    point on that item (FR-030). Both steps repeat until neither applies. Afterwards no two
+    ends are closer than the tolerance without being at exactly the same position (SC-007).
+    That holds for the two ends of one item as well, so an item shorter than the tolerance
+    collapses. An item left with no length is removed and reported in ``removed`` as
+    ``zero_length``.
+
+    Walls stay walls and doors stay doors; lights are returned as given (FR-036). An item no
+    end of which moved is returned exactly as given. Every list in the result is ordered by
+    identifier, and the result does not depend on the order of the input. Provenance says,
+    for every output item, whether it moved (FR-037).
+    """
+    reach = tolerance + _EPSILON
+    segments = sorted([*geometry.walls, *geometry.doors], key=lambda item: item.id)
+    ends: dict[str, list[_Point]] = {
+        item.id: [(item.a.x, item.a.y), (item.b.x, item.b.y)] for item in segments
+    }
+    rests_on: dict[str, set[str]] = {}
+    rounds = 0
+    while True:
+        while _join_groups(ends, reach):
+            pass
+        if rounds == _MAX_ONTO_ROUNDS or not _move_onto_segments(ends, reach, rests_on):
+            break
+        rounds += 1
+
+    walls: list[Wall] = []
+    doors: list[Door] = []
+    derived = [_unchanged(light.id, "light") for light in geometry.lights]
+    removed: list[Removal] = []
+    for item in segments:
+        kind: Literal["wall", "door"] = "wall" if isinstance(item, Wall) else "door"
+        if item.id not in ends:
+            removed.append(Removal(id=item.id, kind=kind, reason="zero_length"))
+            continue
+        a, b = (_grid_point(end) for end in ends[item.id])
+        moved = a != item.a or b != item.b
+        after = item.model_copy(update={"a": a, "b": b}) if moved else item
+        if isinstance(after, Wall):
+            walls.append(after)
+        else:
+            doors.append(after)
+        derived.append(
+            Derivation(
+                id=item.id, kind=kind, sources=[item.id], change="moved" if moved else "unchanged"
+            )
+        )
+    return JoinEndpointsOutput(
+        geometry=_geometry_set(walls, doors, geometry.lights),
+        provenance=_provenance(derived, removed),
+    )
+
+
+def _join_groups(ends: dict[str, list[_Point]], reach: float) -> bool:
+    """Step 1, once: every group of ends within ``reach`` of each other moved to one point,
+    and items left with no length dropped from ``ends``. False when no end moved."""
+    keys: list[_End] = [(item_id, index) for item_id in ends for index in (0, 1)]
+    at = [ends[item_id][index] for item_id, index in keys]
+    group = list(range(len(keys)))
+
+    def root(i: int) -> int:
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    for i, j in itertools.combinations(range(len(keys)), 2):
+        if at[i] == at[j] or math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]) <= reach:
+            # The smaller index becomes the root, so members are found in identifier order.
+            low, high = sorted((root(i), root(j)))
+            group[high] = low
+
+    members: dict[int, list[int]] = {}
+    for i in range(len(keys)):
+        members.setdefault(root(i), []).append(i)
+
+    moved = False
+    for indices in members.values():
+        if len({at[i] for i in indices}) == 1:
+            continue
+        target = _meeting_point([keys[i] for i in indices], ends, reach)
+        for i in indices:
+            item_id, index = keys[i]
+            ends[item_id][index] = target
+        moved = True
+    _drop_zero_length(ends)
+    return moved
+
+
+def _meeting_point(group: list[_End], ends: dict[str, list[_Point]], reach: float) -> _Point:
+    """Where the ends of one group meet (FR-057). ``group`` is in identifier order, and the
+    positions are summed exactly, so the point does not depend on the order of the input."""
+    points = [ends[item_id][index] for item_id, index in group]
+    if len(group) == 2 and group[0][0] != group[1][0]:
+        (first, i), (second, j) = group
+        crossing = _crossing(points[0], ends[first][1 - i], points[1], ends[second][1 - j])
+        if crossing is not None and all(
+            math.hypot(crossing[0] - x, crossing[1] - y) <= reach for x, y in points
+        ):
+            return crossing
+    return (_mean([x for x, _ in points]), _mean([y for _, y in points]))
+
+
+def _mean(values: list[float]) -> float:
+    """The average, rounded for output; a value they all share is returned as it is."""
+    if all(value == values[0] for value in values):
+        return values[0]
+    return coords.round_cells(math.fsum(values) / len(values))
+
+
+def _crossing(p: _Point, p_far: _Point, q: _Point, q_far: _Point) -> _Point | None:
+    """Where the line through ``p`` and ``p_far`` crosses the line through ``q`` and
+    ``q_far``; None when they are parallel. A coordinate a vertical or horizontal line fixes
+    is taken from that line as it is, so the line stays exactly vertical or horizontal."""
+    dx, dy = p[0] - p_far[0], p[1] - p_far[1]
+    ex, ey = q[0] - q_far[0], q[1] - q_far[1]
+    cross = dx * ey - dy * ex
+    if abs(cross) <= _EPSILON * math.hypot(dx, dy) * math.hypot(ex, ey):
+        return None
+    t = ((q[0] - p[0]) * ey - (q[1] - p[1]) * ex) / cross
+    if dx == 0:
+        x = p[0]
+    elif ex == 0:
+        x = q[0]
+    else:
+        x = coords.round_cells(p[0] + t * dx)
+    if dy == 0:
+        y = p[1]
+    elif ey == 0:
+        y = q[1]
+    else:
+        y = coords.round_cells(p[1] + t * dy)
+    return (x, y)
+
+
+def _move_onto_segments(
+    ends: dict[str, list[_Point]], reach: float, rests_on: dict[str, set[str]]
+) -> bool:
+    """Step 2, once: every end within ``reach`` of another item's length moved to the nearest
+    point of the nearest such item (the smaller identifier when two are equally near). False
+    when no end moved.
+
+    Ends that share a position move together, so a corner stays a corner. Two kinds of end
+    are left where they are:
+
+    - an end that already lies on another item, even when a second item is within reach: it
+      has no gap to close, and between two items that meet at a narrow angle the only point
+      on both may be far away;
+    - an end whose move would make two items rest on each other, directly or through others.
+      ``rests_on`` records, for the whole call, which items have an end on which. When A ends
+      on B and an end of B is near A, moving it would tilt B and lift A off it, and the two
+      would chase each other until they collapsed. The pocket between them is closed where A
+      meets B, so nothing is left open.
+
+    Positions are taken in identifier order and each sees the moves made before it. Runs only
+    when step 1 has nothing left to do, so an end that is near another item is near its
+    length and not near either of its ends.
+    """
+    sharing: dict[_Point, list[_End]] = {}
+    for item_id, pair in ends.items():
+        for index, point in enumerate(pair):
+            sharing.setdefault(point, []).append((item_id, index))
+
+    # What rests on what before anything moves, so that no move depends on which of two
+    # items comes first.
+    for point, group in sharing.items():
+        own = {item_id for item_id, _ in group}
+        for other_id, (a, b) in ends.items():
+            if other_id not in own and _nearest_on_segment(point, a, b)[0] <= _ON_SEGMENT:
+                for item_id in own:
+                    rests_on.setdefault(item_id, set()).add(other_id)
+
+    moved = False
+    for point, group in sharing.items():
+        own = {item_id for item_id, _ in group}
+        within: list[tuple[float, str, _Point]] = []
+        resting = False
+        for other_id, (a, b) in ends.items():
+            if other_id in own or a == b:
+                # Its own item, or one an earlier move in this pass left with no length.
+                continue
+            distance, nearest = _nearest_on_segment(point, a, b)
+            if distance <= _ON_SEGMENT:
+                resting = True
+                break
+            if distance <= reach:
+                within.append((distance, other_id, nearest))
+        if resting:
+            continue
+        for _, other_id, nearest in sorted(within):
+            if any(_rests_on(rests_on, other_id, item_id) for item_id in own):
+                continue
+            for item_id, index in group:
+                ends[item_id][index] = nearest
+                rests_on.setdefault(item_id, set()).add(other_id)
+            moved = True
+            break
+    _drop_zero_length(ends)
+    return moved
+
+
+def _rests_on(rests_on: dict[str, set[str]], item_id: str, host_id: str) -> bool:
+    """Whether ``item_id`` rests on ``host_id``, directly or through other items."""
+    seen: set[str] = set()
+    pending = [item_id]
+    while pending:
+        current = pending.pop()
+        if current == host_id:
+            return True
+        if current not in seen:
+            seen.add(current)
+            pending.extend(rests_on.get(current, ()))
+    return False
+
+
+def _nearest_on_segment(point: _Point, a: _Point, b: _Point) -> tuple[float, _Point]:
+    """The distance from ``point`` to the segment, and the nearest point on it, rounded for
+    output except for a coordinate the segment fixes by being vertical or horizontal."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    along = ux * (point[0] - a[0]) + uy * (point[1] - a[1])
+    if along <= 0:
+        return (math.hypot(point[0] - a[0], point[1] - a[1]), a)
+    if along >= length:
+        return (math.hypot(point[0] - b[0], point[1] - b[1]), b)
+    x, y = a[0] + along * ux, a[1] + along * uy
+    distance = math.hypot(point[0] - x, point[1] - y)
+    return (
+        distance,
+        (a[0] if dx == 0 else coords.round_cells(x), a[1] if dy == 0 else coords.round_cells(y)),
+    )
+
+
+def _drop_zero_length(ends: dict[str, list[_Point]]) -> None:
+    for item_id in [item_id for item_id, (a, b) in ends.items() if a == b]:
+        del ends[item_id]
 
 
 # ------------------------------------------------- shared by the tools that change geometry

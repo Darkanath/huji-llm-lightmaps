@@ -16,15 +16,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tests.unit.geometry.conftest import load_request
+from tests.unit.geometry.conftest import door, ends, files_in, light, load_request, wall
 from toolbox import config
 from toolbox.core import geometry as core
 from toolbox.models import (
     Derivation,
-    Door,
     GeometrySet,
-    GridPoint,
-    Light,
     MergeSegmentsInput,
     MergeSegmentsOutput,
     Removal,
@@ -35,26 +32,8 @@ from toolbox.tools import merge_segments
 type Pair = tuple[float, float]
 
 
-def wall(item_id: str, a: Pair, b: Pair) -> Wall:
-    return Wall(id=item_id, a=GridPoint(x=a[0], y=a[1]), b=GridPoint(x=b[0], y=b[1]))
-
-
-def door(item_id: str, a: Pair, b: Pair, state: str = "closed") -> Door:
-    return Door.model_validate(
-        {"id": item_id, "a": {"x": a[0], "y": a[1]}, "b": {"x": b[0], "y": b[1]}, "state": state}
-    )
-
-
-def light(item_id: str, at: Pair) -> Light:
-    return Light(id=item_id, position=GridPoint(x=at[0], y=at[1]), range=6)
-
-
 def merged(*walls: Wall, **tolerances: float) -> MergeSegmentsOutput:
     return core.merge_segments(GeometrySet(walls=list(walls)), **tolerances)
-
-
-def ends(item: Wall | Door) -> set[Pair]:
-    return {(item.a.x, item.a.y), (item.b.x, item.b.y)}
 
 
 # ----------------------------------------------------------------- what merges (FR-028)
@@ -457,10 +436,6 @@ def test_geometry_in_pixels_is_refused() -> None:
 
 
 # ----------------------------------------------------------------------- the tool module
-
-
-def files_in(root: Path) -> list[str]:
-    return sorted(str(path.relative_to(root)) for path in root.rglob("*") if path.is_file())
 
 
 def test_run_merges_with_the_core_function(store_root: Path) -> None:

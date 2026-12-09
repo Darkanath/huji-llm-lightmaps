@@ -12,7 +12,17 @@ from numpy.typing import NDArray
 
 from tests.support import synth
 from toolbox.core import coords
-from toolbox.models import Candidate, Chain, DetectSegmentsOutput, Grid, GridPoint, PixelPoint
+from toolbox.models import (
+    Candidate,
+    Chain,
+    DetectSegmentsOutput,
+    Door,
+    Grid,
+    GridPoint,
+    Light,
+    PixelPoint,
+    Wall,
+)
 from toolbox.store.images import ImageStore
 
 TOOLBOX_DIR: Final = Path(__file__).resolve().parents[3]
@@ -34,6 +44,29 @@ def put_array(image_store: ImageStore) -> Callable[[NDArray[np.uint8]], str]:
 
 def load_request(tool: str) -> dict[str, Any]:
     return json.loads((REQUESTS_DIR / f"{tool}.json").read_text(encoding="utf-8"))
+
+
+def wall(item_id: str, a: Point, b: Point) -> Wall:
+    return Wall(id=item_id, a=GridPoint(x=a[0], y=a[1]), b=GridPoint(x=b[0], y=b[1]))
+
+
+def door(item_id: str, a: Point, b: Point, state: str = "closed") -> Door:
+    return Door.model_validate(
+        {"id": item_id, "a": {"x": a[0], "y": a[1]}, "b": {"x": b[0], "y": b[1]}, "state": state}
+    )
+
+
+def light(item_id: str, at: Point) -> Light:
+    return Light(id=item_id, position=GridPoint(x=at[0], y=at[1]), range=6)
+
+
+def ends(item: Wall | Door) -> set[Point]:
+    """The item's two ends, without regard to which is ``a``."""
+    return {(item.a.x, item.a.y), (item.b.x, item.b.y)}
+
+
+def files_in(root: Path) -> list[str]:
+    return sorted(str(path.relative_to(root)) for path in root.rglob("*") if path.is_file())
 
 
 def make_grid(
