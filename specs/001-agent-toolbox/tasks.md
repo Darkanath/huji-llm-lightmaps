@@ -205,7 +205,7 @@ combining depends on. Then clipping and translating. Combining last.
 - [X] T045 [US5] Implement `detect_segments` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/detect_segments.py`, following research.md R6 steps 1 to 6, including merging of duplicate candidates before ranking and a strength score that compares the two sides of an edge, producing data-model.md `Candidate.chain_id`, `Candidate.chain_index`, `Chain.candidate_ids` and `Chain.closed` as defined there
 - [X] T046 [P] [US5] Write `toolbox/tests/unit/geometry/test_measure_candidates.py` for the coverage calculation the gate uses (share of reference wall length lying within a distance and angle of some candidate), on hand-made walls and candidates with known answers; run it and confirm it fails
 - [X] T047 [US5] **Gate.** Implement `toolbox/scripts/measure_candidates.py`, which reads the reference `.dd2vtt` files in `toolbox/samples/maps/` and reports, for 8 by 8 cell regions, the share of true wall length covered by the 60 strongest candidates; run it on the tavern and castle keep and record the figures in `specs/001-agent-toolbox/research.md` R6. Target: at least 80% on both. If the target is missed, stop and ask the project owner whether to accept the figure or change the approach before continuing this phase
-- [ ] T048 [US5] Add `toolbox/tests/golden/test_detect_segments_golden.py` with one golden file per sample map in `toolbox/samples/golden/`
+- [X] T048 [US5] Add `toolbox/tests/golden/test_detect_segments_golden.py` with one golden file per sample map in `toolbox/samples/golden/`
 
 ### Merging and joining (US5)
 
