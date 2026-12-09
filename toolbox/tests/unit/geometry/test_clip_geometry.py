@@ -62,7 +62,10 @@ def removal(result: ClipGeometryOutput, item_id: str) -> Removal:
 
 
 def inside(p: GridPoint, area: GridRect) -> bool:
-    return area.x <= p.x <= area.x + area.width and area.y <= p.y <= area.y + area.height
+    # Against the area's edges at output precision, which is what the tool clips to (decided
+    # by the project owner on 2026-12-10): 0.2 + 0.7 is 0.8999999999999999 in floating point.
+    right, bottom = round(area.x + area.width, 6), round(area.y + area.height, 6)
+    return round(area.x, 6) <= p.x <= right and round(area.y, 6) <= p.y <= bottom
 
 
 # ---------------------------------------------------------------- what is kept (FR-031)

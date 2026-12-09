@@ -514,6 +514,46 @@ independent of input order, which the property tests check.
 the lockfile and the container provide. A library upgrade may change image bytes and so image
 identifiers; golden files are regenerated and reviewed when that happens.
 
+### Area tools (tasks T057 to T061, 2026-12-10)
+
+Readings and decisions made while building `combine_areas` and the two pipeline tests. The
+project owner accepted each on 2026-12-10.
+
+- **Clip edges at output precision.** `clip_geometry` takes the area's four edges rounded to
+  6 decimals. The far edges are sums, and the sum of two values at 6 decimals is not always
+  the float nearest the value meant: 0.000001 + 0.100001 is 0.10000200000000001. A cut end
+  took that value, and `translate_geometry`, which works in whole millionths, returned
+  0.100002 after a round trip. Hypothesis found this in the clip-then-translate test. For an
+  area given at finer precision the edge moves by at most half a millionth of a cell, and
+  "inside the area" is stated against the rounded edges.
+- **The area rectangles are not used by `combine_areas`.** Whether two items are one is
+  decided by where the items are and by which area's list each is in. FR-033 to FR-035 need
+  nothing else.
+- **Combining merges and joins.** data-model.md "Flow" runs no tool between combining and
+  export, so `combine_areas` runs `merge_segments` and then `join_endpoints` on the whole
+  map. Each area was merged and joined before, so the work left is across borders. The
+  catalogue entry says so, because provenance can then report `moved` and `zero_length`.
+- **One tolerance, the module's other defaults.** The request's `tolerance` is the duplicate
+  tolerance, the gap bridged when merging and the joining tolerance. Merging inside
+  combining uses the default offset (0.05 cell) and angle (2 degrees).
+- **Doors are rejoined only on overlap.** FR-034 names walls. Two doors that touch are a
+  double door and stay two. A door cut by two overlapping areas would otherwise stay two
+  pieces and break SC-008, so door pieces that share at least the tolerance of their length
+  on one line become one door.
+- **What "the same item" means.** Two items of one kind from different areas that lie along
+  each other within the tolerance, or a wall or door and a piece of it. A wall that only
+  passes within the tolerance of another over its own short length is not that wall.
+  Hypothesis found three cases that shaped this rule; each is kept as an explicit test.
+- **Known limit, and the precondition of SC-008.** Two items of the same kind within the
+  tolerance of each other that arrive in different areas become one. The round-trip test
+  therefore builds originals in which no two items of a kind are within the tolerance of
+  each other, as combining reads that, and which `join_endpoints` leaves alone. Walls that
+  meet at a corner are allowed.
+- **Six decimals in the pipeline tests.** Both pipeline tests draw positions, area corners
+  and area sizes as whole millionths of a cell, the precision at which every tool returns
+  positions. `translate_geometry` rounds anything finer, so the round trip is exact only at
+  that precision.
+
 ## R11. Layering
 
 **Decision**: four layers, imports pointing inward only.

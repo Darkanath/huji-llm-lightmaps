@@ -220,14 +220,14 @@ combining depends on. Then clipping and translating. Combining last.
 - [X] T054 [US6] Implement `clip_geometry` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/clip_geometry.py`
 - [X] T055 [P] [US6] Write `toolbox/tests/unit/geometry/test_translate_geometry.py` and `toolbox/tests/property/test_translate_geometry_properties.py`: both directions; identifiers and kinds unchanged; `map_to_area` then `area_to_map` returns the input exactly
 - [X] T056 [US6] Implement `translate_geometry` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/translate_geometry.py`
-- [ ] T057 [P] [US6] Write `toolbox/tests/unit/geometry/test_combine_areas.py` and `toolbox/tests/property/test_combine_areas_properties.py`: a wall continuing across a shared border becomes one wall (FR-034); a wall, door or light present in two overlapping areas is kept once, the smallest identifier surviving (FR-035); kinds never mix; provenance lists merges and removals; the result does not depend on the order of `areas`; identifiers repeated across areas give `duplicate_id`
-- [ ] T058 [US6] Implement `combine_areas` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/combine_areas.py`, reusing the merging and joining functions already in that module
+- [X] T057 [P] [US6] Write `toolbox/tests/unit/geometry/test_combine_areas.py` and `toolbox/tests/property/test_combine_areas_properties.py`: a wall continuing across a shared border becomes one wall (FR-034); a wall, door or light present in two overlapping areas is kept once, the smallest identifier surviving (FR-035); kinds never mix; provenance lists merges and removals; the result does not depend on the order of `areas`; identifiers repeated across areas give `duplicate_id`
+- [X] T058 [US6] Implement `combine_areas` in `toolbox/src/toolbox/core/geometry.py` and `toolbox/src/toolbox/tools/combine_areas.py`, reusing the merging and joining functions already in that module
 
 ### Cross-tool pipeline tests (US6)
 
-- [ ] T059 [US6] Write `toolbox/tests/property/test_area_pipeline_roundtrip.py`: a geometry set clipped into overlapping areas, translated to each area and back, then combined, equals the original with nothing duplicated or missing (SC-008); it must pass without changes to the tools
-- [ ] T060 [US6] Write `toolbox/tests/property/test_area_pipeline_clip_translate.py`: clipping to an area and then translating to that area's coordinates and back returns the clipped set exactly
-- [ ] T061 [US6] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T059 [US6] Write `toolbox/tests/property/test_area_pipeline_roundtrip.py`: a geometry set clipped into overlapping areas, translated to each area and back, then combined, equals the original with nothing duplicated or missing (SC-008); it must pass without changes to the tools
+- [X] T060 [US6] Write `toolbox/tests/property/test_area_pipeline_clip_translate.py`: clipping to an area and then translating to that area's coordinates and back returns the clipped set exactly
+- [X] T061 [US6] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 **Checkpoint**: Geometry tools work through their `run` functions against a temporary store.
 

@@ -13,7 +13,8 @@ and request always give the same result (research.md R10).
 import hashlib
 import itertools
 import math
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final, Literal
 
@@ -24,11 +25,13 @@ from numpy.typing import NDArray
 from toolbox import config
 from toolbox.core import coords
 from toolbox.core import image as images
-from toolbox.core.errors import CellSizeMissing, InvalidInput
+from toolbox.core.errors import CellSizeMissing, DuplicateId, InvalidInput
 from toolbox.models import (
+    AreaGeometry,
     Candidate,
     Chain,
     ClipGeometryOutput,
+    CombineAreasOutput,
     Derivation,
     DetectSegmentsOutput,
     Door,
@@ -1344,7 +1347,8 @@ def _drop_zero_length(ends: dict[str, list[_Point]]) -> None:
 
 # --------------------------------------------------------------------------- clip_geometry
 #
-# The rectangle is closed: a point on its edge is inside. A wall or door is cut with the
+# The rectangle's edges are taken at output precision (research.md R10), and it is closed: a
+# point on its edge is inside. A wall or door is cut with the
 # Liang-Barsky method, which finds where along the item it enters and leaves the rectangle.
 # A rectangle cuts a segment into at most one piece, so the piece keeps the item's
 # identifier (data-model.md "Identifier rules"). A cut end gets the edge's own coordinate
@@ -1362,8 +1366,11 @@ def clip_geometry(geometry: GeometrySet, area: GridRect) -> ClipGeometryOutput:
     """Only the geometry inside ``area``, with walls and doors that cross its edge cut there
     and lights outside it removed (FR-031).
 
-    The area is closed, so an item on its edge is inside. An item wholly inside is returned
-    exactly as given. A wall or door that crosses the edge is cut where it crosses, keeps its
+    The area's edges are taken at output precision, 6 decimals, and the area is closed, so
+    an item on its edge is inside. An item wholly inside is returned exactly as given, and
+    every coordinate the tool computes is at output precision.
+
+    A wall or door that crosses the edge is cut where it crosses, keeps its
     identifier, its direction and, for a door, its state. One with no point inside is
     removed as ``outside_area``; one left with no length, because it only meets the area at a
     point or because its part inside is shorter than the output precision, is removed as
@@ -1375,7 +1382,17 @@ def clip_geometry(geometry: GeometrySet, area: GridRect) -> ClipGeometryOutput:
     changes nothing. Provenance gives every output item as ``unchanged`` or ``cut`` and every
     removed item with its reason (FR-037).
     """
-    bounds = (area.x, area.y, area.x + area.width, area.y + area.height)
+    # The area's edges at output precision. The far edges are sums, and a sum of two values
+    # at 6 decimals is not always the float nearest the 6-decimal value the caller meant:
+    # 0.000001 + 0.100001 is 0.10000200000000001. A cut end takes its coordinate from an
+    # edge, so an unrounded edge would put it off output precision, and
+    # ``translate_geometry`` would not bring it back exactly.
+    bounds = (
+        coords.round_cells(area.x),
+        coords.round_cells(area.y),
+        coords.round_cells(area.x + area.width),
+        coords.round_cells(area.y + area.height),
+    )
     walls: list[Wall] = []
     doors: list[Door] = []
     lights: list[Light] = []
@@ -1563,6 +1580,289 @@ def _millionths(value: float, field: str) -> int:
             accepted="finite numbers, in cells",
         )
     return round(Decimal(value) * _MILLIONTHS)
+
+
+# --------------------------------------------------------------------------- combine_areas
+#
+# Three steps, each of which takes items in order of identifier, never in the order of the
+# request, so the result is the same whatever order the areas and their items arrive in:
+#
+#   1. _keep_once        an item that another area also holds is kept once (FR-035)
+#   2. merge_segments    walls that continue each other become one wall (FR-034); a door cut
+#                        by two areas becomes one door again
+#   3. join_endpoints    ends left a little apart where two areas meet are brought together
+#
+# Steps 2 and 3 are the tools an agent runs on each area before combining (data-model.md
+# "Flow"), run once more on the whole map, where the only work left for them is across the
+# borders between areas. The areas' rectangles are not consulted: whether two items are one
+# is decided by where the items are, and an item belongs to the area whose list it is in.
+
+type _Item = Wall | Door | Light
+
+
+@dataclass
+class _Trail:
+    """Where every input item went, while areas are combined."""
+
+    sources: dict[str, list[str]]
+    """For each item still present, the input items it came from, itself included."""
+    removed: dict[str, Removal] = field(default_factory=dict[str, Removal])
+
+    def absorb(
+        self,
+        survivor: _Item,
+        gone_id: str,
+        reason: Literal["duplicate", "merged_into"],
+    ) -> None:
+        """``gone_id`` leaves in favour of ``survivor``. An item merged into the survivor
+        becomes one of its sources, with everything merged into it earlier; a duplicate does
+        not, since nothing of it is kept."""
+        for item_id, entry in self.removed.items():
+            if entry.into == gone_id:
+                self.removed[item_id] = entry.model_copy(update={"into": survivor.id})
+        self.removed[gone_id] = Removal(
+            id=gone_id, kind=_kind(survivor), reason=reason, into=survivor.id
+        )
+        gone = self.sources.pop(gone_id)
+        if reason == "merged_into":
+            self.sources[survivor.id].extend(gone)
+
+    def vanish(self, item: _Item) -> None:
+        self.removed[item.id] = Removal(id=item.id, kind=_kind(item), reason="zero_length")
+        del self.sources[item.id]
+
+
+def combine_areas(
+    areas: Sequence[AreaGeometry], tolerance: float = config.DUPLICATE_TOLERANCE
+) -> CombineAreasOutput:
+    """The geometry of several areas, all in map coordinates, as one set (FR-033).
+
+    An item that another area also holds is kept once (FR-035). Two items of one kind from
+    different areas are one item when they lie along each other within ``tolerance`` cells:
+    both ends of each are within the tolerance of the other wall or door, or, for lights,
+    the two positions are within the tolerance. So are a wall or door and a piece of it,
+    both ends of which are on it. The one with the smallest identifier, compared as text,
+    survives. It is returned exactly as given, unless the other reaches further, as when one
+    area holds a wall whole and another holds it cut short: the survivor then runs between
+    the ends furthest apart, so nothing of the wall is lost. Items of one area are never
+    each other's copies.
+
+    Walls that continue across a border become one wall (FR-034): the walls of all areas are
+    merged as ``merge_segments`` merges them, bridging a gap of at most ``tolerance``, and
+    the merged wall takes the smallest of its sources' identifiers. Doors are not bridged,
+    because two doors that touch are a double door; a door cut by two overlapping areas
+    becomes one door again when its two pieces share at least ``tolerance`` of their length.
+    Then ends within ``tolerance`` of each other or of another wall or door are brought
+    together as ``join_endpoints`` brings them, which closes a corner whose two walls were
+    traced in different areas.
+
+    Walls, doors and lights are handled apart and never become one another (FR-036); a door
+    keeps its state and a light is never moved. No item is added: every output item carries
+    the identifier of an input item of its kind (FR-068). Every list in the result is ordered
+    by identifier, and the result does not depend on the order of ``areas`` or of the items
+    in them. Provenance gives every output item as ``merged``, with its sources, ``moved`` or
+    ``unchanged``, and every other input item as removed: ``duplicate`` or ``merged_into``,
+    with the item that survives it, or ``zero_length`` (FR-037).
+
+    Raises ``DuplicateId`` when two items anywhere in ``areas`` share an identifier.
+    """
+    area_of = _area_of_each_item(areas)
+    trail = _Trail({item_id: [item_id] for item_id in area_of})
+    # The gap bridged when merging. For doors it is negative, which asks for an overlap:
+    # doors that only touch stay two doors.
+    wall_gap, door_gap = tolerance, -tolerance
+    given = [held.geometry for held in areas]
+    walls = _keep_once([w for g in given for w in g.walls], area_of, tolerance, wall_gap, trail)
+    doors = _keep_once([d for g in given for d in g.doors], area_of, tolerance, door_gap, trail)
+    lights = _keep_once([x for g in given for x in g.lights], area_of, tolerance, 0.0, trail)
+
+    walls = _merged(walls, wall_gap, trail)
+    doors = _merged(doors, door_gap, trail)
+
+    joined = join_endpoints(_geometry_set(walls, doors, lights), tolerance)
+    moved = {entry.id for entry in joined.provenance.derived if entry.change == "moved"}
+    remaining = {entry.id for entry in joined.provenance.derived}
+    for item in [*walls, *doors]:
+        if item.id not in remaining:
+            trail.vanish(item)
+
+    geometry = joined.geometry
+    return CombineAreasOutput(
+        geometry=geometry,
+        provenance=_provenance(
+            [
+                Derivation(
+                    id=item.id,
+                    kind=_kind(item),
+                    sources=sorted(trail.sources[item.id]),
+                    change="merged"
+                    if len(trail.sources[item.id]) > 1
+                    else "moved"
+                    if item.id in moved
+                    else "unchanged",
+                )
+                for item in [*geometry.walls, *geometry.doors, *geometry.lights]
+            ],
+            list(trail.removed.values()),
+        ),
+    )
+
+
+def _area_of_each_item(areas: Sequence[AreaGeometry]) -> dict[str, int]:
+    """For every identifier, the position in ``areas`` of the area that holds it. Used only
+    to tell whether two items are of one area, which does not depend on that order."""
+    area_of: dict[str, int] = {}
+    for index, held in enumerate(areas):
+        geometry = held.geometry
+        for item in (*geometry.walls, *geometry.doors, *geometry.lights):
+            if item.id in area_of:
+                raise DuplicateId(
+                    f"identifier '{item.id}' is used by more than one wall, door or light in "
+                    "the areas given; identifiers must be unique across all areas",
+                    field="areas",
+                    accepted="identifiers unique across the walls, doors and lights of all areas",
+                    remedy="Make identifiers unique, for example by prefixing each with the "
+                    "name of its area",
+                )
+            area_of[item.id] = index
+    return area_of
+
+
+def _kind(item: _Item) -> Literal["wall", "door", "light"]:
+    if isinstance(item, Wall):
+        return "wall"
+    return "door" if isinstance(item, Door) else "light"
+
+
+def _keep_once[T: (Wall, Door, Light)](
+    items: list[T], area_of: dict[str, int], tolerance: float, gap: float, trail: _Trail
+) -> list[T]:
+    """Step 1 for the items of one kind. Items are taken in identifier order, so an item is
+    only ever set against items with a smaller identifier, and those survive it.
+
+    An item is set against the items kept from other areas. It is the same item as one of
+    them, and is dropped as its duplicate, when
+
+    - it is a piece of that item: both its ends are on it, to the precision of an output
+      position, and it reaches no further than the item does; or
+    - the two lie along each other within the tolerance, each over its whole length, as two
+      tracings of one wall do; for lights, when they are within the tolerance of each other.
+
+    A wall that only passes within the tolerance of another over its own length, as a short
+    wall leaving a long one at a shallow angle does, is not that wall.
+
+    Two walls, or two doors, that lie along each other, of which the later reaches past the
+    kept one, are both kept when step 2 will make one item of them, because step 2 keeps the
+    ends furthest apart: a wall that one area holds whole and another holds cut a little
+    short comes back whole, whichever has the smaller identifier. ``gap`` is the gap step 2
+    will bridge for this kind.
+
+    When a kept item is a piece of a later one that step 2 will not join it to, as when the
+    piece is too short for its direction to mean anything, the kept item takes the later
+    one's ends, and so the smallest identifier still survives."""
+    reach = tolerance + _EPSILON
+    on = min(reach, _ON_SEGMENT)
+
+    def same(kept: T, item: T) -> bool:
+        if not _lies_along(item, kept, reach):
+            return False
+        if _adds_nothing(kept, item) and _lies_along(item, kept, on):
+            return True
+        return _lies_along(kept, item, reach) and (
+            _adds_nothing(kept, item) or not _merging_joins(kept, item, gap)
+        )
+
+    kept: list[T] = []
+    seen_in: dict[str, set[int]] = {}
+    for item in sorted(items, key=lambda item: item.id):
+        area = area_of[item.id]
+        elsewhere = [other for other in kept if area not in seen_in[other.id]]
+        whole = next((other for other in elsewhere if same(other, item)), None)
+        if whole is not None:
+            trail.absorb(whole, item.id, "duplicate")
+            continue
+        parts = [
+            other
+            for other in elsewhere
+            if _lies_along(other, item, on) and not _merging_joins(other, item, gap)
+        ]
+        if not parts or isinstance(item, Light):
+            kept.append(item)
+            seen_in[item.id] = {area}
+            continue
+        survivor = parts[0]
+        gone = {other.id for other in parts[1:]}
+        kept = [
+            other.model_copy(update={"a": item.a, "b": item.b}) if other is survivor else other
+            for other in kept
+            if other.id not in gone
+        ]
+        seen_in[survivor.id].add(area)
+        for gone_id in sorted(gone):
+            seen_in[survivor.id] |= seen_in.pop(gone_id)
+            trail.absorb(survivor, gone_id, "merged_into")
+        trail.absorb(survivor, item.id, "merged_into")
+    return kept
+
+
+def _as_piece(item: Wall | Door) -> _Piece:
+    return _Piece(item.id, (item.a.x, item.a.y), (item.b.x, item.b.y), [item.id])
+
+
+def _adds_nothing(kept: _Item, item: _Item) -> bool:
+    """Whether ``item`` reaches no further than ``kept`` does: the ends furthest apart among
+    the two items' four are the two of ``kept``. Always so for lights."""
+    if isinstance(kept, Light) or isinstance(item, Light):
+        return True
+    piece = _as_piece(kept)
+    # Compared without regard to direction, which a wall too short to have one cannot give.
+    return set(_span(piece, _as_piece(item))) == {piece.a, piece.b}
+
+
+def _merging_joins(kept: _Item, item: _Item, gap: float) -> bool:
+    """Whether step 2 will make one item of the two. Never so for lights."""
+    if isinstance(kept, Light) or isinstance(item, Light):
+        return False
+    return _on_one_line(
+        _as_piece(kept),
+        _as_piece(item),
+        gap,
+        config.MERGE_OFFSET_TOLERANCE,
+        math.sin(math.radians(config.MERGE_ANGLE_TOLERANCE_DEG)),
+    )
+
+
+def _lies_along(part: _Item, whole: _Item, reach: float) -> bool:
+    """Whether ``part`` is within ``reach`` of ``whole`` over its whole length; for lights,
+    whether the two are within ``reach`` of each other."""
+    if isinstance(part, Light) or isinstance(whole, Light):
+        if not (isinstance(part, Light) and isinstance(whole, Light)):
+            return False
+        p, q = part.position, whole.position
+        return math.hypot(p.x - q.x, p.y - q.y) <= reach
+    a, b = (whole.a.x, whole.a.y), (whole.b.x, whole.b.y)
+    return all(_nearest_on_segment((end.x, end.y), a, b)[0] <= reach for end in (part.a, part.b))
+
+
+def _merged[T: (Wall, Door)](items: list[T], gap: float, trail: _Trail) -> list[T]:
+    """Step 2 for walls, or for doors: the items as ``merge_segments`` merges walls, with
+    ``gap`` as the gap bridged. Doors are handed to it as walls of their own, so no door
+    meets a wall there, and each comes back as the door it was, with its new ends."""
+    given = {item.id: item for item in items}
+    result = merge_segments(
+        GeometrySet(walls=[Wall(id=item.id, a=item.a, b=item.b) for item in items]),
+        gap_tolerance=gap,
+    )
+    after = [
+        given[wall.id]
+        if (wall.a, wall.b) == (given[wall.id].a, given[wall.id].b)
+        else given[wall.id].model_copy(update={"a": wall.a, "b": wall.b})
+        for wall in result.geometry.walls
+    ]
+    for entry in result.provenance.removed:
+        if entry.into is not None:
+            trail.absorb(given[entry.into], entry.id, "merged_into")
+    return after
 
 
 # ------------------------------------------------- shared by the tools that change geometry

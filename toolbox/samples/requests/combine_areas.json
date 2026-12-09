@@ -1,0 +1,42 @@
+{
+  "unit": "grid",
+  "areas": [
+    {
+      "area": {"x": 0, "y": 0, "width": 9, "height": 10},
+      "geometry": {
+        "unit": "grid",
+        "walls": [
+          {"id": "west:w1", "a": {"x": 2, "y": 2}, "b": {"x": 9, "y": 2}},
+          {"id": "west:w2", "a": {"x": 2, "y": 2}, "b": {"x": 2, "y": 8}},
+          {"id": "west:w3", "a": {"x": 8, "y": 6}, "b": {"x": 8, "y": 9}}
+        ],
+        "doors": [
+          {"id": "west:d1", "a": {"x": 8, "y": 4}, "b": {"x": 8, "y": 5}, "state": "closed"}
+        ],
+        "lights": [
+          {"id": "west:l1", "position": {"x": 4, "y": 5}, "range": 6},
+          {"id": "west:l2", "position": {"x": 8.5, "y": 7}, "range": 4}
+        ]
+      }
+    },
+    {
+      "area": {"x": 7, "y": 0, "width": 9, "height": 10},
+      "geometry": {
+        "unit": "grid",
+        "walls": [
+          {"id": "east:w1", "a": {"x": 7, "y": 2}, "b": {"x": 14, "y": 2}},
+          {"id": "east:w2", "a": {"x": 14, "y": 2}, "b": {"x": 14, "y": 8}},
+          {"id": "east:w3", "a": {"x": 8.02, "y": 6}, "b": {"x": 8, "y": 9.03}}
+        ],
+        "doors": [
+          {"id": "east:d1", "a": {"x": 8, "y": 4}, "b": {"x": 8, "y": 5}, "state": "closed"}
+        ],
+        "lights": [
+          {"id": "east:l1", "position": {"x": 8.5, "y": 7.04}, "range": 4},
+          {"id": "east:l2", "position": {"x": 12, "y": 5}, "range": 6}
+        ]
+      }
+    }
+  ],
+  "tolerance": 0.1
+}

@@ -2,7 +2,9 @@
 
 Written from the requirements, not from the implementation: FR-031, FR-036, FR-037 and FR-068
 of the spec, the "Segments that vanish" edge case, and data-model.md "Provenance",
-"Identifier rules" and "Rules by tool". The rectangle is closed: its edge is inside.
+"Identifier rules" and "Rules by tool". The rectangle is closed: its edge is inside. "Inside"
+is stated against the area's edges at output precision, 6 decimals, which is what the tool
+clips to (decided by the project owner on 2026-12-10).
 
 Two sources of input are used. ``geometry_sets`` gives any geometry over a wide range, and
 ``near_area_sets`` puts ends on, near and across the edges and corners of the area, where
@@ -71,15 +73,30 @@ def cases(draw: st.DrawFn) -> tuple[GeometrySet, GridRect]:
     return geometry, area
 
 
+def edges(area: GridRect) -> tuple[float, float, float, float]:
+    """The area's left, top, right and bottom at output precision, 6 decimals: the edges the
+    tool clips to (decided by the project owner on 2026-12-10). The far edges are sums, and
+    the sum of two values at 6 decimals is not always the float nearest the value meant."""
+    return (
+        round(area.x, 6) + 0.0,
+        round(area.y, 6) + 0.0,
+        round(area.x + area.width, 6) + 0.0,
+        round(area.y + area.height, 6) + 0.0,
+    )
+
+
 def inside(p: GridPoint, area: GridRect) -> bool:
-    return area.x <= p.x <= area.x + area.width and area.y <= p.y <= area.y + area.height
+    left, top, right, bottom = edges(area)
+    return left <= p.x <= right and top <= p.y <= bottom
 
 
 def strictly_inside(p: GridPoint, area: GridRect, margin: float) -> bool:
-    return (
-        area.x + margin < p.x < area.x + area.width - margin
-        and area.y + margin < p.y < area.y + area.height - margin
-    )
+    left, top, right, bottom = edges(area)
+    return left + margin < p.x < right - margin and top + margin < p.y < bottom - margin
+
+
+def at_output_precision(value: float) -> bool:
+    return round(value, 6) == value
 
 
 def segments(geometry: GeometrySet) -> list[Wall | Door]:
@@ -104,6 +121,37 @@ def test_every_output_point_lies_inside_the_area(case: tuple[GeometrySet, GridRe
         assert inside(item.b, area), (item, area)
     for lamp in result.geometry.lights:
         assert inside(lamp.position, area), (lamp, area)
+
+
+@given(cases())
+def test_every_coordinate_the_tool_computes_is_at_output_precision(
+    case: tuple[GeometrySet, GridRect],
+) -> None:
+    # research.md R10. A coordinate the tool did not change is returned as given, whatever
+    # its precision, which keeps a horizontal or vertical item exactly so; a coordinate it
+    # computed is at 6 decimals.
+    geometry, area = case
+    result = core.clip_geometry(geometry, area)
+    given_items = {i.id: i for i in segments(geometry)}
+    for item in segments(result.geometry):
+        original = given_items[item.id]
+        for end, given_end in ((item.a, original.a), (item.b, original.b)):
+            if end.x != given_end.x:
+                assert at_output_precision(end.x), item
+            if end.y != given_end.y:
+                assert at_output_precision(end.y), item
+
+
+def test_a_cut_at_a_far_edge_that_is_an_inexact_sum_is_at_output_precision() -> None:
+    # Found by Hypothesis in the area pipeline: 0.000001 + 0.100001 is 0.10000200000000001
+    # in floating point, and the cut end used to take that value.
+    area = GridRect(x=1e-06, y=0.0, width=0.100001, height=0.1)
+    geometry = GeometrySet(
+        walls=[Wall(id="w0", a=GridPoint(x=0.125002, y=0.0), b=GridPoint(x=1e-06, y=0.0))]
+    )
+    (cut,) = core.clip_geometry(geometry, area).geometry.walls
+    assert cut.a == GridPoint(x=0.100002, y=0.0)
+    assert cut.b == GridPoint(x=1e-06, y=0.0)
 
 
 @given(cases())
@@ -208,10 +256,10 @@ def test_an_item_wholly_beyond_one_edge_is_removed_as_outside(
     geometry, area = case
     result = core.clip_geometry(geometry, area)
     reasons = {r.id: r.reason for r in result.provenance.removed}
-    right, bottom = area.x + area.width, area.y + area.height
+    left, top, right, bottom = edges(area)
     for item in segments(geometry):
         xs, ys = (item.a.x, item.b.x), (item.a.y, item.b.y)
-        if max(xs) < area.x or min(xs) > right or max(ys) < area.y or min(ys) > bottom:
+        if max(xs) < left or min(xs) > right or max(ys) < top or min(ys) > bottom:
             assert reasons[item.id] == "outside_area"
 
 
