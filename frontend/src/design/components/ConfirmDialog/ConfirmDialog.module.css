@@ -1,0 +1,41 @@
+/*
+ * The confirmation dialog. Tokens only (FR-061). base.css gives every dialog its panel
+ * surface, text colour and the scrim behind it; the browser centres a modal dialog.
+ */
+
+.dialog {
+  z-index: var(--z-dialog);
+  width: var(--size-dialog-width);
+  max-width: calc(100% - var(--space-8));
+  max-height: calc(100% - var(--space-8));
+  overflow: auto;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Cancel first, confirm last; they wrap, and stay full targets, on a narrow screen. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
