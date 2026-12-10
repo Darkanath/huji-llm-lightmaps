@@ -1,0 +1,73 @@
+/*
+ * The drop zone (FR-012): the map area while no map is loaded. No screenshot shows it
+ * (research R16), so it takes the map's own shape, the frame's width and the large radius,
+ * with a dashed edge that says "put something here". Tokens only (FR-061).
+ *
+ * It fills the map frame, and its content is one centred column that wraps, so it holds at
+ * any width of the map column.
+ */
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--size-map-area-min-height);
+  padding: var(--space-8) var(--space-6);
+  border: var(--border-width-strong) dashed var(--color-border-control);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-panel);
+  color: var(--color-text);
+  text-align: center;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing),
+    border-color var(--motion-duration-fast) var(--motion-easing);
+}
+
+/* A file is over the zone: the edge becomes a solid line, the arrow turns to point down
+   and the words change, so the state is not told by colour alone. */
+.zone[data-dragging="true"] {
+  border-style: solid;
+  border-color: var(--color-accent-text);
+  background-color: var(--color-raised);
+}
+
+.icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  color: var(--color-text-muted);
+}
+
+.zone[data-dragging="true"] .icon {
+  color: var(--color-accent-text);
+}
+
+.title {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.limits {
+  max-width: var(--size-map-notice-width);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+}
+
+/* The button, and beneath it the reason when it is unavailable. */
+.picker {
+  margin-block-start: var(--space-2);
+}
+
+/* Progress, or a notice: as wide as a notice in the map area, never wider than the zone. */
+.below {
+  width: 100%;
+  max-width: var(--size-map-notice-width);
+  margin-block-start: var(--space-2);
+  text-align: start;
+}
