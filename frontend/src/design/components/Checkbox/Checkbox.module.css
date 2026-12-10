@@ -1,0 +1,110 @@
+/*
+ * Checkbox: a native input drawn as an 18 px square, its label beside it, in one row that
+ * is the pointer target. Tokens only (FR-061). The focus ring comes from base.css.
+ * Checked is a drawn tick as well as a fill; disabled is a dashed edge as well as faint text.
+ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  cursor: pointer;
+}
+
+/* The input and its tick share one cell. */
+.box {
+  display: grid;
+  flex: none;
+  width: var(--size-check);
+  height: var(--size-check);
+}
+
+.input,
+.mark {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+.input {
+  appearance: none;
+  border: var(--border-width-strong) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  cursor: inherit;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing),
+    border-color var(--motion-duration-fast) var(--motion-easing);
+}
+
+.row:hover .input {
+  border-color: var(--color-accent-text);
+}
+
+.input:checked {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+}
+
+.mark {
+  color: var(--color-on-accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-fast) var(--motion-easing);
+}
+
+.input:checked + .mark {
+  opacity: 1;
+}
+
+.label {
+  min-width: 0;
+}
+
+.description {
+  padding-inline-start: calc(var(--size-check) + var(--space-2));
+  padding-block-end: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+/* Disabled: still focusable, so the reason can be reached and read. */
+.root[data-disabled] .row {
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+
+.root[data-disabled] .input,
+.root[data-disabled] .row:hover .input {
+  border-style: dashed;
+  border-color: var(--color-border-control);
+}
+
+.root[data-disabled] .input:checked {
+  background-color: transparent;
+}
+
+.root[data-disabled] .mark {
+  color: var(--color-text-faint);
+}
+
+@media (forced-colors: active) {
+  .input:checked {
+    background-color: transparent;
+  }
+
+  .mark,
+  .root[data-disabled] .mark {
+    color: currentColor;
+  }
+}
