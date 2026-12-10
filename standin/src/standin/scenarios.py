@@ -156,8 +156,18 @@ type ScriptedItem = ScriptedWall | ScriptedPortal | ScriptedLight
 type ScriptedEnding = ScriptedCompleted | ScriptedFailed | ScriptedCapped
 """An event that ends the trace. Exactly one, the last."""
 type ScriptedEvent = (
-    ScriptedPhase | ScriptedReasoning | ScriptedToolCall | ScriptedItem | ScriptedEnding
+    ScriptedPhase
+    | ScriptedReasoning
+    | ScriptedToolCall
+    | ScriptedWall
+    | ScriptedPortal
+    | ScriptedLight
+    | ScriptedCompleted
+    | ScriptedFailed
+    | ScriptedCapped
 )
+"""Written out, not built from the two unions above, so that ``type`` alone picks the model
+and a fault is reported against that model only."""
 
 
 class TimedEvent(BaseModel):
@@ -335,7 +345,9 @@ def _path(scenario_folder: Path, name: str) -> Path:
 def _field(location: tuple[int | str, ...]) -> str:
     """``("trace", "events", 0, "at")`` as ``trace.events[0].at``."""
     name = ""
-    for part in location:
+    for index, part in enumerate(location):
+        if index == 1 and location[0] == "proposal" and not isinstance(part, str):
+            continue  # The value of ``available`` that picked the proposal's model.
         name += f"[{part}]" if isinstance(part, int) else f".{part}" if name else part
     return name
 

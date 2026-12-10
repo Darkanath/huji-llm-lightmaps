@@ -269,7 +269,7 @@ def test_a_file_that_is_not_json_is_named(tmp_path: Path) -> None:
     [
         ((), "note"),
         (("upload",), "upload.note"),
-        (("proposal",), "proposal"),
+        (("proposal",), "proposal.note"),
         (("trace",), "trace.note"),
         (("trace", "cost"), "trace.cost.note"),
         (("trace", "events", 1), "trace.events[1].note"),
@@ -290,6 +290,17 @@ def test_an_unknown_field_is_refused(
 
     assert named in message
     assert "note" in message
+
+
+def test_a_fault_in_an_event_is_reported_once(tmp_path: Path) -> None:
+    file = valid()
+    events(file)[3]["event"]["a"]["u"] = 1.5
+
+    message = refusal(tmp_path, file)
+
+    assert message.count("\n") == 0
+    assert "trace.events[3].event.wall_placed.a.u" in message
+    assert "1.5" in message
 
 
 def test_the_name_is_not_a_field_of_the_file(tmp_path: Path) -> None:
