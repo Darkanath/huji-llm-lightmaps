@@ -2,7 +2,8 @@
 
 ``toolbox <tool> --input request.json`` runs one tool through ``invoke`` and prints its output
 as JSON. A failure prints the standard error body, also on standard output, and exits with 1.
-A usage error (an unknown command, a missing or unreadable input file) exits with 2.
+A usage error (an unknown command, a missing or unreadable input file) exits with 2. An internal
+error also prints its traceback on standard error.
 
 ``toolbox serve`` runs the MCP server. ``toolbox import-image``, ``export-image`` and
 ``export-document`` move files in and out of the store. The store root is ``--data-dir``,
@@ -96,7 +97,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if text:
             print(text)
     except Exception as exc:
-        print(invoke.error_text(invoke.failure(arguments.command, exc)))
+        failed = invoke.failed(arguments.command, exc)
+        print(failed.text)
+        if failed.detail is not None:
+            # An internal error's traceback, for the developer running the command.
+            print(failed.detail, file=sys.stderr)
         return EXIT_FAILED
     return EXIT_OK
 

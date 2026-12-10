@@ -233,16 +233,31 @@ def test_an_unexpected_exception_is_internal_error_with_no_detail(
         raise RuntimeError("secret detail /data/images")
 
     monkeypatch.setattr(snap_points.core, "snap_points", explode)
-    with caplog.at_level(logging.ERROR):
-        body = failure("snap_points", request("snap_points"), store_root)
-    assert body == ToolErrorBody(
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(invoke.ToolFailed) as caught:
+        invoke.invoke("snap_points", request("snap_points"), store_root)
+    assert caught.value.body == ToolErrorBody(
         code="internal_error",
         message=INTERNAL_ERROR_MESSAGE,
         remedy="Report it; retrying will not help",
     )
-    assert "secret detail" not in body.model_dump_json()
-    # The detail goes to the log instead.
-    assert "secret detail" in caplog.text
+    assert "secret detail" not in caught.value.text
+    # The traceback travels beside the body, for the adapter's one record of the call
+    # (research.md R13); invoke itself logs nothing.
+    assert caught.value.detail is not None
+    assert "RuntimeError: secret detail /data/images" in caught.value.detail
+    assert caplog.records == []
+
+
+def test_only_an_internal_error_carries_a_traceback(store_root: Path) -> None:
+    with pytest.raises(invoke.ToolFailed) as caught:
+        invoke.invoke("snap_points", {"tolerance": 5}, store_root)
+    assert caught.value.detail is None
+
+
+def test_failed_gives_the_same_body_as_failure() -> None:
+    error = RuntimeError("boom")
+    assert invoke.failed("snap_points", error).body == invoke.failure("snap_points", error)
 
 
 # ------------------------------------------------------------------------------ error text

@@ -75,6 +75,14 @@ variable `TOOLBOX_ALLOWED_HOSTS`, defaulting to `["toolbox"]` (the Compose servi
 A bare hostname in `allowed_hosts` matches that host on any port, so no port needs listing.
 `/health` answers 200 under the same settings.
 
+**Also accepted** (found during task T081, 2026-12-10; kept by the project owner's decision):
+the address a request arrived on. FastMCP adds the ASGI scope's `server` address to the
+allowed hosts unless it is unspecified (`0.0.0.0`). In the container that is the container's
+own address, so `Host: <container IP>:8000` is accepted as well. The full rule is therefore: an
+allowed host on any port, a loopback name, or the address the request arrived on; anything else
+gets 421. The unit test of the app (`tests/unit/server/test_app.py`) states and tests the rule
+this way.
+
 **Rationale**: the default (`False`) gives no protection at all, and `"auto"` only protects
 servers bound to localhost, which a container bound to `0.0.0.0` is not. Explicit protection
 with the service name gives a server reachable as `http://toolbox:8000/mcp` from other
@@ -114,6 +122,22 @@ parseable by code.
 **Alternatives considered**: FastMCP's built-in `ErrorHandlingMiddleware` was rejected because
 it turns exceptions into JSON-RPC errors, and a tool failure the agent can act on belongs in a
 tool result.
+
+**As built** (tasks T074 to T077, 2026-12-10, checked against the FastMCP 4.2.8 source):
+
+- Tools are registered as `fastmcp.tools.Tool` subclasses whose `parameters` is the input
+  model's own JSON Schema, not as functions with a generated signature. FastMCP does not
+  validate the arguments of such a tool; they reach `invoke` as sent, and `invoke` validates
+  them as it does for the command line.
+- The one input FastMCP refuses itself is a `tools/call` whose `arguments` is not an object: the
+  MCP SDK rejects the request as JSON-RPC `-32602` before any tool runs. The middleware's
+  `on_request` sees the raw parameters and returns a tool result carrying the body `invoke`
+  gives the same arguments, so it equals what the command line prints.
+- The server is built with `dereference_schemas=False`, so the advertised schemas keep their
+  `$defs` and `$ref` and equal the committed contracts (Phase 9). **Unverified**: whether each
+  model provider's tool-calling handles `$ref` in a tool's input schema. FastMCP's documentation
+  names one client (VS Code Copilot) that does not. To be checked at the start of the first
+  agent feature, against each provider that feature uses.
 
 ## R5. Grid proposals
 
@@ -612,9 +636,25 @@ sub-command per tool taking one JSON file.
 
 ## R13. Logging
 
-**Decision**: one structured log line per tool call, written to standard output by an
-`on_call_tool` middleware: tool name, duration in milliseconds, outcome (`ok` or the error
-code), and the contract version. Arguments are not logged.
+**Decision**: one structured log record per tool call, always, written to standard output by
+a middleware: tool name, duration in milliseconds, outcome (`ok` or the error code), and the
+contract version. Arguments are not logged.
+
+**Amended by the project owner on 2026-12-10**:
+
+- On `internal_error` the traceback goes in a `traceback` field of that same record, never in
+  a second record. A traceback may quote argument values (an exception message can include
+  the value at fault). This is accepted because the toolbox receives no secrets: its inputs are
+  map images, grids and geometry.
+- Logs are machine-parseable: every line the server writes is one JSON object. A call record
+  is `{"tool", "duration_ms", "outcome", "contract_version"}` plus `traceback` on an internal
+  error. Any other record (FastMCP's, Uvicorn's startup messages) is
+  `{"level", "logger", "message"}` plus `traceback` when it carries one.
+- Uvicorn's access log is off: it would add a line per HTTP request.
+- The middleware works in `on_request`, which every `tools/call` passes through exactly once,
+  including a call FastMCP refuses before any tool runs. `invoke` itself writes no log; it hands
+  the traceback to the adapter beside the error body. The command line, which keeps no call
+  log, prints that traceback on standard error.
 
 **Rationale**: this is the per-call record the owner asked for, in the place Docker collects
 it. It is not the per-job LLM tracing of Principle IX, which does not apply here: this feature

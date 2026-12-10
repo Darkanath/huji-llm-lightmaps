@@ -7,8 +7,10 @@ output schema. FastMCP does not validate the arguments of a tool registered this
 command line.
 """
 
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import anyio.to_thread
 from fastmcp import FastMCP
@@ -18,6 +20,25 @@ from pydantic import PrivateAttr
 
 from toolbox import invoke
 from toolbox.registry import TOOLS, ToolEntry
+
+
+@dataclass
+class CallRecord:
+    """What the call log needs to know about one tool call beyond its result."""
+
+    detail: str | None = None
+    """The traceback of an ``internal_error``."""
+
+
+current_call: Final = ContextVar[CallRecord | None]("current_call", default=None)
+"""The record of the tool call being handled, set by the call-logging middleware."""
+
+
+def record_failure(failed: invoke.ToolFailed) -> None:
+    """Note a failure's detail on the record of the current call, if one is being kept."""
+    record = current_call.get()
+    if record is not None and failed.detail is not None:
+        record.detail = failed.detail
 
 
 class RegistryTool(Tool):
@@ -47,7 +68,11 @@ class RegistryTool(Tool):
     async def run(self, arguments: dict[str, Any]) -> ToolResult:
         try:
             output = await anyio.to_thread.run_sync(invoke.invoke, self.name, arguments, self._root)
-        except invoke.ToolFailed as failed:
+        except Exception as exc:
+            # Every failure, expected or not, becomes invoke's body here, so FastMCP neither
+            # rewrites nor logs it.
+            failed = invoke.failed(self.name, exc)
+            record_failure(failed)
             return error_result(failed.text)
         return ToolResult(structured_content=output.model_dump(mode="json"))
 

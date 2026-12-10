@@ -1,5 +1,10 @@
 """The server's ASGI app: the health route, the host check and stateless HTTP (research.md R2,
-R3)."""
+R3).
+
+The host rule: a request is accepted when its ``Host`` header names a host in
+``$TOOLBOX_ALLOWED_HOSTS`` (by default ``toolbox``, the Compose service name) on any port, a
+loopback name, or the address the request arrived on. Any other ``Host`` gets 421.
+"""
 
 import json
 from collections.abc import AsyncGenerator, Callable
@@ -52,9 +57,9 @@ def connect(store_root: Path, monkeypatch: pytest.MonkeyPatch) -> Connect:
     @asynccontextmanager
     async def opened() -> AsyncGenerator[httpx2.AsyncClient]:
         app = server_app.create_app(store_root)
-        # FastMCP also accepts the address the request arrived on (the ASGI scope's "server"),
-        # which the test transport takes from the base URL. The container binds 0.0.0.0, which
-        # FastMCP never adds, so the tests use it too: only the Host header decides.
+        # The address a request arrived on (the ASGI scope's "server") is accepted too; the test
+        # transport takes it from the base URL. 0.0.0.0 is never an arrival address, so with it
+        # the other rules are tested alone; the arrival address has its own test.
         async with (
             app.router.lifespan_context(app),
             httpx2.AsyncClient(
@@ -96,6 +101,19 @@ async def test_any_other_host_is_refused_with_421(connect: Connect, host: str) -
     async with connect() as client:
         response = await initialize(client, host)
     assert response.status_code == 421
+
+
+async def test_the_address_the_request_arrived_on_is_accepted(store_root: Path) -> None:
+    # In the container this is the container's own address, e.g. 172.19.0.2.
+    app = server_app.create_app(store_root)
+    async with (
+        app.router.lifespan_context(app),
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://172.19.0.2:8000"
+        ) as client,
+    ):
+        assert (await initialize(client, "172.19.0.2:8000")).status_code == 200
+        assert (await initialize(client, "172.19.0.3:8000")).status_code == 421
 
 
 async def test_allowed_hosts_come_from_the_environment(

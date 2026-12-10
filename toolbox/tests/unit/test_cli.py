@@ -12,6 +12,7 @@ from toolbox import cli, invoke, registry
 from toolbox.models import ToolErrorBody
 from toolbox.store.documents import DocumentStore
 from toolbox.store.images import ImageStore
+from toolbox.tools import snap_points
 
 REQUESTS: Final = Path(__file__).resolve().parents[2] / "samples" / "requests"
 TAVERN: Final = SAMPLE_MAPS_DIR / "tavern_map_grid.png"
@@ -232,3 +233,18 @@ def test_export_document_of_an_unknown_identifier_is_document_not_found(
     code, out = run(["export-document", "doc-0000000000000000", str(target)], capsys)
     assert code == 1
     assert ToolErrorBody.model_validate_json(out).code == "document_not_found"
+
+
+def test_an_internal_error_prints_its_traceback_on_standard_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def explode(*_: object) -> None:
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr(snap_points.core, "snap_points", explode)
+    path = write_request(tmp_path, sample("snap_points"))
+    assert cli.main(["snap_points", "--input", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert ToolErrorBody.model_validate_json(captured.out).code == "internal_error"
+    assert "secret detail" not in captured.out
+    assert "RuntimeError: secret detail" in captured.err

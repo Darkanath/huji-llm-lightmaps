@@ -8,6 +8,7 @@ prints for it.
 import json
 import logging
 import time
+import traceback
 from collections.abc import Mapping, Sequence
 from typing import Any, Final, cast
 
@@ -20,7 +21,7 @@ from pydantic import ValidationError
 from toolbox import invoke
 from toolbox.models import CONTRACT_VERSION, ToolErrorBody
 from toolbox.registry import BY_NAME
-from toolbox.server.register import error_result
+from toolbox.server.register import CallRecord, current_call, error_result, record_failure
 
 CALL_LOGGER: Final = "toolbox.calls"
 """The logger that writes the one line per tool call."""
@@ -36,11 +37,13 @@ def install_middleware(server: FastMCP) -> None:
 
 
 class CallLoggingMiddleware(Middleware):
-    """Writes one JSON line per ``tools/call``: tool name, duration in milliseconds, outcome
-    (``ok`` or the error code) and contract version. Never the arguments.
+    """Writes one record per ``tools/call``, a JSON object on one line: tool name, duration in
+    milliseconds, outcome (``ok`` or the error code) and contract version. Never the arguments.
+    An ``internal_error`` adds ``traceback``, which may quote argument values (research.md R13).
 
     It works in ``on_request``, which every ``tools/call`` passes through exactly once, including
-    one whose parameters FastMCP refuses before any tool runs.
+    one whose parameters FastMCP refuses before any tool runs. It opens a ``CallRecord`` for the
+    call, on which whatever handles a failure notes its traceback.
     """
 
     async def on_request(
@@ -48,19 +51,28 @@ class CallLoggingMiddleware(Middleware):
     ) -> Any:
         if context.method != "tools/call":
             return await call_next(context)
+        record = CallRecord()
+        token = current_call.set(record)
         started = time.perf_counter()
         outcome = "internal_error"
         try:
             result = await call_next(context)
             outcome = _outcome(result)
             return result
+        except Exception as exc:
+            # Nothing below turned this into a result; the client gets FastMCP's error.
+            record.detail = "".join(traceback.format_exception(exc)).rstrip()
+            raise
         finally:
-            line = {
+            current_call.reset(token)
+            line: dict[str, object] = {
                 "tool": _tool_name(context.message),
                 "duration_ms": round((time.perf_counter() - started) * 1000, 3),
                 "outcome": outcome,
                 "contract_version": CONTRACT_VERSION,
             }
+            if record.detail is not None:
+                line["traceback"] = record.detail
             _call_log.info(json.dumps(line))
 
 
@@ -95,7 +107,7 @@ class ErrorMappingMiddleware(Middleware):
       object, is refused before any tool runs, as a JSON-RPC error. ``on_request`` sees the raw
       parameters and asks ``invoke.rejection`` for the body instead.
     - An exception raised around the tool, outside ``invoke``, reaches ``on_call_tool`` and is
-      handed to ``invoke.failure``.
+      handed to ``invoke.failed``, and its traceback noted for the call log.
 
     A call to a name that is not in the registry is left to FastMCP.
     """
@@ -131,4 +143,6 @@ class ErrorMappingMiddleware(Middleware):
         except Exception as exc:
             if name not in BY_NAME:
                 raise
-            return error_result(invoke.error_text(invoke.failure(name, exc)))
+            failed = invoke.failed(name, exc)
+            record_failure(failed)
+            return error_result(failed.text)

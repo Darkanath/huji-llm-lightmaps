@@ -13,12 +13,16 @@ Rules, in order:
 3. ``detect_segments`` given no grid is ``cell_size_missing``, as core reports it (FR-053).
 4. Any other validation error is ``invalid_input``, naming the value at fault as a path, why it
    was rejected and what is accepted, read from the tool's input schema (FR-003).
-5. Anything else is ``internal_error``: a fixed message for the caller, the detail in the log.
+5. Anything else is ``internal_error``: a fixed message for the caller. The traceback travels
+   beside the body, as ``ToolFailed.detail``, for the adapter to record; it never reaches the
+   caller.
+
+Nothing here writes a log: each adapter records the call once, with any detail (research.md R13).
 """
 
 import json
-import logging
 import os
+import traceback
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, cast
@@ -26,11 +30,10 @@ from typing import Any, Final, cast
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
+from toolbox.core import geometry
 from toolbox.core.errors import ERRORS, CellSizeMissing, InternalError, InvalidInput, ToolError
 from toolbox.models import Model, ToolErrorBody
 from toolbox.registry import BY_NAME
-
-logger: Final = logging.getLogger(__name__)
 
 DATA_DIR_VARIABLE: Final = "TOOLBOX_DATA_DIR"
 DEFAULT_DATA_DIR: Final = Path("/data")
@@ -39,28 +42,38 @@ _TOOLS_NEEDING_A_GRID: Final = frozenset({"detect_segments"})
 """Tools whose core refuses a missing grid with ``cell_size_missing`` (FR-053). Every other tool
 that takes a grid reports a missing one as ``invalid_input``."""
 
-# The body core gives for a missing grid (``core.geometry.detect_segments``); a test keeps the
-# two equal. The input model requires a grid, so validation refuses one before core could.
-_CELL_SIZE_MISSING: Final = CellSizeMissing(
-    "no grid was given, and candidates are returned in grid units",
-    field="grid",
-    accepted="a grid with a cell size and an origin",
-    remedy=(
-        "Resolve a cell size first (detect it with propose_grids, estimate it, or ask the "
-        "user), then call again."
-    ),
-)
+
+def _cell_size_missing() -> ToolErrorBody:
+    """The body core gives ``detect_segments`` called with no grid.
+
+    The input model requires a grid, so validation refuses a missing one before core could. Its
+    wording lives in core, so core is asked for it: core refuses a missing grid before it looks
+    at the image, and no image is passed.
+    """
+    try:
+        geometry.detect_segments(cast(Any, None), None)
+    except CellSizeMissing as refused:
+        return refused.body()
+    raise AssertionError("core detected segments without a grid")
+
+
+_CELL_SIZE_MISSING: Final = _cell_size_missing()
 
 type Schema = dict[str, Any]
 
 
 class ToolFailed(Exception):
-    """A tool call that failed. ``body`` is what the caller receives; ``text`` is it as JSON."""
+    """A tool call that failed. ``body`` is what the caller receives; ``text`` is it as JSON.
 
-    def __init__(self, body: ToolErrorBody) -> None:
+    ``detail`` is the traceback of an ``internal_error``, for the record of the call, and None
+    for every other failure. It may quote argument values; it is never sent to the caller.
+    """
+
+    def __init__(self, body: ToolErrorBody, detail: str | None = None) -> None:
         super().__init__(body.message)
         self.body = body
         self.text = error_text(body)
+        self.detail = detail
 
 
 def data_root() -> Path:
@@ -94,7 +107,18 @@ def invoke(name: str, arguments: object, root: Path) -> Model:
     try:
         return entry.run(_validate(name, arguments), root)
     except Exception as exc:
-        raise ToolFailed(failure(name, exc)) from exc
+        raise failed(name, exc) from exc
+
+
+def failed(name: str, exc: BaseException) -> ToolFailed:
+    """The failure of the tool ``name`` that raised ``exc``: its body, and for an
+    ``internal_error`` the traceback."""
+    if isinstance(exc, ToolFailed):
+        return exc
+    body = failure(name, exc)
+    if body.code != "internal_error":
+        return ToolFailed(body)
+    return ToolFailed(body, "".join(traceback.format_exception(exc)).rstrip())
 
 
 def rejection(name: str, arguments: object) -> ToolErrorBody | None:
@@ -112,14 +136,14 @@ def _validate(name: str, arguments: object) -> Model:
 
 
 def failure(name: str, exc: BaseException) -> ToolErrorBody:
-    """The error body for any exception raised while calling the tool ``name``."""
+    """The error body for any exception raised while calling the tool ``name``. ``failed``
+    adds the traceback an adapter records."""
     if isinstance(exc, ToolFailed):
         return exc.body
     if isinstance(exc, ToolError):
         return exc.body()
     if isinstance(exc, ValidationError):
         return _validation_failure(name, exc.errors(include_url=False))
-    logger.error("internal error in tool %s", name, exc_info=exc)
     return InternalError.from_exception(exc).body()
 
 
@@ -131,7 +155,7 @@ def _validation_failure(name: str, errors: Sequence[ErrorDetails]) -> ToolErrorB
         error["loc"] == ("grid",) and (error["type"] == "missing" or error["input"] is None)
         for error in errors
     ):
-        return _CELL_SIZE_MISSING.body()
+        return _CELL_SIZE_MISSING
     # A misspelt name also leaves its field missing; the name is what to correct.
     first = min(errors, key=lambda error: error["type"] != "extra_forbidden")
     error_type = first["type"]
