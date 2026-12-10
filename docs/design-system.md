@@ -198,6 +198,8 @@ and every control edge at 3 to 1, in both themes, and that both themes define th
 | `--layout-switch-width` | Below it the panel becomes a drawer (read from script) | `1024px` |
 | `--layout-panel-width` | The side panel | `380px` |
 | `--layout-map-max-width` | The map, the status area, the gallery page | `1020px` |
+| `--size-map-area-min-height` | The least height of the map area, however short the window | `240px` |
+| `--size-map-notice-width` | The widest a notice shown in place of the drop zone gets | `440px` |
 
 #### Sizes of named parts and line widths
 

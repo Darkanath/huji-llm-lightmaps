@@ -1,0 +1,99 @@
+/*
+ * The layout of the screen (FR-001, FR-095; research R16): the top bar across the top; the
+ * map column, holding the map header, the map area, the legend and the status area; and
+ * the panel fixed at the right, with a line at its left. The map and the status area are
+ * centred in their column and no wider than the map's largest width. Tokens only.
+ *
+ * The page is as tall as the window: the map column and the panel each scroll on their
+ * own, so the top bar and the panel stay in place. Below --layout-switch-width the panel
+ * becomes a drawer; that layout is added with the drawer.
+ */
+
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+}
+
+.columns {
+  display: flex;
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  overflow: auto;
+}
+
+/* Keeps the height of its controls while it is empty, so the map does not move later. */
+.mapHeader {
+  flex: none;
+  min-height: var(--size-zoom-button);
+}
+
+.mapArea {
+  display: flex;
+  flex: 1 0 auto;
+  min-height: var(--size-map-area-min-height);
+}
+
+/* Focus is only ever moved here by the screen, when the control that had it leaves the
+   page (Retry). The region is not a control and cannot be reached with Tab, so it draws no
+   ring: one around the whole map area would read as a selection. */
+.mapArea:focus-visible {
+  outline: none;
+}
+
+.mapFrame,
+.status {
+  width: 100%;
+  max-width: var(--layout-map-max-width);
+  margin-inline: auto;
+}
+
+.mapFrame {
+  display: grid;
+}
+
+/* Until the settings are loaded the frame is drawn, with the notice in its middle. */
+.mapFrame:not([data-settings="loaded"]) {
+  place-items: center;
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+
+.notice {
+  width: 100%;
+  max-width: var(--size-map-notice-width);
+}
+
+.legend,
+.status {
+  flex: none;
+}
+
+.statusBox {
+  padding: var(--size-status-padding-block) var(--size-status-padding-inline);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-panel);
+}
+
+/* Nothing to say yet: no empty box. */
+.statusBox:empty {
+  display: none;
+}
+
+.panel {
+  flex: none;
+  width: var(--layout-panel-width);
+  overflow-y: auto;
+  border-left: var(--border-width) solid var(--color-line);
+  background-color: var(--color-panel);
+}

@@ -1,0 +1,41 @@
+/*
+ * The top bar (research R16: the name at the left in the heading face; the marker, the
+ * indicators and the theme switch at the right; a line beneath). Tokens only.
+ */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--size-top-bar-padding-block) var(--size-top-bar-padding-inline);
+  border-bottom: var(--border-width) solid var(--color-line);
+  background-color: var(--color-bar);
+}
+
+.name {
+  font-size: var(--font-size-lg);
+  white-space: nowrap;
+}
+
+/* As tall as a control, so the bar keeps its height whatever it holds. */
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--control-height);
+}
+
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.providers > li {
+  display: inline-flex;
+}

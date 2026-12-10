@@ -219,6 +219,8 @@
   --layout-switch-width: 1024px;
   --layout-panel-width: 380px;
   --layout-map-max-width: 1020px;
+  --size-map-area-min-height: 240px; /* the map area, however short the window */
+  --size-map-notice-width: 440px; /* a notice shown in place of the drop zone */
 
   /* Top bar. */
   --size-top-bar-padding-block: 12px;
