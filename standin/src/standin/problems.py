@@ -7,9 +7,8 @@ from the settings passed in, never from here, and its name is the name of the sa
 ``Settings``.
 
 The screen writes its own sentence for every kind it knows, from ``kind`` and ``limit``; the
-messages here are what it shows for a kind it does not know. The contract gives no status
-code to the two kinds of any request: ``invalid_request`` has 422, the code the contract
-uses for a request that cannot be carried out as sent, and ``internal_error`` has 500.
+messages here are what it shows for a kind it does not know. The two kinds of any request
+have the codes the contract states: ``invalid_request`` 422 and ``internal_error`` 500.
 """
 
 from dataclasses import dataclass
