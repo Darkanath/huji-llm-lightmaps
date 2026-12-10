@@ -6,8 +6,11 @@ services:
     environment:
       # Host names the MCP server accepts (research.md R3). Loopback names are always accepted.
       TOOLBOX_ALLOWED_HOSTS: toolbox
+      # The shared configuration: every size, limit and tolerance, read once at startup.
+      LIGHTMAPS_CONFIG: /config/lightmaps.toml
     volumes:
       - lightmap-data:/data
+      - ./config:/config:ro
     healthcheck:
       # The image has no curl; its own Python asks /health, which answers 200 when serving.
       test:

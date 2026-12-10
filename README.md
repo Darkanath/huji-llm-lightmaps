@@ -41,6 +41,13 @@ which keeps the store in `./data`:
 docker compose -f compose.yaml -f compose.dev.yaml up --build toolbox
 ```
 
+Every size, limit and tolerance (the largest map, the largest returned image, every tolerance
+default, and so on) is read at startup from the shared configuration file,
+[`config/lightmaps.toml`](config/lightmaps.toml). It lists every setting at its default;
+uncomment and change one, then restart the toolbox. Compose mounts the file; on the command
+line, name it with `export LIGHTMAPS_CONFIG="$PWD/../config/lightmaps.toml"`. Without it,
+every setting has its default.
+
 Any tool also runs from the command line, without the server (uv 0.13 and Python 3.12):
 
 ```bash

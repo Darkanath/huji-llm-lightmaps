@@ -1,0 +1,46 @@
+# The shared configuration of LLM Lightmaps. Compose mounts this folder read-only at /config
+# in every service and names this file in $LIGHTMAPS_CONFIG. Each service reads its own table.
+#
+# A setting left commented out keeps its default, the value shown. Uncomment and change a value
+# to change it; the service reads the file once, at startup, so restart it afterwards. An
+# unknown setting, a value of the wrong type or a value that is not positive stops the service
+# with an error, so a typo never passes silently.
+
+[toolbox]
+
+# Tolerance defaults, in grid cells (FR-049, FR-050); the angle is in degrees.
+# snap_tolerance = 0.25
+# join_tolerance = 0.10
+# merge_gap_tolerance = 0.10
+# duplicate_tolerance = 0.10
+# merge_offset_tolerance = 0.05
+# curve_deviation = 0.05
+# min_candidate_length = 0.5
+# merge_angle_tolerance_deg = 2.0
+
+# Bounds on what a caller may pass. They appear in the tool schemas the server advertises.
+# max_tolerance = 2
+# max_merge_angle_tolerance_deg = 15
+# max_candidates = 60
+# largest_max_candidates = 500
+# max_proposals = 5
+# largest_max_proposals = 10
+# max_areas = 256
+# max_points = 10000
+# max_item_id_length = 64
+
+# Image limits, in pixels on the longer side, and the largest enlargement.
+# max_input_image_px = 8192
+# max_output_image_px = 4096
+# max_scale = 8
+
+# Export checks stated in pixels.
+# export_cell_size_tolerance_px = 0.01
+# export_map_size_tolerance_px = 1.0
+
+# The cell sizes propose_grids looks for, in pixels (research.md R5).
+# min_cell_px = 12.0
+# max_cell_px = 300.0
+# min_cells_across = 3.0
+# max_cell_multiples = 12
+# min_lag_px = 8.0

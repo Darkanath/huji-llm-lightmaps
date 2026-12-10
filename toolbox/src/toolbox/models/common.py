@@ -11,6 +11,8 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from toolbox import config
+
 CONTRACT_VERSION = "0.1.0"
 
 
@@ -36,16 +38,29 @@ ItemId = Annotated[
     str,
     Field(
         min_length=1,
-        max_length=64,
+        max_length=config.MAX_ITEM_ID_LENGTH,
         pattern=r"^[A-Za-z0-9_.:-]+$",
         description="Identifier of one geometry item. Unique within a request.",
     ),
 ]
 Cells = Annotated[float, Field(description="A distance in grid cells.")]
-Tolerance = Annotated[float, Field(gt=0, le=2, description="A distance in grid cells.")]
-Scale = Annotated[
-    float, Field(ge=1, le=8, description="Enlargement factor. 1 returns the region at map scale.")
+Tolerance = Annotated[
+    float, Field(gt=0, le=config.MAX_TOLERANCE, description="A distance in grid cells.")
 ]
+Scale = Annotated[
+    float,
+    Field(
+        ge=1,
+        le=config.MAX_SCALE,
+        description="Enlargement factor. 1 returns the region at map scale.",
+    ),
+]
+
+
+def cells_text(value: float) -> str:
+    """A tolerance in cells as the descriptions write it: 0.10, 0.25, 0.125."""
+    two = f"{value:.2f}"
+    return two if float(two) == value else repr(float(value))
 
 
 class PixelPoint(Model):

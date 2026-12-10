@@ -8,6 +8,7 @@ the tool catalogue.
 
 from typing import ClassVar, Final, Self
 
+from toolbox import config
 from toolbox.models import ErrorCode, ToolErrorBody
 
 INTERNAL_ERROR_MESSAGE: Final = "An unexpected failure occurred; details are in the server log."
@@ -72,7 +73,7 @@ class ImageUnreadable(ToolError):
 
 class ImageTooLarge(ToolError):
     code = "image_too_large"
-    meaning = "The image exceeds 8192 pixels on its longer side"
+    meaning = f"The image exceeds {config.MAX_INPUT_IMAGE_PX} pixels on its longer side"
     default_remedy = "Supply a smaller image"
 
 
@@ -84,7 +85,7 @@ class RegionOutOfBounds(ToolError):
 
 class OutputTooLarge(ToolError):
     code = "output_too_large"
-    meaning = "The enlarged image would exceed 4096 pixels"
+    meaning = f"The enlarged image would exceed {config.MAX_OUTPUT_IMAGE_PX} pixels"
     default_remedy = "Use the stated largest scale, or a smaller region"
 
 

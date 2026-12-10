@@ -363,6 +363,15 @@ passes.
 
 ---
 
+## Phase 12: Amendment — Limits From the Shared Configuration (FR-070)
+
+**Purpose**: No size, limit or tolerance is fixed in the code. Added 2026-12-10 by the project owner.
+
+- [X] T117 Write `toolbox/tests/unit/test_config_file.py`: `config.load` reads the `[toolbox]` table of the file named by `$LIGHTMAPS_CONFIG`, keeps the default of every setting it leaves out, ignores other tables and refuses a bad file; and, each in a new `toolbox` process, a changed `max_input_image_px`, `max_scale` or `max_output_image_px` changes what is refused, and changed settings change the advertised schemas
+- [X] T118 Make `toolbox/src/toolbox/config.py` read the shared file at startup, with today's values as defaults; take the models' defaults and bounds, the error meanings, the tool descriptions, the catalogue's identifier rule and the grid search range from it; allow `models` to import `config` in `test_layering.py` and plan.md "Layers"
+- [X] T119 Add `config/lightmaps.toml`, listing every setting at its default, and mount it read-only in `compose.yaml` with `LIGHTMAPS_CONFIG`; clear the variable in `toolbox/tests/__init__.py` so the suite runs at the defaults
+- [X] T120 Update spec.md (FR-070), data-model.md "Defaults and limits", plan.md and contracts/README.md
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

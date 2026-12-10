@@ -3,17 +3,21 @@
 from pathlib import Path
 from typing import Final
 
+from toolbox import config
 from toolbox.core import geometry as core
 from toolbox.models import ErrorCode, MergeSegmentsInput, MergeSegmentsOutput
+from toolbox.models.common import cells_text
 
 DESCRIPTION: Final = (
     "Combine pieces of the same wall into one: walls on the same line that overlap or "
     "nearly touch end to end become single walls. Use it after choosing candidates, because "
     "one real wall is often detected as several pieces. To make different walls meet at a "
     "corner, use `join_endpoints` instead. Doors and lights pass through unchanged. "
-    "Tolerances and their defaults: `gap_tolerance`, the largest gap bridged, 0.10 of a "
-    "grid cell; `offset_tolerance`, the largest sideways distance, 0.05 of a cell; "
-    "`angle_tolerance_deg`, the largest difference in direction, 2 degrees. An explicit "
+    "Tolerances and their defaults: `gap_tolerance`, the largest gap bridged, "
+    f"{cells_text(config.MERGE_GAP_TOLERANCE)} of a grid cell; `offset_tolerance`, the largest "
+    f"sideways distance, {cells_text(config.MERGE_OFFSET_TOLERANCE)} of a cell; "
+    "`angle_tolerance_deg`, the largest difference in direction, "
+    f"{config.MERGE_ANGLE_TOLERANCE_DEG:g} degrees. An explicit "
     "value is a deliberate override, never a substitute for a grid. Geometry is in grid "
     "cells. Returns the merged geometry and, for every item, which input items it came "
     "from."

@@ -41,6 +41,12 @@ Three tests keep the contract honest:
    (`toolbox/tests/contract/test_contract_schemas.py`).
 2. For every tool, the input and output schema the server advertises equals the committed
    schema (the same file).
+
+The committed schemas and catalogue are the contract at the default settings. The bounds and
+defaults in them come from the shared configuration (`config/lightmaps.toml`, FR-070), so a
+deployment that changes a setting advertises schemas with its own values, under the same
+version. The contract version describes the defaults; the settings are a deployment's choice,
+not part of the version. The test suite always runs at the defaults.
 3. The committed tool catalogue equals what the registered tools generate
    (`toolbox/tests/contract/test_catalogue.py`).
 

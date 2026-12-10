@@ -6,6 +6,7 @@ from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
+from toolbox import config
 from toolbox.models.common import (
     GeometrySet,
     Grid,
@@ -17,6 +18,7 @@ from toolbox.models.common import (
     PixelRect,
     Provenance,
     Tolerance,
+    cells_text,
 )
 
 
@@ -27,10 +29,15 @@ class DetectSegmentsInput(Model):
         "yet, resolve one first (detect, estimate or ask the user)."
     )
     region: PixelRect | None = Field(default=None, description="Omit for the whole map.")
-    min_length: Tolerance = Field(default=0.5, description="Shortest straight candidate, in cells.")
-    max_candidates: int = Field(default=60, ge=1, le=500)
+    min_length: Tolerance = Field(
+        default=config.MIN_CANDIDATE_LENGTH, description="Shortest straight candidate, in cells."
+    )
+    max_candidates: int = Field(
+        default=config.MAX_CANDIDATES, ge=1, le=config.LARGEST_MAX_CANDIDATES
+    )
     max_deviation: Tolerance = Field(
-        default=0.05, description="How far a chain may stray from the curve it follows, in cells."
+        default=config.CURVE_DEVIATION,
+        description="How far a chain may stray from the curve it follows, in cells.",
     )
 
 
@@ -75,14 +82,17 @@ class DetectSegmentsOutput(Model):
 
 class MergeSegmentsInput(Model):
     geometry: GeometrySet
-    gap_tolerance: Tolerance = Field(default=0.10, description="Largest gap bridged, in cells.")
+    gap_tolerance: Tolerance = Field(
+        default=config.MERGE_GAP_TOLERANCE, description="Largest gap bridged, in cells."
+    )
     offset_tolerance: Tolerance = Field(
-        default=0.05, description="Largest sideways distance still treated as collinear, in cells."
+        default=config.MERGE_OFFSET_TOLERANCE,
+        description="Largest sideways distance still treated as collinear, in cells.",
     )
     angle_tolerance_deg: float = Field(
-        default=2.0,
+        default=config.MERGE_ANGLE_TOLERANCE_DEG,
         gt=0,
-        le=15,
+        le=config.MAX_MERGE_ANGLE_TOLERANCE_DEG,
         description="Largest difference in direction still treated as collinear, in degrees.",
     )
 
@@ -98,7 +108,10 @@ class MergeSegmentsOutput(GeometryOutput):
 
 class JoinEndpointsInput(Model):
     geometry: GeometrySet
-    tolerance: Tolerance = Field(default=0.10, description="Default 0.10 of a cell.")
+    tolerance: Tolerance = Field(
+        default=config.JOIN_TOLERANCE,
+        description=f"Default {cells_text(config.JOIN_TOLERANCE)} of a cell.",
+    )
 
 
 class JoinEndpointsOutput(GeometryOutput):
@@ -133,8 +146,11 @@ class AreaGeometry(Model):
 
 class CombineAreasInput(Model):
     unit: Literal["grid"] = "grid"
-    areas: list[AreaGeometry] = Field(min_length=1, max_length=256)
-    tolerance: Tolerance = Field(default=0.10, description="Default 0.10 of a cell.")
+    areas: list[AreaGeometry] = Field(min_length=1, max_length=config.MAX_AREAS)
+    tolerance: Tolerance = Field(
+        default=config.DUPLICATE_TOLERANCE,
+        description=f"Default {cells_text(config.DUPLICATE_TOLERANCE)} of a cell.",
+    )
 
 
 class CombineAreasOutput(GeometryOutput):

@@ -132,25 +132,46 @@ the input arrives in.
 
 ## Defaults and limits
 
-Held in one configuration module (`toolbox/config.py`). Tolerances are fractions of a cell
-(FR-049, FR-050).
+Read at startup from the `[toolbox]` table of the shared configuration file,
+`config/lightmaps.toml`, which Compose mounts at `/config` and names in `$LIGHTMAPS_CONFIG`
+(FR-070). The values below are the defaults, used for any setting the file leaves out and for
+every setting when the variable is unset. `toolbox/config.py` reads the file and is the only
+module that holds the defaults. Tolerances are fractions of a cell (FR-049, FR-050).
 
-| Name | Default | Used by |
-|------|---------|---------|
-| Snap tolerance | 0.25 cell | `snap_points` |
-| Join tolerance | 0.10 cell | `join_endpoints` |
-| Merge gap tolerance | 0.10 cell | `merge_segments` |
-| Duplicate tolerance | 0.10 cell | `combine_areas` |
-| Merge offset tolerance | 0.05 cell | `merge_segments` |
-| Merge angle tolerance | 2 degrees | `merge_segments` |
-| Curve deviation | 0.05 cell | `detect_segments` |
-| Minimum candidate length | 0.5 cell | `detect_segments` |
-| Maximum candidates | 60 | `detect_segments` |
-| Maximum proposals | 5 | `propose_grids` |
-| Output rounding | 6 decimals (cells), 3 (pixels) | every tool |
-| Largest input image | 8192 pixels on the longer side | every image tool |
-| Largest output image | 4096 pixels on the longer side | image tools |
-| Largest enlargement | 8 | image tools |
+| Name | Setting | Default | Used by |
+|------|---------|---------|---------|
+| Snap tolerance | `snap_tolerance` | 0.25 cell | `snap_points` |
+| Join tolerance | `join_tolerance` | 0.10 cell | `join_endpoints` |
+| Merge gap tolerance | `merge_gap_tolerance` | 0.10 cell | `merge_segments` |
+| Duplicate tolerance | `duplicate_tolerance` | 0.10 cell | `combine_areas` |
+| Merge offset tolerance | `merge_offset_tolerance` | 0.05 cell | `merge_segments` |
+| Merge angle tolerance | `merge_angle_tolerance_deg` | 2 degrees | `merge_segments` |
+| Curve deviation | `curve_deviation` | 0.05 cell | `detect_segments` |
+| Minimum candidate length | `min_candidate_length` | 0.5 cell | `detect_segments` |
+| Largest tolerance accepted | `max_tolerance` | 2 cells | every tolerance input |
+| Largest angle tolerance accepted | `max_merge_angle_tolerance_deg` | 15 degrees | `merge_segments` |
+| Maximum candidates | `max_candidates` | 60 | `detect_segments` |
+| Largest `max_candidates` accepted | `largest_max_candidates` | 500 | `detect_segments` |
+| Maximum proposals | `max_proposals` | 5 | `propose_grids` |
+| Largest `max_proposals` accepted | `largest_max_proposals` | 10 | `propose_grids` |
+| Most areas in one call | `max_areas` | 256 | `combine_areas` |
+| Most points in one call | `max_points` | 10000 | `convert_points`, `snap_points` |
+| Longest item identifier | `max_item_id_length` | 64 characters | every geometry input |
+| Largest input image | `max_input_image_px` | 8192 pixels on the longer side | every image tool |
+| Largest output image | `max_output_image_px` | 4096 pixels on the longer side | image tools |
+| Largest enlargement | `max_scale` | 8 | image tools |
+| Cell size off a whole number | `export_cell_size_tolerance_px` | 0.01 pixel | `assemble_uvtt` |
+| Map size off the image size | `export_map_size_tolerance_px` | 1 pixel | `validate_uvtt` |
+| Cell sizes looked for | `min_cell_px`, `max_cell_px` | 12 to 300 pixels | `propose_grids` |
+| Fewest cells across the shorter side | `min_cells_across` | 3 | `propose_grids` |
+| Multiples used to measure a size | `max_cell_multiples` | 12 | `propose_grids` |
+| Shortest autocorrelation lag | `min_lag_px` | 8 pixels | `propose_grids` |
+| Output rounding | fixed (research.md R10) | 6 decimals (cells), 3 (pixels) | every tool |
+| OpenCV threads | fixed (research.md R10) | 1 | image analysis |
+
+The file is checked at startup: an unknown setting, a value of the wrong type, a value that
+is not positive, a default above its own bound or a largest enlargement below 1 stops the
+toolbox with an error naming the setting.
 
 The merge offset and angle tolerances are additions of this plan: the spec asks for
 "collinear within a tolerance" without naming the two quantities that takes.
@@ -162,7 +183,7 @@ Rules beyond what the schemas enforce.
 | Tool | Rules |
 |------|-------|
 | `crop_region`, overlays, `detect_segments` | The region lies wholly inside the image, else `region_out_of_bounds`, stating the image size. |
-| `crop_region`, overlays | `region size × scale` at most 4096, else `output_too_large`, stating the largest scale allowed. |
+| `crop_region`, overlays | `region size × scale` at most `max_output_image_px` (4096), else `output_too_large`, stating the largest scale allowed. |
 | `overlay_geometry` | Colours are fixed: walls, doors and lights each have one, chosen to stay distinct for colour-blind viewers. Every item inside the region is drawn and labelled. |
 | `detect_segments` | Writes nothing to the store and leaves every stored document unchanged. Returns candidates and chains only, never walls, doors or lights (FR-066). |
 | `snap_points` | Targets, in cells, for whole `n` and `m`: an intersection is `(n, m)`; an edge is the midpoint of a cell side, `(n + 0.5, m)` or `(n, m + 0.5)`; a centre is `(n + 0.5, m + 0.5)` (decided by the project owner on 2026-12-09). Ties go to the first target in the order intersection, edge, centre; then to the smaller x, then the smaller y. |

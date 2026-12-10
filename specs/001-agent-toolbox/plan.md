@@ -126,7 +126,7 @@ toolbox/
 │   ├── schemas/
 │   └── uvtt.schema.json
 ├── src/toolbox/
-│   ├── config.py                # the one place for tolerances, limits, rounding, thread count
+│   ├── config.py                # reads every size, limit and tolerance from the shared file (FR-070)
 │   ├── models/                  # layer 1: Pydantic models, data only
 │   │   ├── common.py            #   points, rectangles, Grid, GeometrySet, Provenance, ImageResult
 │   │   ├── image.py
@@ -180,7 +180,7 @@ imports point inward only (models ← core ← store ← tools ← server and cl
 
 | Layer | May import | Must not |
 |-------|------------|----------|
-| `models` | Pydantic, the standard library | Anything else in the package |
+| `models` | `config`, Pydantic, the standard library | Anything else in the package |
 | `core` | `models`, `config`, NumPy, OpenCV, Pillow, Shapely, jsonschema | Read or write files, read the environment, import FastMCP, `store`, `server` or `cli` |
 | `store` | `models`, `config`, `core.errors`, Pillow, the standard library | Import any other `core` module, `tools`, `server` or `cli` |
 | `tools`, `registry`, `invoke`, `catalogue`, `contracts_export` | `models`, `config`, `core`, `store` | Import `server` or `cli` |
@@ -193,6 +193,11 @@ The `store` row was amended on 2026-12-09 by the project owner's decision (task 
 store raises the typed errors of `core.errors` for `image_not_found`, `image_unreadable` and
 `image_too_large`, and needs Pillow to check an image's real type and size. It imports no other
 core module.
+
+The `models` row was amended on 2026-12-10 by the project owner's decision (FR-070): the
+models take their defaults and bounds from `config`, so the schemas the server advertises
+follow the shared configuration. `config` itself imports nothing from the package, so the
+layers stay acyclic.
 
 The owner's structure describes core as working on "plain data" with "no framework imports".
 This plan lets core import the Pydantic models and treats them as that plain data. The

@@ -436,6 +436,18 @@ original set.
   (FR-037).
 - **FR-069**: There MUST be no tool that detects doors or lights.
 
+#### Configuration
+
+- **FR-070**: No size, limit or tolerance MUST be fixed in the code. Every one, including the
+  largest input and output image, the largest enlargement, every tolerance default and bound,
+  the bounds on counts and list lengths, and the cell sizes the grid search looks for, MUST be
+  read at startup from the shared configuration file (`config/lightmaps.toml`, named by
+  `$LIGHTMAPS_CONFIG`), with the values of data-model.md "Defaults and limits" as defaults. The
+  schemas the server advertises and the refusals it makes MUST follow the configured values. A
+  file the toolbox cannot use MUST stop it at startup. The output rounding and the OpenCV
+  thread count are not limits: they stay fixed for determinism (research.md R10). Added on
+  2026-12-10 by amendment of the project owner.
+
 #### Image tools
 
 - **FR-012**: The crop tool MUST return the requested rectangular region of the map as an
@@ -694,7 +706,8 @@ original set.
   straight walls; the detection tool proposes these as a chain, and no tool has a separate
   curve shape.
 - **Supported maps**: maps are PNG, JPEG or WebP images up to 8192 pixels on the longer side.
-  Returned images are limited to 4096 pixels on the longer side.
+  Returned images are limited to 4096 pixels on the longer side. Both are defaults that the
+  shared configuration can change (FR-070).
 - **Agents decide what things are**: the tools never decide whether a line is a wall or a
   door, and never detect doors or lights (FR-065 to FR-069). Doors and lights are accepted as input, drawn,
   clipped, translated, combined and exported exactly as the agent supplies them.

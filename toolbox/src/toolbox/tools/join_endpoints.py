@@ -3,8 +3,10 @@
 from pathlib import Path
 from typing import Final
 
+from toolbox import config
 from toolbox.core import geometry as core
 from toolbox.models import ErrorCode, JoinEndpointsInput, JoinEndpointsOutput
+from toolbox.models.common import cells_text
 
 DESCRIPTION: Final = (
     "Make separate walls and doors meet: close small gaps between their ends so that walls "
@@ -12,7 +14,8 @@ DESCRIPTION: Final = (
     "after `merge_segments`: any gap, however small, lets light through. It moves ends; to "
     "turn pieces of one wall into a single wall, use `merge_segments`. Two ends meet where "
     "their lines cross, so each wall keeps its direction. The tolerance, the largest gap "
-    "closed, is a fraction of a grid cell, default 0.10; an explicit value is a deliberate "
+    f"closed, is a fraction of a grid cell, default {cells_text(config.JOIN_TOLERANCE)}; an "
+    "explicit value is a deliberate "
     "override, never a substitute for a grid. Geometry is in grid cells. Returns the "
     "adjusted geometry, which items moved and any removed because no length was left."
 )

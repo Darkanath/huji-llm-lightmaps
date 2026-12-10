@@ -2,7 +2,7 @@
 
 | Layer | May import |
 |-------|------------|
-| models | Pydantic, the standard library |
+| models | config, Pydantic, the standard library |
 | core | models, config, NumPy, OpenCV, Pillow, Shapely, jsonschema (no files, environment) |
 | store | models, config, core.errors, Pillow, the standard library |
 | tools, registry, invoke, catalogue, contracts_export | models, config, core, store |
@@ -42,7 +42,9 @@ class Rule:
 RULES: Final = {
     "root": Rule(internal=(), external=()),
     "config": Rule(internal=(), external=()),
-    "models": Rule(internal=("toolbox.models",), external=("pydantic", "pydantic_core")),
+    "models": Rule(
+        internal=("toolbox.models", "toolbox.config"), external=("pydantic", "pydantic_core")
+    ),
     "core": Rule(
         internal=("toolbox.models", "toolbox.config", "toolbox.core"),
         external=("numpy", "cv2", "PIL", "shapely", "jsonschema"),
@@ -208,7 +210,11 @@ def _package(root: Path, files: dict[str, str]) -> Path:
         ("toolbox/core/bad.py", "import os\n", "core imports os"),
         ("toolbox/core/bad.py", "x = open('f')\n", "core calls open()"),
         ("toolbox/core/bad.py", "import fastmcp\n", "core imports fastmcp"),
-        ("toolbox/models/bad.py", "from toolbox import config\n", "models imports toolbox.config"),
+        (
+            "toolbox/models/bad.py",
+            "from toolbox.store import ids\n",
+            "models imports toolbox.store",
+        ),
         ("toolbox/models/bad.py", "import numpy\n", "models imports numpy"),
         (
             "toolbox/store/bad.py",

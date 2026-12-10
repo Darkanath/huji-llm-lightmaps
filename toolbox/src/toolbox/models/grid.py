@@ -6,12 +6,13 @@ from typing import Literal
 
 from pydantic import Field
 
-from toolbox.models.common import Cells, Grid, GridPoint, ImageId, Model, Tolerance
+from toolbox import config
+from toolbox.models.common import Cells, Grid, GridPoint, ImageId, Model, Tolerance, cells_text
 
 
 class ProposeGridsInput(Model):
     image_id: ImageId
-    max_proposals: int = Field(default=5, ge=1, le=10)
+    max_proposals: int = Field(default=config.MAX_PROPOSALS, ge=1, le=config.LARGEST_MAX_PROPOSALS)
 
 
 class GridProposal(Model):
@@ -37,7 +38,7 @@ class ConvertPointsInput(Model):
     grid: Grid
     from_unit: Literal["px", "grid"]
     points: list[tuple[float, float]] = Field(
-        min_length=1, max_length=10000, description="[x, y] pairs."
+        min_length=1, max_length=config.MAX_POINTS, description="[x, y] pairs."
     )
 
 
@@ -51,11 +52,14 @@ SnapTarget = Literal["intersection", "edge", "centre"]
 
 class SnapPointsInput(Model):
     unit: Literal["grid"] = "grid"
-    points: list[GridPoint] = Field(min_length=1, max_length=10000)
+    points: list[GridPoint] = Field(min_length=1, max_length=config.MAX_POINTS)
     targets: list[SnapTarget] = Field(
         default=["intersection", "edge", "centre"], min_length=1, description="Permitted targets."
     )
-    tolerance: Tolerance = Field(default=0.25, description="Default 0.25 of a cell.")
+    tolerance: Tolerance = Field(
+        default=config.SNAP_TOLERANCE,
+        description=f"Default {cells_text(config.SNAP_TOLERANCE)} of a cell.",
+    )
 
 
 class SnapResult(Model):

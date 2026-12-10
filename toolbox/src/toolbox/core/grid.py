@@ -54,11 +54,8 @@ type _Pixels = NDArray[np.float32]
 # computed from them last of all, by rank_confidence, and is used for one thing: the order of
 # the proposals (FR-061). Nothing compares a confidence with anything.
 
-_MIN_CELL_PX: Final = 12.0
-_MAX_CELL_PX: Final = 300.0
-"""The cell sizes looked for. SC-003 asks for 20 to 200 pixels."""
-_MIN_CELLS_ACROSS: Final = 3.0
-"""And no cell size of which fewer than this many fit across the image's shorter side."""
+# The search range comes from the shared configuration: config.MIN_CELL_PX, MAX_CELL_PX,
+# MIN_CELLS_ACROSS, MAX_CELL_MULTIPLES and MIN_LAG_PX.
 _PROFILE_SIGMA: Final = 1.0
 """Gaussian blur of each profile, in pixels: lets a fractional cell size, whose lines fall a
 pixel early or late, still add up to one peak."""
@@ -66,9 +63,6 @@ _SEEDS: Final = 10
 """Autocorrelation peaks taken as candidate sizes, strongest first."""
 _DIVISORS: Final = (2, 3, 5, 7)
 """Step 6 tests a candidate against its half, third, fifth and seventh."""
-_MAX_MULTIPLES: Final = 12
-_MIN_LAG_PX: Final = 8.0
-"""Autocorrelation below this lag shows the width of single lines, not their spacing."""
 _PERIODICITY_FLOOR: Final = 0.15
 """Step 7. A candidate is proposed when its periodicity is at least this on both axes. This
 is a floor on a measurement of the image, not on the confidence. Set by the project owner on
@@ -185,7 +179,7 @@ def _measure(grey: _Pixels) -> list[_Measured]:
     if across is None or down is None:
         return []
     shortest = min(len(across.profile), len(down.profile))
-    largest = min(_MAX_CELL_PX, shortest / _MIN_CELLS_ACROSS)
+    largest = min(config.MAX_CELL_PX, shortest / config.MIN_CELLS_ACROSS)
     reach = min(len(across.correlation), len(down.correlation))
     both = (across.correlation[:reach] + down.correlation[:reach]) / 2.0
 
@@ -229,12 +223,12 @@ def _prepare(profile: _Floats) -> _Floats | None:
     """Step 2. Smooth, remove the slow trend, and scale to unit variance. None when the
     profile is too short to hold a grid or has nothing in it."""
     n = len(profile)
-    if n < _MIN_CELLS_ACROSS * _MIN_CELL_PX:
+    if n < config.MIN_CELLS_ACROSS * config.MIN_CELL_PX:
         return None
     radius = math.ceil(3 * _PROFILE_SIGMA)
     taps = np.exp(-0.5 * (np.arange(-radius, radius + 1) / _PROFILE_SIGMA) ** 2)
     smooth = _filter(profile, taps / taps.sum())
-    window = min(2 * int(_MAX_CELL_PX) + 1, (n // 2) * 2 - 1)
+    window = min(2 * int(config.MAX_CELL_PX) + 1, (n // 2) * 2 - 1)
     flat = smooth - _filter(smooth, np.full(window, 1.0 / window))
     flat -= flat.mean()
     deviation = float(flat.std())
@@ -264,7 +258,7 @@ def _candidate_sizes(correlation: _Floats, largest: float) -> list[float]:
     last = min(int(largest), len(correlation) - 2)
     peaks = [
         lag
-        for lag in range(math.ceil(_MIN_CELL_PX), last + 1)
+        for lag in range(math.ceil(config.MIN_CELL_PX), last + 1)
         if _is_peak(correlation, lag) and correlation[lag] > 0
     ]
     peaks.sort(key=lambda lag: (-float(correlation[lag]), lag))
@@ -275,7 +269,7 @@ def _candidate_sizes(correlation: _Floats, largest: float) -> list[float]:
             near = _peak_near(correlation, related)
             if near is not None:
                 tracked = _track(correlation, near)
-                if _MIN_CELL_PX <= tracked <= largest and not any(
+                if config.MIN_CELL_PX <= tracked <= largest and not any(
                     abs(tracked - other) <= _SAME_SIZE * other for other in sizes
                 ):
                     sizes.append(tracked)
@@ -309,7 +303,7 @@ def _track(correlation: _Floats, lag: int) -> float:
     size is the least-squares fit through all of them."""
     size = _peak_position(correlation, lag)
     weighted, weights = size, 1.0
-    for multiple in range(2, _MAX_MULTIPLES + 1):
+    for multiple in range(2, config.MAX_CELL_MULTIPLES + 1):
         target = multiple * size
         near = _peak_near(correlation, target, radius=2.0 + 0.01 * target)
         if near is None:
@@ -343,7 +337,7 @@ def _periodicity(correlation: _Floats, size: float) -> float:
       the multiples of its half (third, ...). The strongest such average is taken off.
     """
     last = len(correlation) - 1
-    count = min(_MAX_MULTIPLES, int(last / size))
+    count = min(config.MAX_CELL_MULTIPLES, int(last / size))
     if count < 1:
         return 0.0
     at_multiples = [_height(correlation, k * size) for k in range(1, count + 1)]
@@ -354,7 +348,7 @@ def _periodicity(correlation: _Floats, size: float) -> float:
     between = 0.0
     for divisor in _DIVISORS:
         part = size / divisor
-        if part < _MIN_LAG_PX:
+        if part < config.MIN_LAG_PX:
             continue
         values = [
             _height(correlation, j * part) for j in range(1, count * divisor + 1) if j % divisor
