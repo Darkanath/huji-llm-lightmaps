@@ -1,0 +1,54 @@
+/*
+ * One line of the feed: a faint label column, then the text in the monospace face.
+ * Tokens only (FR-061). A line off screen is not laid out or painted (research R11); the
+ * size hint keeps the scroll bar steady until the line has been measured once.
+ */
+
+.line {
+  display: grid;
+  grid-template-columns: var(--size-feed-label-width) minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: baseline;
+  padding-block: var(--space-0-5);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--space-6);
+}
+
+.label {
+  overflow: hidden;
+  color: var(--color-text-faint);
+  font-family: var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* An ignored item is set back; its label, given by the caller, says what it is. */
+.line[data-kind="item_ignored"] .text {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* The failure: a mark with its own shape and the word, both in the error tone. */
+.failed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-end: var(--space-2);
+  color: var(--color-error-text);
+  font-weight: var(--font-weight-semibold);
+  vertical-align: baseline;
+}
+
+.mark {
+  flex: none;
+  width: var(--font-size-sm);
+  height: var(--font-size-sm);
+}
