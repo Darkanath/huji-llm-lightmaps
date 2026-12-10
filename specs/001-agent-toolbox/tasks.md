@@ -355,7 +355,7 @@ passes.
 
 **Purpose**: Performance, the end-to-end walkthrough and documentation.
 
-- [ ] T112 [P] Write `toolbox/tests/integration/test_performance.py`: on a generated 4000 by 4000 pixel map every tool returns within 10 seconds, and every tool except `propose_grids` and `detect_segments` within 2 seconds (SC-012)
+- [X] T112 [P] Write `toolbox/tests/integration/test_performance.py`: on a generated 4000 by 4000 pixel map every tool returns within 10 seconds, and every tool except `propose_grids` and `detect_segments` within 2 seconds (SC-012)
 - [ ] T113 Walk through `specs/001-agent-toolbox/quickstart.md` sections 1 to 6 and 8 on the tavern, mine and castle keep; correct the quickstart wherever a command or expected result is wrong; as part of it, time a first run of one unfamiliar tool using only its description and input schema, and record whether it took under 5 minutes (SC-013)
 - [ ] T114 Do quickstart section 7 by hand: import an exported document into one virtual tabletop, once with the grid at the image corner and once with an offset origin, and record both results in `specs/001-agent-toolbox/research.md` R9
 - [ ] T115 [P] Update `README.md`: status of feature 001, how to start the toolbox, and a link to `docs/tool-catalogue.md`
