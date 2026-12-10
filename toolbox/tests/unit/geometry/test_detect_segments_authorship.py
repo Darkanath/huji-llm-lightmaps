@@ -15,14 +15,7 @@ from toolbox.store.images import ImageStore
 from toolbox.tools import detect_segments
 
 SAMPLE = "castle_map"
-CONTRACT_SCHEMA = (
-    TOOLBOX_DIR.parent
-    / "specs"
-    / "001-agent-toolbox"
-    / "contracts"
-    / "schemas"
-    / "detect_segments.output.json"
-)
+CONTRACT_SCHEMA = TOOLBOX_DIR / "contracts" / "schemas" / "detect_segments.output.json"
 CLASSIFYING = {"walls", "doors", "portals", "lights", "kind", "type"}
 
 

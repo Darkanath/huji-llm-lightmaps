@@ -1,7 +1,7 @@
 """Shared models: identifiers, points, rectangles, the grid, geometry, provenance, image results.
 
-Ported unchanged from specs/001-agent-toolbox/contracts/models.py (contract version 0.1.0),
-with validators for the rules a JSON Schema cannot hold (data-model.md).
+Contract version 0.1.0. The schemas generated from these models are committed in
+``toolbox/contracts/schemas/``. Validators hold the rules a JSON Schema cannot (data-model.md).
 """
 
 from __future__ import annotations

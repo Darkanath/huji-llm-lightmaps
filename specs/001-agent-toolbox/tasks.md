@@ -56,8 +56,8 @@ These apply to every test and implementation task in Phases 3 to 6 and are not r
   failure in the commit message of the implementation task.
 - **Implementation task**: add the pure function to `toolbox/src/toolbox/core/<group>.py`,
   and the tool module `toolbox/src/toolbox/tools/<tool>.py`. The tool module holds the
-  agent-facing description (copied from `specs/contracts/tool-catalogue.md`) and a `run`
-  function that loads from the store, calls core and saves results. Add one example request to
+  agent-facing description, from which its entry in `docs/tool-catalogue.md` is generated, and a
+  `run` function that loads from the store, calls core and saves results. Add one example request to
   `toolbox/samples/requests/<tool>.json`. Finish when the tool's tests pass.
 - Every test task covers: the acceptance scenarios and edge cases the spec gives for that
   tool; every error code the catalogue lists for it; identical output on a repeated call;
@@ -314,10 +314,10 @@ advertises.
 **Independent Test**: Regenerating the schemas changes nothing; the running server's schemas
 equal the committed ones.
 
-- [ ] T088 [US2] Write `toolbox/tests/contract/test_contract_schemas.py`: every file in `toolbox/contracts/schemas/` equals what its model generates; for each tool the input and output schema advertised through an in-process MCP client equals the committed schema; there are 29 files; run it and confirm it fails
-- [ ] T089 [US2] Implement `toolbox/src/toolbox/contracts_export.py` and the `export-contracts` command in `toolbox/src/toolbox/cli.py`; generate `toolbox/contracts/schemas/`
-- [ ] T090 [US2] Remove the design copies `specs/001-agent-toolbox/contracts/models.py`, `specs/001-agent-toolbox/contracts/schemas/`, `specs/001-agent-toolbox/contracts/tool-catalogue.md` and `specs/001-agent-toolbox/contracts/uvtt.schema.json`; point `specs/001-agent-toolbox/contracts/README.md` at `toolbox/contracts/` and `docs/tool-catalogue.md`, so each contract exists once; delete `toolbox/tests/contract/test_models_match_design.py`, which the previous test replaces
-- [ ] T091 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T088 [US2] Write `toolbox/tests/contract/test_contract_schemas.py`: every file in `toolbox/contracts/schemas/` equals what its model generates; for each tool the input and output schema advertised through an in-process MCP client equals the committed schema; there are 29 files; run it and confirm it fails
+- [X] T089 [US2] Implement `toolbox/src/toolbox/contracts_export.py` and the `export-contracts` command in `toolbox/src/toolbox/cli.py`; generate `toolbox/contracts/schemas/`
+- [X] T090 [US2] Remove the design copies `specs/001-agent-toolbox/contracts/models.py`, `specs/001-agent-toolbox/contracts/schemas/`, `specs/001-agent-toolbox/contracts/tool-catalogue.md` and `specs/001-agent-toolbox/contracts/uvtt.schema.json`; point `specs/001-agent-toolbox/contracts/README.md` at `toolbox/contracts/` and `docs/tool-catalogue.md`, so each contract exists once; delete `toolbox/tests/contract/test_models_match_design.py`, which the previous test replaces
+- [X] T091 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 ---
 

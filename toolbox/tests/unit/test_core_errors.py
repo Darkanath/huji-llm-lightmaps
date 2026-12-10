@@ -1,9 +1,7 @@
 """One typed error per code in ``ToolErrorBody.code``, each producing the full error body."""
 
 import json
-import re
-from pathlib import Path
-from typing import get_args
+from typing import Final, get_args
 
 import pytest
 
@@ -12,21 +10,48 @@ from toolbox.core.errors import ERRORS, ToolError
 from toolbox.models import ErrorCode, ToolErrorBody
 
 CODES: tuple[ErrorCode, ...] = get_args(ErrorCode)
-CATALOGUE = (
-    Path(__file__).resolve().parents[3] / "specs/001-agent-toolbox/contracts/tool-catalogue.md"
-)
 BODY_KEYS = {"code", "field", "message", "accepted", "remedy"}
 
+# The remedy each code gives when none is passed, as the design catalogue fixed them. Written out
+# here so the test is independent of both the code and the generated catalogue.
+REMEDIES: Final[dict[str, str]] = {
+    "invalid_input": "Correct the named field",
+    "image_not_found": "Use an identifier returned by a tool or by the upload",
+    "document_not_found": "Use an identifier returned by `assemble_uvtt`",
+    "image_unreadable": "Supply another image",
+    "image_too_large": "Supply a smaller image",
+    "region_out_of_bounds": "Use a region within the stated image size",
+    "output_too_large": "Use the stated largest scale, or a smaller region",
+    "duplicate_id": "Make identifiers unique",
+    "cell_size_missing": "Resolve a cell size: detect, estimate or ask the user",
+    "grid_unconfirmed": (
+        "Ask the user to confirm the grid, showing its cell size, origin and source"
+    ),
+    "grid_not_exportable": (
+        "Round the cell size to a whole number and ask the user to confirm the rounded "
+        "grid, then export. Never round without confirmation"
+    ),
+    "geometry_out_of_bounds": "Clip the geometry to the map",
+    "internal_error": "Report it; retrying will not help",
+}
 
-def _catalogue_remedies() -> dict[str, str]:
-    text = CATALOGUE.read_text(encoding="utf-8").split("## Error codes", 1)[1]
-    rows = re.findall(r"^\| `(\w+)` \| [^|]+ \| ([^|]+) \|$", text, flags=re.M)
-    return {code: remedy.strip() for code, remedy in rows}
 
-
-def test_there_are_thirteen_codes_and_the_catalogue_lists_each() -> None:
+def test_there_are_thirteen_codes_and_each_has_a_remedy() -> None:
     assert len(CODES) == 13
-    assert set(_catalogue_remedies()) == set(CODES)
+    assert set(REMEDIES) == set(CODES)
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_every_code_has_a_one_line_meaning(code: ErrorCode) -> None:
+    meaning = ERRORS[code].meaning
+    assert meaning.strip()
+    assert "\n" not in meaning
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_the_meaning_is_not_part_of_the_body(code: ErrorCode) -> None:
+    body = ERRORS[code]("what went wrong").body()
+    assert ERRORS[code].meaning not in body.model_dump_json()
 
 
 def test_one_error_class_per_code() -> None:
@@ -60,10 +85,10 @@ def test_error_produces_full_body_from_what_it_was_given(code: ErrorCode) -> Non
 
 
 @pytest.mark.parametrize("code", CODES)
-def test_remedy_defaults_to_the_catalogue(code: ErrorCode) -> None:
+def test_remedy_defaults_to_the_fixed_text(code: ErrorCode) -> None:
     body = ERRORS[code]("what went wrong").body()
     assert body.code == code
-    assert body.remedy == _catalogue_remedies()[code]
+    assert body.remedy == REMEDIES[code]
     assert body.field is None
     assert body.accepted is None
 

@@ -2,8 +2,8 @@
 
 **Date**: 2026-12-09 | **Plan**: [plan.md](plan.md)
 
-Field-level definitions are the Pydantic models in [contracts/models.py](contracts/models.py)
-and the JSON Schemas generated from them. This document gives the entities, the rules the
+Field-level definitions are the Pydantic models in `toolbox/src/toolbox/models/` and the JSON
+Schemas generated from them in `toolbox/contracts/schemas/`. This document gives the entities, the rules the
 schemas cannot express, and how values move between tools. Nothing here has a lifecycle beyond
 one call: tools hold no state (FR-010).
 

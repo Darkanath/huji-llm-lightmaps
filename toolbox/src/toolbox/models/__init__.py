@@ -1,6 +1,7 @@
 """Layer 1: the Pydantic models of every tool's input and output. Data only.
 
-Ported from specs/001-agent-toolbox/contracts/models.py without changing any schema.
+Their JSON Schemas are the committed contract in ``toolbox/contracts/schemas/``, written by
+``toolbox export-contracts``.
 Imports nothing from the package outside this directory.
 """
 

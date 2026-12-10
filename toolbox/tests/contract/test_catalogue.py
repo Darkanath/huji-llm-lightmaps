@@ -102,6 +102,19 @@ def test_the_conventions_give_the_shape_of_an_error() -> None:
         assert f"`{name}`" in section, name
 
 
+def test_the_conventions_name_the_endpoint() -> None:
+    assert "`http://toolbox:8000/mcp` over streamable\nHTTP" in catalogue.CONVENTIONS
+
+
+def test_the_conventions_state_the_rules_the_design_fixed() -> None:
+    section = " ".join(conventions(catalogue.render()).split())
+    assert "forbids unknown fields, so a misspelt field is an error" in section
+    assert "`convert_points` exchanges bare `[x, y]` pairs" in section
+    assert "one of the two accepted exceptions to labelled points" in section
+    assert "No error message suggests a pixel tolerance as a way round a missing grid" in section
+    assert "the `grid_unconfirmed` message does not mention `allow_unconfirmed_grid`" in section
+
+
 def test_the_conventions_present_a_tolerance_as_an_override() -> None:
     # FR-055: a fraction of a cell, an override of a default, not a substitute for a grid.
     section = " ".join(conventions(catalogue.render()).split())
@@ -164,10 +177,12 @@ def test_each_section_says_whether_the_tool_changes_the_store() -> None:
 # ------------------------------------------------------------------------------ error codes
 
 
-def test_every_error_code_is_explained_with_its_remedy() -> None:
+def test_every_error_code_is_explained_with_its_meaning_and_remedy() -> None:
     text = catalogue.render()
     table = text.rsplit("\n## Error codes\n", 1)[1]
+    assert "| Code | Meaning | What the caller should do |" in table
     codes: tuple[ErrorCode, ...] = get_args(ErrorCode)
     assert table_names(table) == list(codes)
     for code in codes:
-        assert ERRORS[code].default_remedy in table, code
+        row = f"| `{code}` | {ERRORS[code].meaning} | {ERRORS[code].default_remedy} |"
+        assert row in table, code

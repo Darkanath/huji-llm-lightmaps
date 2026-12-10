@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "PixelRect": {
+      "additionalProperties": false,
+      "description": "A rectangle on the map image, in pixels. Must lie inside the image.",
+      "properties": {
+        "height_px": {
+          "exclusiveMinimum": 0,
+          "title": "Height Px",
+          "type": "number"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "number"
+        },
+        "x_px": {
+          "minimum": 0,
+          "title": "X Px",
+          "type": "number"
+        },
+        "y_px": {
+          "minimum": 0,
+          "title": "Y Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_px",
+        "y_px",
+        "width_px",
+        "height_px"
+      ],
+      "title": "PixelRect",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "image_id": {
+      "description": "Identifier of an image in the store. Image bytes never travel in a tool call.",
+      "pattern": "^img-[0-9a-f]{16}$",
+      "title": "Image Id",
+      "type": "string"
+    },
+    "region": {
+      "$ref": "#/$defs/PixelRect"
+    },
+    "scale": {
+      "default": 1.0,
+      "description": "Enlargement factor. 1 returns the region at map scale.",
+      "maximum": 8,
+      "minimum": 1,
+      "title": "Scale",
+      "type": "number"
+    }
+  },
+  "required": [
+    "image_id",
+    "region"
+  ],
+  "title": "CropRegionInput",
+  "type": "object"
+}

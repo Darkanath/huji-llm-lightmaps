@@ -98,7 +98,7 @@ containers and as `http://localhost:8000/mcp` from the host, and nothing else.
 - Output models are returned directly; FastMCP publishes them as the tool's output schema and
   sends them as structured content.
 - Core raises typed errors. The server converts each into `fastmcp.exceptions.ToolError`, whose
-  text is the JSON body defined in `contracts/schemas/tool_error.json`. The client receives a
+  text is the JSON body defined in `toolbox/contracts/schemas/tool_error.json`. The client receives a
   tool result with `isError: true`.
 - Input validation failures raised by FastMCP are intercepted in an `on_call_tool` middleware
   and rewritten into the same body.
