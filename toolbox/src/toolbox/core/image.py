@@ -27,7 +27,7 @@ type ImageArray = NDArray[np.uint8]
 
 # Guards floor() against u / scale landing a hair below a whole number.
 _EPSILON: Final = 1e-9
-_PNG_COMPRESS_LEVEL: Final = 6
+_PNG_COMPRESS_LEVEL: Final = 1
 
 
 # ---------------------------------------------------------------------- encode, decode
