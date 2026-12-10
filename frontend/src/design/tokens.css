@@ -1,0 +1,263 @@
+/*
+ * Design tokens of the workspace (FR-061). The only style file that may state a colour, a
+ * size, a space or a font name; every other style file uses var(--…) and nothing else.
+ * Sources: specs/002-ui-workspace/plan.md "Colour tokens", research.md R10 (contrast) and
+ * R16 (measurements from docs/design/). tests/tokens.test.ts checks the contrast pairs.
+ *
+ * NAMING SCHEME
+ *
+ *   --color-*           Colours. Defined twice, under [data-theme="dark"] and
+ *                       [data-theme="light"] with exactly the same names; <html> carries
+ *                       data-theme. Nothing else depends on the theme.
+ *       surfaces        --color-bg (page) · -bar (top bar) · -panel (panel, status area,
+ *                       dialog) · -raised (rows, chips, value lines, tracks)
+ *       edges           --color-line (dividers ONLY) · -border-control (edges of inputs,
+ *                       outline buttons, unchecked marks: 3 to 1)
+ *       text            --color-text · -text-muted · -text-faint (hints, summaries; also
+ *                       disabled text) · -accent-text (links, selected marks, focus ring)
+ *       fills           --color-accent + -on-accent (primary button, current step number,
+ *                       progress fill) · -step-done + -on-step-done (finished step number;
+ *                       border of a "key set" indicator)
+ *       status tones    --color-{success|info|warning|error}-text and -bg. The text colour
+ *                       also passes on bg, bar, panel and raised, so it may stand alone.
+ *       map             --color-map-surface (behind the map; the legend's sample chip)
+ *                       · -map-casing (beneath every drawn line; edge of a light marker)
+ *                       · -map-grid · -wall · -portal · -light. Geometry colours are drawn
+ *                       only on the map surface or a casing, never on a theme surface.
+ *       overlay         --color-scrim (behind the drawer and the dialog)
+ *
+ *   --font-*            --font-text · -heading · -mono (families)
+ *                       --font-size-{xs|sm|base|md|lg|xl} = 12 13 14 15 18 22 px, in rem
+ *                       --font-weight-{regular|medium|semibold|bold}
+ *                       --line-height-{tight|base} · --letter-spacing-caps
+ *   --space-*           4 px scale: --space-1 = 4 px … --space-N = N × 4 px
+ *                       (1 2 3 4 5 6 8 10 12), with two half steps the design uses:
+ *                       --space-0-5 = 2 px and --space-3-5 = 14 px.
+ *   --radius-*          --radius-sm 4 · -md 8 (controls, rows) · -lg 10 (map, status area)
+ *                       · -pill · -round
+ *   --border-width*     --border-width 1 px · --border-width-strong 2 px
+ *   --control-height*   --control-height 44 px (secondary button, field, pill, any target)
+ *                       · --control-height-primary 48 px
+ *   --focus-ring-*      --focus-ring-width · -offset · -color; base.css applies them to
+ *                       :focus-visible, so a component adds nothing unless it hides it.
+ *   --motion-*          --motion-duration-{fast|base|slow} (0 ms under reduced motion)
+ *                       · --motion-easing
+ *   --layout-*          --layout-switch-width (panel becomes a drawer below it; read from
+ *                       script, since a media query cannot use a custom property)
+ *                       · -panel-width · -map-max-width
+ *   --size-*            A measured size of one named part (R16): --size-<part>-<what>.
+ *   --stroke-*          Line widths of the legend's samples and the progress bar.
+ *   --shadow-* --z-*    Elevation of the drawer and the dialog.
+ */
+
+/* ---------- Colour: dark ---------- */
+
+[data-theme="dark"] {
+  --color-bg: #12151a;
+  --color-bar: #171a20;
+  --color-panel: #1a1e25;
+  --color-raised: #20252e;
+
+  --color-line: #2a303a;
+  --color-border-control: #7a8496;
+
+  --color-text: #e6e8ec;
+  --color-text-muted: #b4bbc8;
+  --color-text-faint: #9aa3b2;
+  --color-accent-text: #f0b429;
+
+  --color-accent: #f0b429;
+  --color-on-accent: #1a1405;
+  --color-step-done: #2f5f4a;
+  --color-on-step-done: #d8f5e6;
+
+  --color-success-text: #8fe0b4;
+  --color-success-bg: #1f3a2e;
+  --color-info-text: #9cd4f5;
+  --color-info-bg: #243447;
+  --color-warning-text: #ffd166;
+  --color-warning-bg: #3d3212;
+  --color-error-text: #ffb4ab;
+  --color-error-bg: #4a1f1f;
+
+  --color-map-surface: #1b1e24;
+  --color-map-casing: #0b0d10;
+  --color-map-grid: rgb(255 255 255 / 0.22);
+  --color-wall: #4fc3f7;
+  --color-portal: #ff8a3d;
+  --color-light: #ffe066;
+
+  --color-scrim: rgb(0 0 0 / 0.6);
+}
+
+/* ---------- Colour: light ---------- */
+
+[data-theme="light"] {
+  --color-bg: #f3f4f6;
+  --color-bar: #ffffff;
+  --color-panel: #ffffff;
+  --color-raised: #eef0f3;
+
+  --color-line: #d9dde3;
+  --color-border-control: #737c8b;
+
+  --color-text: #1b1f26;
+  --color-text-muted: #4a5261;
+  --color-text-faint: #59616f;
+  --color-accent-text: #7a5000;
+
+  /* The accent stays the fill of primary buttons in both themes (R10). */
+  --color-accent: #f0b429;
+  --color-on-accent: #1a1405;
+  --color-step-done: #2f5f4a;
+  --color-on-step-done: #d8f5e6;
+
+  --color-success-text: #1b6442;
+  --color-success-bg: #ddf3e7;
+  --color-info-text: #1d5a85;
+  --color-info-bg: #dcebf7;
+  --color-warning-text: #6b4e00;
+  --color-warning-bg: #fbefc9;
+  --color-error-text: #8c1d18;
+  --color-error-bg: #fbe3e1;
+
+  /* The map and its geometry look the same in both themes (R10). */
+  --color-map-surface: #1b1e24;
+  --color-map-casing: #0b0d10;
+  --color-map-grid: rgb(255 255 255 / 0.22);
+  --color-wall: #4fc3f7;
+  --color-portal: #ff8a3d;
+  --color-light: #ffe066;
+
+  --color-scrim: rgb(0 0 0 / 0.45);
+}
+
+/* ---------- Everything that does not depend on the theme ---------- */
+
+:root {
+  /* Type families (R9: both variable fonts ship with the page; no request leaves it). */
+  --font-text: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+
+  /* Type scale, in rem so the user's own text size is respected. */
+  --font-size-xs: 0.75rem; /* 12 px: indicators, badges, group labels in capitals */
+  --font-size-sm: 0.8125rem; /* 13 px: step summaries, legend, feed, hints */
+  --font-size-base: 0.875rem; /* 14 px: body, controls */
+  --font-size-md: 0.9375rem; /* 15 px: step titles, button labels */
+  --font-size-lg: 1.125rem; /* 18 px: product name, summary counts */
+  --font-size-xl: 1.375rem; /* 22 px: dialog and gallery headings */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-base: 1.5;
+  --letter-spacing-caps: 0.06em;
+
+  /* Spacing: a 4 px scale, and the two half steps the design uses. */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radii. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  /* Edges. */
+  --border-width: 1px;
+  --border-width-strong: 2px;
+
+  /* Control heights; 44 px is also the smallest pointer target. */
+  --control-height: 44px;
+  --control-height-primary: 48px;
+
+  /* Focus ring, applied by base.css to :focus-visible. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--color-accent-text);
+
+  /* Motion. The durations become zero below when the user prefers reduced motion. */
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 200ms;
+  --motion-duration-slow: 320ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout. */
+  --layout-switch-width: 1024px;
+  --layout-panel-width: 380px;
+  --layout-map-max-width: 1020px;
+
+  /* Top bar. */
+  --size-top-bar-padding-block: 12px;
+  --size-top-bar-padding-inline: 24px;
+  --size-indicator-padding-block: 4px;
+  --size-indicator-padding-inline: 10px;
+
+  /* Accordion step. */
+  --size-step-header-height: 56px;
+  --size-step-number: 26px;
+  --size-step-indent: 58px;
+  --size-step-padding-inline: 20px;
+  --size-step-block-gap: 12px;
+  --size-step-block-gap-wide: 14px;
+
+  /* Rows and marks: model row, value line, suggestion pill, radio, checkbox, switch. */
+  --size-row-height: 44px;
+  --size-row-gap: 2px;
+  --size-row-padding-inline: 12px;
+  --size-pill-padding-inline: 16px;
+  --size-check: 18px;
+  --size-check-dot: 10px;
+  --size-switch-width: 40px;
+  --size-switch-height: 24px;
+  --size-switch-thumb: 18px;
+  --size-icon: 20px;
+  --size-badge-padding-block: 2px;
+  --size-badge-padding-inline: 10px;
+
+  /* Map header, map, legend. */
+  --size-zoom-button: 44px;
+  --size-legend-sample-width: 28px;
+  --size-legend-sample-height: 16px;
+  --size-light-marker: 12px;
+  --stroke-wall: 3px;
+  --stroke-portal: 5px;
+  --stroke-casing: 2px;
+
+  /* Status area, summary, feed, progress. */
+  --size-status-padding-block: 14px;
+  --size-status-padding-inline: 16px;
+  --size-feed-label-width: 64px;
+  --size-feed-height: 240px;
+  --stroke-progress: 6px;
+
+  /* Dialog. */
+  --size-dialog-width: 440px;
+
+  /* Elevation. */
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.35);
+  --z-drawer: 10;
+  --z-dialog: 20;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-duration-slow: 0ms;
+  }
+}
