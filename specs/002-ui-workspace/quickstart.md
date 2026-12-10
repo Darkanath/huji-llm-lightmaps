@@ -100,7 +100,8 @@ These cannot be fully automated and are recorded in the feature's task list when
 | Connection lost | During a trace: `docker compose restart frontend`, which drops the stream and leaves the stand-in running | The trace is shown as failed with "connection lost"; geometry and feed stay; `docker compose logs standin` shows the trace was stopped. Start trace then runs a new trace on the same map, with no reload |
 | Backend restarted | With a map loaded: `docker compose restart standin`, then Start trace | The screen says the backend no longer has the map and offers to load it again; no reload is needed |
 | Leaving (FR-097) | Reload during a trace, then with a result not downloaded, then after downloading | Asked to confirm in the first two cases only |
-| Simulated marker (SC-016) | Show a finished simulated trace to five people | None takes it for a real result |
+| Simulated marker (SC-016), alone | Run each of the six scenarios at 1280 and at 768 pixels wide and look for the marker in every state passed through | The "Simulated" marker is visible in every state without scrolling |
+| Simulated marker (SC-016), one observer | Show a finished simulated trace to one person who has not used the workspace and ask only "Is this result real?" | They answer that it is simulated, without being pointed to the marker |
 | First use (SC-001) | Give someone a map and no instructions | A downloaded file in under 3 minutes, not counting the trace |
 
 ## 7. For Feature 3

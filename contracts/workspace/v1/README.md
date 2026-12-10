@@ -25,7 +25,7 @@ All addresses start with `/api/v1`. Bodies are JSON unless stated.
 
 | # | Request | Sends | Receives |
 |---|---------|-------|----------|
-| 1 | `GET /settings` | Nothing | `Settings` |
+| 1 | `GET /settings` | Nothing | `Settings`. Each model has an `id`, a `name` and, optionally, a `description` of a few words |
 | 2 | `POST /maps?filename=<name>` | The image file's bytes as the body | `201` `MapDetails`, or a `Problem` |
 | 3 | `GET /maps/{map_id}/grid-proposal` | Nothing | `GridProposal`: a source and columns, or "not available" with a reason |
 | 4 | `PUT /maps/{map_id}/grid` | `GridConfirmation`: columns and consent to crop | `ConfirmedGrid`, or a `Problem` |

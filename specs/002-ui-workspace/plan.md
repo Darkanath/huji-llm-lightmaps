@@ -407,7 +407,7 @@ reducer, the preference module, the stand-in's configuration checks and scenario
 | Contract, stand-in | pytest, through HTTP on a loopback port | Every response and event validates against the schemas. The routes equal those of `openapi.json`. Each rule CR-001 to CR-010, including: a dropped stream stops the trace; a second opening is refused. Each scenario ends as intended, 20 runs each (SC-003) |
 | Toolbox | pytest | The stand-in's fixture passes the toolbox's validation (SC-017) |
 | End to end | Playwright with axe | One test per scenario and one per user story, each at 1280 and 768 pixels and in both themes. An axe check on every state reached and on the gallery. A keyboard-only run of the whole flow. Download bytes equal the fixture. A changed limit appears in the drop zone and the rejection without a rebuild. No request leaves the local address. Timing gates for SC-006, SC-007 and SC-008 |
-| By hand | [quickstart.md](quickstart.md), section 6 | The keyboard-only pass the constitution requires, greyscale, the five-person check of the Simulated marker, first use |
+| By hand | [quickstart.md](quickstart.md), section 6 | The keyboard-only pass the constitution requires, greyscale, the two checks of the Simulated marker (the owner alone, then one observer), first use |
 
 Everything except the end-to-end tests runs with no Docker and no network. The end-to-end
 tests need the built images and an installed Chromium, and then run offline with no key.

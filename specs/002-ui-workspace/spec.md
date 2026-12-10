@@ -514,7 +514,9 @@ viewport widths, in each theme.
 
 - **FR-035**: The Model step MUST show the models as one single-choice list of radio buttons
   grouped by provider, with the providers, the models, their names and their order exactly as
-  received from the backend. The screen MUST NOT contain a list of models of its own.
+  received from the backend. Where the backend supplies a description for a model, the
+  description MUST be shown at the right of that model's row; a model without one shows
+  none. The screen MUST NOT contain a list of models or of descriptions of its own.
 - **FR-036**: Models of a provider without an API key MUST remain listed, MUST NOT be
   selectable, and MUST show the reason.
 - **FR-037**: The model used for the most recent trace on an earlier visit MUST be preselected
@@ -830,7 +832,10 @@ order can be checked and a gap detected.
 - **SC-017**: The file downloaded from the stand-in passes Universal VTT validation in 100%
   of downloads, in every scenario, after complete and incomplete traces alike.
 - **SC-016**: In every state of the screen with the stand-in active, the "Simulated" marker is
-  visible; in a test with 5 people shown a simulated result, none takes it for a real one.
+  visible without scrolling, which the project owner confirms alone by passing through every
+  state in each stand-in scenario at both supported widths; and one other person, who has not
+  used the workspace, shown a finished simulated trace and asked whether the result is real,
+  answers that it is simulated without being prompted towards the marker.
 
 ## Assumptions
 

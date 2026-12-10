@@ -16,7 +16,7 @@ Shapes: [api.schema.json](../../contracts/workspace/v1/schemas/api.schema.json) 
 |--------|-------------|-------|
 | Settings | `Settings` | Fetched once at startup. Carries the contract version, the simulated flag, every limit and default the screen shows, and the providers |
 | Provider | `Provider` | `id`, `name`, `key_present`, `models` in order |
-| Model | `Model` | `id` sent when a trace starts; `name` shown |
+| Model | `Model` | `id` sent when a trace starts; `name` shown; `description` optional, a few words shown at the right of the model's row when present (FR-035) |
 | Accepted format | `ImageFormat` | `label` shown; `media_type` and `extensions` build the file picker's filter |
 | Map | `MapDetails` | `map_id`, file name, original width and height |
 | Grid proposal | `GridProposal` | Available with `source` (`detected`, `estimated`) and `columns`, or not available with a reason |
@@ -231,11 +231,11 @@ One file, `config/lightmaps.toml` (research R4). No value below exists in code.
 | `max_zoom_percent` | `800` | Whole number, 100 or more | `max_zoom_percent` |
 | `default_theme` | `"dark"` | `dark` or `light` | `default_theme` |
 | `show_tool_calls` | `true` | Boolean | `default_show_tool_calls` |
-| `providers` | Three tables | Each with `id`, `name` and a list of models, each with `id` and `name`; ids unique | `providers` |
+| `providers` | Three tables | Each with `id`, `name` and a list of models, each with `id`, `name` and an optional `description` (text, not empty when given); ids unique | `providers` |
 
 Committed providers and models, as display data (the identifiers are verified in Feature 3):
 Anthropic Claude: Haiku, Sonnet, Opus. OpenAI: Luna, Terra, Sol. Google Gemini: Hydrogen,
-Neon.
+Neon. Each committed model has a description of a few words; a model without one is valid.
 
 ### `[toolbox]`: one setting shared
 
