@@ -1,0 +1,129 @@
+/*
+ * One numbered step of the side panel (research R16: header 56 px high, 26 px numbered
+ * circle, title in the heading face, summary faint at the right, body indented to the
+ * title). Tokens only.
+ *
+ * The state is carried by the shape of the number badge, never by colour alone:
+ *   done         filled, no edge
+ *   current      filled, with a ring around it
+ *   not_reached  raised fill with a solid edge
+ *   unavailable  no fill, dashed edge
+ */
+
+.step {
+  border-bottom: var(--border-width) solid var(--color-line);
+}
+
+.heading {
+  margin: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--size-step-header-height);
+  padding: 0 var(--size-step-padding-inline);
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text);
+  text-align: start;
+  transition: background-color var(--motion-duration-fast) var(--motion-easing);
+}
+
+/* The header spans the panel, whose edge would clip a ring drawn outside it. */
+.header:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.header:hover:not([aria-disabled="true"]) {
+  background-color: var(--color-raised);
+}
+
+.header[aria-disabled="true"] {
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+
+.number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-step-number);
+  height: var(--size-step-number);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-round);
+  font-family: var(--font-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.number[data-state="done"] {
+  background-color: var(--color-step-done);
+  color: var(--color-on-step-done);
+}
+
+.number[data-state="current"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  outline: var(--border-width-strong) solid var(--color-accent-text);
+  outline-offset: var(--border-width-strong);
+}
+
+.number[data-state="not_reached"] {
+  border-color: var(--color-border-control);
+  background-color: var(--color-raised);
+  color: var(--color-text);
+}
+
+.number[data-state="unavailable"] {
+  border-style: dashed;
+  border-color: var(--color-border-control);
+  background-color: transparent;
+  color: var(--color-text-faint);
+}
+
+.title {
+  flex: none;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-faint);
+  font-family: var(--font-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reason {
+  padding: 0 var(--size-step-padding-inline) var(--space-3) var(--size-step-indent);
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+}
+
+.body {
+  display: grid;
+  gap: var(--size-step-block-gap);
+  padding: 0 var(--size-step-padding-inline) var(--space-5) var(--size-step-indent);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
