@@ -602,5 +602,10 @@ def test_tool_module_describes_itself() -> None:
     assert propose_grids.OUTPUT is ProposeGridsOutput
     assert propose_grids.WRITES_TO_STORE is False
     assert propose_grids.DESCRIPTION.startswith("Measure the map for a regular square grid")
-    assert "Every proposal is unconfirmed" in propose_grids.DESCRIPTION
+    # FR-060: every proposal is unconfirmed, whatever its source.
+    assert (
+        "Every proposal is unconfirmed, whatever its source: the user must confirm it "
+        "before export." in propose_grids.DESCRIPTION
+    )
+    assert "never a licence to skip confirmation" in propose_grids.DESCRIPTION
     assert "do not treat any value as a threshold" in propose_grids.DESCRIPTION

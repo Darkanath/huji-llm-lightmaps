@@ -26,10 +26,12 @@ Conventions for every tool:
 
 ### `crop_region`
 
-> Cut a rectangle out of the map and return it as a new image, optionally enlarged. Use it to
-> look closely at one part of the map when detail is too small to judge on the whole image.
-> Returns the new image's identifier, the map region it shows and its scale, so a position in
-> the crop can be related back to the map.
+> Cut a rectangle out of the map image and return it as a new image, optionally enlarged up to 8
+> times; the map is never changed. Use it to look closely at one part of the map when detail is
+> too small to judge on the whole image. It cuts pixels only: to limit walls, doors and lights
+> to a rectangle, use `clip_geometry`. The region is in map pixels. Returns the new image's
+> identifier, its size in pixels, the map region it shows and its scale, so a position in the
+> crop can be related back to the map.
 
 | | |
 |---|---|
@@ -40,9 +42,12 @@ Conventions for every tool:
 
 ### `overlay_grid`
 
-> Draw a grid over the map and return the result as a new image. Use it to check whether a
-> proposed cell size and offset line up with the squares drawn on the map, before relying on
-> that grid. Returns the new image's identifier, the map region it shows and its scale.
+> Draw a grid over the map and return the result as a new image; the map is never changed. Use
+> it to check whether a proposed cell size and offset line up with the squares drawn on the map,
+> before relying on that grid. To check walls, doors and lights, use `overlay_geometry` instead.
+> The grid's cell size and offset, and the optional region, are in map pixels. Returns the new
+> image's identifier, its size in pixels, the map region it shows, its scale and the number of
+> grid lines drawn.
 
 | | |
 |---|---|
@@ -53,11 +58,13 @@ Conventions for every tool:
 
 ### `overlay_geometry`
 
-> Draw walls, doors and lights over the map, each kind in its own colour and each item
-> labelled with its identifier, and return the result as a new image. Use it after proposing
-> geometry, to see whether each item sits where it should and to refer to items by identifier
-> when correcting them. Returns the new image's identifier, the region and scale, the colour
-> used for each kind and the identifiers that were drawn.
+> Draw walls, doors and lights over the map, each kind in its own colour and each item labelled
+> with its identifier, and return the result as a new image; the map is never changed. Use it
+> after proposing or changing geometry, to see whether each item sits where it should and to
+> refer to items by identifier when correcting them. To check a grid alone, use `overlay_grid`
+> instead. Geometry is in grid cells; the optional region is in map pixels. Returns the new
+> image's identifier, its size in pixels, the region and scale, the colour used for each kind
+> and the identifiers that were drawn.
 
 | | |
 |---|---|
@@ -71,14 +78,13 @@ Conventions for every tool:
 ### `propose_grids`
 
 > Measure the map for a regular square grid and return candidate grids, most confident first.
-> Use it once at the start of work on a map, before any geometry. Returns up to five
-> proposals, each with a cell size and offset in pixels and a confidence from 0 to 1, or
-> `found: false` when the map shows no grid. No grid found is a normal answer, not an error:
-> the map can still be processed once a cell size is given or estimated. Every proposal is
-> unconfirmed. Its source is `detected` when drawn grid lines were found and `estimated` when
-> it was inferred from a repeating pattern such as floor tiles; an estimated grid needs the
-> user's confirmation before export. Confidence only orders the proposals: do not treat any
-> value as a threshold.
+> Use it once, before any geometry. Returns up to five proposals, each with a cell size and
+> offset in pixels and a confidence from 0 to 1, or `found: false` when the map shows no grid: a
+> normal answer, not an error, since a cell size can still be given or estimated. Source
+> `detected` means drawn grid lines were found; `estimated` means the grid was inferred from a
+> repeating pattern such as floor tiles. Every proposal is unconfirmed, whatever its source: the
+> user must confirm it before export. Confidence orders the proposals and informs the user. It
+> is never a licence to skip confirmation: do not treat any value as a threshold.
 
 | | |
 |---|---|
@@ -89,10 +95,11 @@ Conventions for every tool:
 
 ### `convert_points`
 
-> Convert points between map pixels and grid cells, in either direction, for a given grid.
-> Use it whenever a position read from an image has to become grid coordinates, or the
-> reverse. Never do this arithmetic yourself. Returns the converted points in the same order,
-> labelled with their unit.
+> Convert points between map pixels and grid cells, in either direction, for a given grid. Use
+> it whenever a position read from an image has to become grid coordinates, or the reverse.
+> Never do this arithmetic yourself. The conversion is exact and moves nothing onto the grid:
+> use `snap_points` for that. Returns the converted points in the same order, labelled with
+> their unit, `px` or `grid`.
 
 | | |
 |---|---|
@@ -103,11 +110,13 @@ Conventions for every tool:
 
 ### `snap_points`
 
-> Move points onto the nearest grid intersection, cell edge or cell centre, when one is
-> within the tolerance. Use it to clean up positions you estimated by eye, since most walls
-> follow the grid. Returns, for each point, whether it snapped, its final position, what it
-> snapped to and how far it moved. A point with nothing in range is returned unchanged with
-> `snapped: false`.
+> Move points onto the nearest grid intersection, cell edge or cell centre, when one is within
+> the tolerance. Use it to clean up positions you estimated by eye, since most walls follow the
+> grid. To make wall ends meet each other, use `join_endpoints` instead. Points are in grid
+> cells. The tolerance is a fraction of a grid cell, default 0.25; an explicit value is a
+> deliberate override of that default, never a substitute for a grid. Returns, for each point,
+> whether it snapped, its final position, what it snapped to and how far it moved. A point with
+> nothing in range is returned unchanged with `snapped: false`.
 
 | | |
 |---|---|
@@ -120,15 +129,15 @@ Conventions for every tool:
 
 ### `detect_segments`
 
-> Find straight edges in a region of the map and return them as candidate segments,
-> strongest first. Candidates are unclassified hints: none is a wall or a door until you place
-> one, and this tool adds nothing to any document. Use it to place walls and doors from exact
-> detected endpoints instead of inventing coordinates: decide what each candidate is, and copy
-> the endpoints of those you keep into your geometry. Curved edges, such as cave walls and
-> round towers, come back as chains: runs of short candidates linked end to end that you can
-> take or leave as a whole. Returns candidates with identifier, endpoints in cells and
-> strength, the chains, and whether the list was cut short. Many candidates are floor texture
-> or furniture, so judge each one.
+> Find straight edges in a region of the map and return them as candidate segments, strongest
+> first. Use it to take wall and door endpoints from the image instead of inventing coordinates.
+> Candidates are aids, not the answer: they can be incomplete or noisy, especially on painted or
+> textured maps. Reject candidates that are not walls, add walls you can see that have no
+> candidate, then check the result with `overlay_geometry`. A grid is required: without one the
+> call is refused with `cell_size_missing`, and the remedy is to resolve a cell size first.
+> Curved edges come back as chains of short candidates, to take or leave whole. The region is in
+> map pixels; endpoints are in grid cells. Returns candidates with identifier, endpoints and
+> strength, the chains, and whether the list was cut short.
 
 | | |
 |---|---|
@@ -142,10 +151,15 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 
 ### `merge_segments`
 
-> Combine walls that lie on the same line and overlap or nearly touch into single walls. Use
-> it after choosing candidates, because one real wall is often detected as several pieces.
-> Doors and lights pass through unchanged, and a door is never merged into a wall. Returns
-> the cleaned geometry and, for every item, which input items it came from.
+> Combine pieces of the same wall into one: walls on the same line that overlap or nearly touch
+> end to end become single walls. Use it after choosing candidates, because one real wall is
+> often detected as several pieces. To make different walls meet at a corner, use
+> `join_endpoints` instead. Doors and lights pass through unchanged. Tolerances and their
+> defaults: `gap_tolerance`, the largest gap bridged, 0.10 of a grid cell; `offset_tolerance`,
+> the largest sideways distance, 0.05 of a cell; `angle_tolerance_deg`, the largest difference
+> in direction, 2 degrees. An explicit value is a deliberate override, never a substitute for a
+> grid. Geometry is in grid cells. Returns the merged geometry and, for every item, which input
+> items it came from.
 
 | | |
 |---|---|
@@ -156,10 +170,14 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 
 ### `join_endpoints`
 
-> Close small gaps between wall and door ends so that walls meet exactly at corners and where
-> one wall ends against another. Use it before export: any gap, however small, lets light
-> through. Two ends meet where their lines cross, so each wall keeps its direction. Returns
-> the adjusted geometry and which items moved.
+> Make separate walls and doors meet: close small gaps between their ends so that walls meet
+> exactly at corners and where one wall ends against another. Use it before export, after
+> `merge_segments`: any gap, however small, lets light through. It moves ends; to turn pieces of
+> one wall into a single wall, use `merge_segments`. Two ends meet where their lines cross, so
+> each wall keeps its direction. The tolerance, the largest gap closed, is a fraction of a grid
+> cell, default 0.10; an explicit value is a deliberate override, never a substitute for a grid.
+> Geometry is in grid cells. Returns the adjusted geometry, which items moved and any removed
+> because no length was left.
 
 | | |
 |---|---|
@@ -171,8 +189,11 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 ### `clip_geometry`
 
 > Keep only the geometry inside a rectangle, cutting walls and doors that cross its edge and
-> dropping lights outside it. Use it to limit geometry to the area you are responsible for.
-> Returns the clipped geometry and which items were cut or removed.
+> dropping lights outside it. Use it to limit geometry to the area you are responsible for, or
+> to the map before export. It works on walls, doors and lights, not on the image: to cut out
+> part of the image, use `crop_region`. Nothing is shifted: to change coordinates, use
+> `translate_geometry`. The rectangle is in grid cells, not pixels, in the same coordinates as
+> the geometry. Returns the clipped geometry and which items were cut or removed.
 
 | | |
 |---|---|
@@ -184,8 +205,11 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 ### `translate_geometry`
 
 > Shift geometry between an area's own coordinates, measured from the area's top-left corner,
-> and whole-map coordinates. Use it when you worked on a crop and need map coordinates, or
-> the reverse. Returns the shifted geometry with the same identifiers.
+> and whole-map coordinates. Use it when you worked on a crop and need map coordinates, or the
+> reverse. It only shifts: nothing is cut or scaled, and pixels are not converted (use
+> `convert_points` for that). The area's origin is its top-left corner in whole-map coordinates,
+> in grid cells, not pixels; the geometry is in grid cells too. Returns the shifted geometry
+> with the same identifiers.
 
 | | |
 |---|---|
@@ -196,15 +220,17 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 
 ### `combine_areas`
 
-> Merge the geometry of several areas into one set for the whole map. Walls that continue
-> across a shared border become single walls, and items found twice where areas overlap are
-> kept once. Endpoints are then joined as `join_endpoints` joins them, so the result can report
-> moved ends and items removed because no length was left. Known limit: two items of the same
-> kind that lie within the tolerance of each other in different areas are taken for one item
-> and only one is kept, even when the map has two. Use it once, after every area has been
-> traced and translated to map coordinates. Identifiers must be unique across all areas, for
-> example by prefixing them with the area's name. Returns the combined geometry and which items
-> were merged, moved or removed.
+> Bring the geometry of several areas together into one set for the whole map. Use it once,
+> after every area has been traced and translated to map coordinates; inside one area, use
+> `merge_segments` and `join_endpoints`. Walls that continue across a shared border become
+> single walls, and items found twice where areas overlap are kept once. Endpoints are then
+> joined as `join_endpoints` joins them, so the result can report moved ends and items removed
+> because no length was left. Known limit: two items of the same kind within the tolerance of
+> each other in different areas become one item, even when the map has two. The tolerance is a
+> fraction of a grid cell, default 0.10; an explicit value is a deliberate override, never a
+> substitute for a grid. Identifiers must be unique across all areas, for example by prefixing
+> them with the area's name. Everything is in grid cells. Returns the combined geometry and
+> which items were merged, moved or removed.
 
 | | |
 |---|---|
@@ -217,14 +243,14 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 
 ### `assemble_uvtt`
 
-> Build the Universal VTT file from the grid, the final geometry and the original map image.
-> Use it once, at the end, after geometry has been merged and joined. The file is checked
-> before it is returned, so a returned document is always valid. Returns the document's
-> identifier, a summary, and the grid's source, confidence and whether it was confirmed. A
-> grid the user has not confirmed is refused, whatever its source: ask the user to confirm it,
-> showing its cell size, origin and source. `allow_unconfirmed_grid` is set only from the
-> user's explicit request or the run configuration; never set it yourself in response to the
-> refusal.
+> Build the Universal VTT file from the grid, the final geometry and the original map image. Use
+> it once, at the end, after geometry has been merged and joined; to check an existing file, use
+> `validate_uvtt`. A returned document is always valid. Geometry is in grid cells; the grid's
+> cell size and origin are in pixels. Returns the document's identifier, a summary, and the
+> grid's source, confidence and whether it was confirmed. A grid the user has not confirmed is
+> refused, whatever its source: ask the user to confirm it, showing its cell size, origin and
+> source. `allow_unconfirmed_grid` comes only from the user's explicit request or the run
+> configuration, never from your own judgment: never set it yourself in response to the refusal.
 
 | | |
 |---|---|
@@ -236,9 +262,11 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 ### `validate_uvtt`
 
 > Check a Universal VTT file and list everything wrong with it. Use it on any document before
-> offering it for download, including one that was edited after assembly. Returns
-> `valid: true`, or every problem found with its place in the document and a description. An
-> invalid document is a normal answer, not an error.
+> offering it for download, including one that was edited after assembly. It only reports: it
+> repairs nothing and builds nothing, which is what `assemble_uvtt` is for. Returns `valid:
+> true`, or every problem found with its place in the document and a description, and whether
+> the document was built from an unconfirmed grid. An invalid document is a normal answer, not
+> an error.
 
 | | |
 |---|---|

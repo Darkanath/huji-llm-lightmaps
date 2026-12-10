@@ -15,9 +15,11 @@ from toolbox.store.documents import DocumentStore
 
 DESCRIPTION: Final = (
     "Check a Universal VTT file and list everything wrong with it. Use it on any document "
-    "before offering it for download, including one that was edited after assembly. Returns "
-    "`valid: true`, or every problem found with its place in the document and a description. "
-    "An invalid document is a normal answer, not an error."
+    "before offering it for download, including one that was edited after assembly. It only "
+    "reports: it repairs nothing and builds nothing, which is what `assemble_uvtt` is for. "
+    "Returns `valid: true`, or every problem found with its place in the document and a "
+    "description, and whether the document was built from an unconfirmed grid. An invalid "
+    "document is a normal answer, not an error."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = ("document_not_found",)
 INPUT: Final = ValidateUvttInput

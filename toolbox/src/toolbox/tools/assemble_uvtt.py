@@ -11,13 +11,14 @@ from toolbox.tools.validate_uvtt import uvtt_schema
 
 DESCRIPTION: Final = (
     "Build the Universal VTT file from the grid, the final geometry and the original map "
-    "image. Use it once, at the end, after geometry has been merged and joined. The file is "
-    "checked before it is returned, so a returned document is always valid. Returns the "
-    "document's identifier, a summary, and the grid's source, confidence and whether it was "
-    "confirmed. A grid the user has not confirmed is refused, whatever its source: ask the "
-    "user to confirm it, showing its cell size, origin and source. `allow_unconfirmed_grid` "
-    "is set only from the user's explicit request or the run configuration; never set it "
-    "yourself in response to the refusal."
+    "image. Use it once, at the end, after geometry has been merged and joined; to check an "
+    "existing file, use `validate_uvtt`. A returned document is always valid. Geometry is "
+    "in grid cells; the grid's cell size and origin are in pixels. Returns the document's "
+    "identifier, a summary, and the grid's source, confidence and whether it was confirmed. "
+    "A grid the user has not confirmed is refused, whatever its source: ask the user to "
+    "confirm it, showing its cell size, origin and source. `allow_unconfirmed_grid` comes "
+    "only from the user's explicit request or the run configuration, never from your own "
+    "judgment: never set it yourself in response to the refusal."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = (
     "invalid_input",

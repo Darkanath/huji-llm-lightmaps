@@ -10,14 +10,15 @@ from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
     "Find straight edges in a region of the map and return them as candidate segments, "
-    "strongest first. Candidates are unclassified hints: none is a wall or a door until you "
-    "place one, and this tool adds nothing to any document. Use it to place walls and doors "
-    "from exact detected endpoints instead of inventing coordinates: decide what each "
-    "candidate is, and copy the endpoints of those you keep into your geometry. Curved edges, "
-    "such as cave walls and round towers, come back as chains: runs of short candidates "
-    "linked end to end that you can take or leave as a whole. Returns candidates with "
-    "identifier, endpoints in cells and strength, the chains, and whether the list was cut "
-    "short. Many candidates are floor texture or furniture, so judge each one."
+    "strongest first. Use it to take wall and door endpoints from the image instead of "
+    "inventing coordinates. Candidates are aids, not the answer: they can be incomplete or "
+    "noisy, especially on painted or textured maps. Reject candidates that are not walls, "
+    "add walls you can see that have no candidate, then check the result with "
+    "`overlay_geometry`. A grid is required: without one the call is refused with "
+    "`cell_size_missing`, and the remedy is to resolve a cell size first. Curved edges come "
+    "back as chains of short candidates, to take or leave whole. The region is in map "
+    "pixels; endpoints are in grid cells. Returns candidates with identifier, endpoints and "
+    "strength, the chains, and whether the list was cut short."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = (
     "image_not_found",

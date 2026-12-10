@@ -10,14 +10,14 @@ from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
     "Measure the map for a regular square grid and return candidate grids, most confident "
-    "first. Use it once at the start of work on a map, before any geometry. Returns up to "
-    "five proposals, each with a cell size and offset in pixels and a confidence from 0 to 1, "
-    "or `found: false` when the map shows no grid. No grid found is a normal answer, not an "
-    "error: the map can still be processed once a cell size is given or estimated. Every "
-    "proposal is unconfirmed. Its source is `detected` when drawn grid lines were found and "
-    "`estimated` when it was inferred from a repeating pattern such as floor tiles; an "
-    "estimated grid needs the user's confirmation before export. Confidence only orders the "
-    "proposals: do not treat any value as a threshold."
+    "first. Use it once, before any geometry. Returns up to five proposals, each with a "
+    "cell size and offset in pixels and a confidence from 0 to 1, or `found: false` when "
+    "the map shows no grid: a normal answer, not an error, since a cell size can still be "
+    "given or estimated. Source `detected` means drawn grid lines were found; `estimated` "
+    "means the grid was inferred from a repeating pattern such as floor tiles. Every "
+    "proposal is unconfirmed, whatever its source: the user must confirm it before export. "
+    "Confidence orders the proposals and informs the user. It is never a licence to skip "
+    "confirmation: do not treat any value as a threshold."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = ("image_not_found", "image_unreadable", "image_too_large")
 INPUT: Final = ProposeGridsInput

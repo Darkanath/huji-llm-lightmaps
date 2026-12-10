@@ -8,10 +8,13 @@ from toolbox.models import ErrorCode, SnapPointsInput, SnapPointsOutput
 
 DESCRIPTION: Final = (
     "Move points onto the nearest grid intersection, cell edge or cell centre, when one is "
-    "within the tolerance. Use it to clean up positions you estimated by eye, since most walls "
-    "follow the grid. Returns, for each point, whether it snapped, its final position, what it "
-    "snapped to and how far it moved. A point with nothing in range is returned unchanged with "
-    "`snapped: false`."
+    "within the tolerance. Use it to clean up positions you estimated by eye, since most "
+    "walls follow the grid. To make wall ends meet each other, use `join_endpoints` "
+    "instead. Points are in grid cells. The tolerance is a fraction of a grid cell, default "
+    "0.25; an explicit value is a deliberate override of that default, never a substitute "
+    "for a grid. Returns, for each point, whether it snapped, its final position, what it "
+    "snapped to and how far it moved. A point with nothing in range is returned unchanged "
+    "with `snapped: false`."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = SnapPointsInput

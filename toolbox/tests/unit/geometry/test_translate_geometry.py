@@ -303,10 +303,12 @@ def test_example_request_runs(store_root: Path) -> None:
 
 
 def test_the_description_is_the_catalogue_entry() -> None:
-    assert translate_geometry.DESCRIPTION == (
-        "Shift geometry between an area's own coordinates, measured from the area's top-left "
-        "corner, and whole-map coordinates. Use it when you worked on a crop and need map "
-        "coordinates, or the reverse. Returns the shifted geometry with the same identifiers."
+    assert translate_geometry.DESCRIPTION.startswith(
+        "Shift geometry between an area's own coordinates"
+    )
+    assert "in grid cells, not pixels" in translate_geometry.DESCRIPTION
+    assert translate_geometry.DESCRIPTION.endswith(
+        "Returns the shifted geometry with the same identifiers."
     )
     assert translate_geometry.INPUT is TranslateGeometryInput
     assert translate_geometry.OUTPUT is TranslateGeometryOutput

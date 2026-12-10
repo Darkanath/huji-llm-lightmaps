@@ -402,10 +402,10 @@ def test_example_request_runs(store_root: Path) -> None:
 
 
 def test_the_description_is_the_catalogue_entry() -> None:
-    assert clip_geometry.DESCRIPTION == (
-        "Keep only the geometry inside a rectangle, cutting walls and doors that cross its edge "
-        "and dropping lights outside it. Use it to limit geometry to the area you are "
-        "responsible for. Returns the clipped geometry and which items were cut or removed."
+    assert clip_geometry.DESCRIPTION.startswith("Keep only the geometry inside a rectangle")
+    assert "The rectangle is in grid cells, not pixels" in clip_geometry.DESCRIPTION
+    assert clip_geometry.DESCRIPTION.endswith(
+        "Returns the clipped geometry and which items were cut or removed."
     )
     assert clip_geometry.INPUT is ClipGeometryInput
     assert clip_geometry.OUTPUT is ClipGeometryOutput

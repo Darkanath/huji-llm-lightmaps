@@ -676,11 +676,12 @@ def test_example_request_runs(store_root: Path) -> None:
 
 
 def test_the_description_is_the_catalogue_entry() -> None:
-    assert join_endpoints.DESCRIPTION == (
-        "Close small gaps between wall and door ends so that walls meet exactly at corners and "
-        "where one wall ends against another. Use it before export: any gap, however small, "
-        "lets light through. Two ends meet where their lines cross, so each wall keeps its "
-        "direction. Returns the adjusted geometry and which items moved."
+    assert join_endpoints.DESCRIPTION.startswith("Make separate walls and doors meet")
+    # FR-055: the tolerance is a fraction of a cell, and an explicit value is an override.
+    assert (
+        "is a fraction of a grid cell, default 0.10; an explicit value is a deliberate "
+        "override, never a substitute for a grid" in join_endpoints.DESCRIPTION
     )
+    assert join_endpoints.DESCRIPTION.endswith("any removed because no length was left.")
     assert join_endpoints.INPUT is JoinEndpointsInput
     assert join_endpoints.OUTPUT is JoinEndpointsOutput

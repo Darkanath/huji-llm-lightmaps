@@ -9,10 +9,12 @@ from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
     "Draw walls, doors and lights over the map, each kind in its own colour and each item "
-    "labelled with its identifier, and return the result as a new image. Use it after "
-    "proposing geometry, to see whether each item sits where it should and to refer to items "
-    "by identifier when correcting them. Returns the new image's identifier, the region and "
-    "scale, the colour used for each kind and the identifiers that were drawn."
+    "labelled with its identifier, and return the result as a new image; the map is never "
+    "changed. Use it after proposing or changing geometry, to see whether each item sits "
+    "where it should and to refer to items by identifier when correcting them. To check a "
+    "grid alone, use `overlay_grid` instead. Geometry is in grid cells; the optional region "
+    "is in map pixels. Returns the new image's identifier, its size in pixels, the region "
+    "and scale, the colour used for each kind and the identifiers that were drawn."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = (
     "image_not_found",

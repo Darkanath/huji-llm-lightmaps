@@ -760,17 +760,15 @@ def test_example_request_runs(store_root: Path) -> None:
 
 
 def test_the_description_is_the_catalogue_entry() -> None:
-    assert combine_areas.DESCRIPTION == (
-        "Merge the geometry of several areas into one set for the whole map. Walls that "
-        "continue across a shared border become single walls, and items found twice where "
-        "areas overlap are kept once. Endpoints are then joined as `join_endpoints` joins "
-        "them, so the result can report moved ends and items removed because no length "
-        "was left. Known limit: two items of the same kind that lie within the tolerance "
-        "of each other in different areas are taken for one item and only one is kept, "
-        "even when the map has two. Use it once, after every area has been traced and "
-        "translated to map coordinates. Identifiers must be unique across all areas, for "
-        "example by prefixing them with the area's name. Returns the combined geometry "
-        "and which items were merged, moved or removed."
-    )
+    assert combine_areas.DESCRIPTION.startswith("Bring the geometry of several areas together")
+    for stated in (
+        "Endpoints are then joined as `join_endpoints` joins them, so the result can report "
+        "moved ends and items removed because no length was left.",
+        "two items of the same kind within the tolerance of each other in different areas "
+        "become one item, even when the map has two",
+        "The tolerance is a fraction of a grid cell, default 0.10; an explicit value is a "
+        "deliberate override, never a substitute for a grid.",
+    ):
+        assert stated in combine_areas.DESCRIPTION
     assert combine_areas.INPUT is CombineAreasInput
     assert combine_areas.OUTPUT is CombineAreasOutput

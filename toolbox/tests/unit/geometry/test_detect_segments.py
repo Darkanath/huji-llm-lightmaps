@@ -778,5 +778,9 @@ def test_tool_module_describes_itself() -> None:
     assert detect_segments.OUTPUT is DetectSegmentsOutput
     assert detect_segments.WRITES_TO_STORE is False
     assert detect_segments.DESCRIPTION.startswith("Find straight edges in a region of the map")
-    assert "none is a wall or a door until you place one" in detect_segments.DESCRIPTION
-    assert detect_segments.DESCRIPTION.endswith("so judge each one.")
+    assert "Candidates are aids, not the answer" in detect_segments.DESCRIPTION
+    # FR-053: a grid is required, and the description names the refusal and its remedy.
+    assert (
+        "without one the call is refused with `cell_size_missing`, and the remedy is to "
+        "resolve a cell size first" in detect_segments.DESCRIPTION
+    )

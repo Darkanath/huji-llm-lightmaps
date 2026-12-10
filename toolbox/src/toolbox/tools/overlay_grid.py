@@ -8,9 +8,12 @@ from toolbox.models import ErrorCode, OverlayGridInput, OverlayGridOutput
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
-    "Draw a grid over the map and return the result as a new image. Use it to check whether a "
-    "proposed cell size and offset line up with the squares drawn on the map, before relying "
-    "on that grid. Returns the new image's identifier, the map region it shows and its scale."
+    "Draw a grid over the map and return the result as a new image; the map is never "
+    "changed. Use it to check whether a proposed cell size and offset line up with the "
+    "squares drawn on the map, before relying on that grid. To check walls, doors and "
+    "lights, use `overlay_geometry` instead. The grid's cell size and offset, and the "
+    "optional region, are in map pixels. Returns the new image's identifier, its size in "
+    "pixels, the map region it shows, its scale and the number of grid lines drawn."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = (
     "image_not_found",

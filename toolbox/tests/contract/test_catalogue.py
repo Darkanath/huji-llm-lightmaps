@@ -1,6 +1,7 @@
 """The tool catalogue, ``docs/tool-catalogue.md``, is generated entirely from the registry.
 
-For each of the 14 tools it gives the name, the description, the inputs, the outputs and every
+It opens with the conventions every tool follows, held once in ``catalogue.CONVENTIONS``. For
+each of the 14 tools it gives the name, the description, the inputs, the outputs and every
 error code the tool can return (its registry list, which ``test_error_codes.py`` proves). The
 committed file must equal what ``toolbox catalogue`` generates, and generating twice gives the
 same text.
@@ -14,7 +15,7 @@ import pytest
 
 from toolbox import catalogue, cli, registry
 from toolbox.core.errors import ERRORS
-from toolbox.models import ErrorCode
+from toolbox.models import ErrorCode, ToolErrorBody
 
 REPOSITORY: Final = Path(__file__).resolve().parents[3]
 CATALOGUE: Final = REPOSITORY / "docs" / "tool-catalogue.md"
@@ -70,6 +71,42 @@ def test_the_catalogue_is_not_a_tool() -> None:
 
 def test_the_document_says_it_is_generated() -> None:
     assert "toolbox catalogue" in catalogue.render().split("\n## ", 1)[0]
+
+
+# ---------------------------------------------------------------------------- conventions
+
+
+def conventions(text: str) -> str:
+    """The conventions section: from its heading to the next heading of the same level."""
+    match = re.search(r"^## Conventions\n(.*?)(?=^## )", text, flags=re.MULTILINE | re.DOTALL)
+    assert match is not None
+    return match.group(1)
+
+
+def test_the_conventions_come_first_and_are_the_package_text() -> None:
+    text = catalogue.render()
+    assert text.count(catalogue.CONVENTIONS) == 1
+    headings = re.findall(r"^## (.+)$", text, flags=re.MULTILINE)
+    assert headings[:2] == ["Conventions", "Tools"]
+
+
+def test_the_conventions_cover_the_five_subjects() -> None:
+    section = conventions(catalogue.render())
+    covered = re.findall(r"^- \*\*(.+?)\*\*:", section, flags=re.MULTILINE)
+    assert covered == ["Units", "Coordinate origin", "Identifiers", "Tolerances", "Errors"]
+
+
+def test_the_conventions_give_the_shape_of_an_error() -> None:
+    section = conventions(catalogue.render())
+    for name in ToolErrorBody.model_fields:
+        assert f"`{name}`" in section, name
+
+
+def test_the_conventions_present_a_tolerance_as_an_override() -> None:
+    # FR-055: a fraction of a cell, an override of a default, not a substitute for a grid.
+    section = " ".join(conventions(catalogue.render()).split())
+    assert "a distance tolerance is a fraction of one grid cell" in section
+    assert "a deliberate override of that default, not a substitute for a grid" in section
 
 
 # --------------------------------------------------------------------------------- each tool

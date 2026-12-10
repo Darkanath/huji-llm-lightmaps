@@ -9,7 +9,10 @@ from toolbox.models import ErrorCode, TranslateGeometryInput, TranslateGeometryO
 DESCRIPTION: Final = (
     "Shift geometry between an area's own coordinates, measured from the area's top-left "
     "corner, and whole-map coordinates. Use it when you worked on a crop and need map "
-    "coordinates, or the reverse. Returns the shifted geometry with the same identifiers."
+    "coordinates, or the reverse. It only shifts: nothing is cut or scaled, and pixels are "
+    "not converted (use `convert_points` for that). The area's origin is its top-left "
+    "corner in whole-map coordinates, in grid cells, not pixels; the geometry is in grid "
+    "cells too. Returns the shifted geometry with the same identifiers."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = ("invalid_input",)
 INPUT: Final = TranslateGeometryInput

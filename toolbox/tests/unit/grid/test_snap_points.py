@@ -323,3 +323,4 @@ def test_tool_module_describes_itself() -> None:
         "Move points onto the nearest grid intersection, cell edge or cell centre"
     )
     assert "returned unchanged with `snapped: false`" in snap_points.DESCRIPTION
+    assert "The tolerance is a fraction of a grid cell, default 0.25" in snap_points.DESCRIPTION

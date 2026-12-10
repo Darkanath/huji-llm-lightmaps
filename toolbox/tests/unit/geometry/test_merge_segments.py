@@ -481,11 +481,14 @@ def test_example_request_runs(store_root: Path) -> None:
 
 
 def test_the_description_is_the_catalogue_entry() -> None:
-    assert merge_segments.DESCRIPTION == (
-        "Combine walls that lie on the same line and overlap or nearly touch into single walls. "
-        "Use it after choosing candidates, because one real wall is often detected as several "
-        "pieces. Doors and lights pass through unchanged, and a door is never merged into a "
-        "wall. Returns the cleaned geometry and, for every item, which input items it came from."
-    )
+    assert merge_segments.DESCRIPTION.startswith("Combine pieces of the same wall into one")
+    # FR-055: all three tolerances are named, each with its default.
+    for stated in (
+        "`gap_tolerance`, the largest gap bridged, 0.10 of a grid cell",
+        "`offset_tolerance`, the largest sideways distance, 0.05 of a cell",
+        "`angle_tolerance_deg`, the largest difference in direction, 2 degrees",
+        "An explicit value is a deliberate override, never a substitute for a grid.",
+    ):
+        assert stated in merge_segments.DESCRIPTION
     assert merge_segments.INPUT is MergeSegmentsInput
     assert merge_segments.OUTPUT is MergeSegmentsOutput

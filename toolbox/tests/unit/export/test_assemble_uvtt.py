@@ -741,3 +741,4 @@ def test_tool_module_describes_itself() -> None:
     assert assemble_uvtt.DESCRIPTION.startswith("Build the Universal VTT file")
     # FR-062: the override comes only from the user or the run configuration.
     assert "never set it yourself in response to the refusal" in assemble_uvtt.DESCRIPTION
+    assert "never from your own judgment" in assemble_uvtt.DESCRIPTION

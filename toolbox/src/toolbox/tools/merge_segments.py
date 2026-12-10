@@ -7,10 +7,16 @@ from toolbox.core import geometry as core
 from toolbox.models import ErrorCode, MergeSegmentsInput, MergeSegmentsOutput
 
 DESCRIPTION: Final = (
-    "Combine walls that lie on the same line and overlap or nearly touch into single walls. "
-    "Use it after choosing candidates, because one real wall is often detected as several "
-    "pieces. Doors and lights pass through unchanged, and a door is never merged into a wall. "
-    "Returns the cleaned geometry and, for every item, which input items it came from."
+    "Combine pieces of the same wall into one: walls on the same line that overlap or "
+    "nearly touch end to end become single walls. Use it after choosing candidates, because "
+    "one real wall is often detected as several pieces. To make different walls meet at a "
+    "corner, use `join_endpoints` instead. Doors and lights pass through unchanged. "
+    "Tolerances and their defaults: `gap_tolerance`, the largest gap bridged, 0.10 of a "
+    "grid cell; `offset_tolerance`, the largest sideways distance, 0.05 of a cell; "
+    "`angle_tolerance_deg`, the largest difference in direction, 2 degrees. An explicit "
+    "value is a deliberate override, never a substitute for a grid. Geometry is in grid "
+    "cells. Returns the merged geometry and, for every item, which input items it came "
+    "from."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = MergeSegmentsInput

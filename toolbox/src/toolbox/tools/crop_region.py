@@ -8,10 +8,12 @@ from toolbox.models import CropRegionInput, CropRegionOutput, ErrorCode
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
-    "Cut a rectangle out of the map and return it as a new image, optionally enlarged. Use it "
-    "to look closely at one part of the map when detail is too small to judge on the whole "
-    "image. Returns the new image's identifier, the map region it shows and its scale, so a "
-    "position in the crop can be related back to the map."
+    "Cut a rectangle out of the map image and return it as a new image, optionally enlarged "
+    "up to 8 times; the map is never changed. Use it to look closely at one part of the map "
+    "when detail is too small to judge on the whole image. It cuts pixels only: to limit "
+    "walls, doors and lights to a rectangle, use `clip_geometry`. The region is in map "
+    "pixels. Returns the new image's identifier, its size in pixels, the map region it "
+    "shows and its scale, so a position in the crop can be related back to the map."
 )
 ERRORS: Final[tuple[ErrorCode, ...]] = (
     "image_not_found",
