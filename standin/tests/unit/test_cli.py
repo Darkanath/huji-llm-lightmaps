@@ -1,4 +1,4 @@
-"""The ``standin`` command line: both sub-commands parse, print nothing and return 0."""
+"""The ``standin`` command line: both sub-commands parse; ``contract --check`` passes."""
 
 import pytest
 
@@ -6,15 +6,14 @@ from standin import cli
 
 
 @pytest.mark.parametrize("command", ["serve", "contract"])
-def test_the_command_parses_and_does_nothing(
-    command: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    args = cli.build_parser().parse_args([command])
+def test_the_command_parses(command: str) -> None:
+    assert cli.build_parser().parse_args([command]).command == command
 
-    assert args.command == command
-    assert cli.main([command]) == 0
+
+def test_the_committed_contract_models_are_current(capsys: pytest.CaptureFixture[str]) -> None:
+    # --check compares without writing, so the test never rewrites the generated module.
+    assert cli.main(["contract", "--check"]) == 0
     captured = capsys.readouterr()
-    assert captured.out == ""
     assert captured.err == ""
 
 
