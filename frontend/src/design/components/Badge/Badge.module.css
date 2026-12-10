@@ -1,0 +1,67 @@
+/*
+ * Badge: a pill of 12 px text on a tinted fill (R16, "Summary"; the "Detected" and "Last
+ * used" pills of the panel). Tokens only. Every tone has the same box: the edge is always
+ * there and is transparent where the fill alone shows the pill.
+ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--size-badge-padding-block) var(--size-badge-padding-inline);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icon {
+  flex: none;
+  width: var(--size-light-marker);
+  height: var(--size-light-marker);
+}
+
+/* Neutral sits on rows of the raised colour too, so an edge draws the pill. */
+.neutral {
+  border-color: var(--color-border-control);
+  background-color: var(--color-raised);
+  color: var(--color-text-muted);
+}
+
+.success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.info {
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.error {
+  background-color: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+/* The accent pill: accent text on the amber tint, with an edge that the warning tone lacks. */
+.accent {
+  border-color: currentColor;
+  background-color: var(--color-warning-bg);
+  color: var(--color-accent-text);
+}
