@@ -76,8 +76,10 @@ def test_every_whole_number_setting_has_a_whole_default() -> None:
 
 def test_the_shared_file_lists_every_setting_and_loads() -> None:
     # The repository's file is the one Compose mounts. It may change any value, but it names
-    # every setting, so it is the complete list of what can be configured.
-    text = SHARED_FILE.read_text(encoding="utf-8")
+    # every setting, so it is the complete list of what can be configured. Only the [toolbox]
+    # table is read: the tables after it belong to other services.
+    whole = SHARED_FILE.read_text(encoding="utf-8")
+    text = whole.split("[toolbox]\n", 1)[1].split("\n[", 1)[0]
     named = {line.lstrip("# ").split(" = ")[0] for line in text.splitlines() if " = " in line}
     assert named == set(config.DEFAULTS)
     config.load({config.CONFIG_VARIABLE: str(SHARED_FILE)})

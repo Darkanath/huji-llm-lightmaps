@@ -380,7 +380,7 @@ that respect.
 | Screenshot | It shows | Specification | Plan |
 |------------|----------|---------------|------|
 | `210752`, `210830`, `210840` | No "Simulated" marker | FR-011: visible in every state with the stand-in | A badge in the top bar, before the provider indicators |
-| `210752`, `210830` | A note beside each model: Fastest, Balanced, Most thorough | FR-035: names exactly as received; the contract carries no note | Not built. The row keeps its shape; the right side holds only "Last used" or the reason a model cannot be chosen |
+| `210752`, `210830` | A note beside each model: Fastest, Balanced, Most thorough | FR-035, as amended on 2026-12-10: a model may carry an optional `description` | Built, and no longer out of date: the note is the model's `description`, supplied by the configuration and shown at the right of the row, before "Last used" when both are present |
 | `210752`, `210830`, `210840` | Grid and Traced geometry as checkboxes | FR-008, FR-062: switches | Switches, in the same place |
 | `210752`, `210830`, `210840` | Map header: "12 × 8 cells", no cell size | FR-008: columns by rows with the cell size | "12 × 8 cells · 140 px" |
 | `210752`, `210830`, `210840` | "Fit" as a label between the zoom buttons | FR-009: a way to return to the fitted view | The same place holds a button: it shows the zoom percentage, or "Fit", and returns to fit |
