@@ -70,6 +70,8 @@ they are not kinds of this contract.
   `seq`, and `data:` holds the whole event as one line of JSON.
 - `seq` starts at 1 and rises by 1. A screen that sees any other number has lost events and
   treats the trace as failed with the reason "connection lost".
+- A screen reads every event whatever its `event:` name. One whose type it does not know is
+  recorded as ignored, and the trace continues.
 - Comment lines (starting with `:`) may be sent at any time to keep the connection open. They
   carry nothing.
 - The stream ends after exactly one ending event: `completed`, `failed`, `capped` or

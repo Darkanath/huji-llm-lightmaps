@@ -1,10 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
-import { createClient, EVENT_TYPES, workingImageAddress } from "./client";
-import type { EventSourceLike, FetchLike, Result } from "./client";
+import { createClient, workingImageAddress } from "./client";
+import type { FetchLike, Result } from "./client";
 import type { ConfirmedGrid, Problem } from "./generated/api";
 
 interface Call {
@@ -379,144 +376,222 @@ describe("the working image", () => {
   });
 });
 
-/** A replacement for EventSource that the test drives by hand. */
-class FakeEventSource implements EventSourceLike {
-  static opened: FakeEventSource[] = [];
-  readonly listeners = new Map<string, ((event: Event) => void)[]>();
-  closed = 0;
-
-  constructor(readonly address: string) {
-    FakeEventSource.opened.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: Event) => void): void {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close(): void {
-    this.closed += 1;
-  }
-
-  /** Delivers to the listeners whether or not the source was closed, as a late event would be. */
-  emit(type: string, data?: string): void {
-    const event = data === undefined ? new Event(type) : new MessageEvent(type, { data });
-    for (const listener of this.listeners.get(type) ?? []) listener(event);
-  }
-}
-
-function openStream(traceId = "t1") {
-  FakeEventSource.opened = [];
-  const received: string[] = [];
-  let errors = 0;
-  const stream = createClient({ EventSource: FakeEventSource }).openEventStream(traceId, {
-    onData: (data) => received.push(data),
-    onError: () => {
-      errors += 1;
+/** A stream of bytes the test writes to by hand, as the backend's answer body. */
+function streamBody() {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(given) {
+      controller = given;
     },
   });
-  expect(FakeEventSource.opened).toHaveLength(1);
-  const source = FakeEventSource.opened[0] as FakeEventSource;
-  return { stream, source, received, errors: () => errors };
+  const encoder = new TextEncoder();
+  return {
+    stream,
+    write: (text: string) => controller.enqueue(encoder.encode(text)),
+    writeBytes: (bytes: Uint8Array) => controller.enqueue(bytes),
+    end: () => controller.close(),
+    fail: () => controller.error(new Error("connection reset")),
+  };
+}
+
+/** Lets the client's reading of the stream catch up with what the test wrote. */
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+const event = (type: string, data: string, id = "1"): string =>
+  `event: ${type}\nid: ${id}\ndata: ${data}\n\n`;
+
+function openStream(traceId = "t1", answer?: () => Response | Promise<Response>) {
+  const source = streamBody();
+  const { fetch, calls } = fakeFetch(
+    answer ??
+      (() => new Response(source.stream, { status: 200, headers: { "Content-Type": "text/event-stream" } })),
+  );
+  const received: string[] = [];
+  const refusals: Problem[] = [];
+  let lost = 0;
+  const stream = createClient({ fetch }).openEventStream(traceId, {
+    onData: (data) => received.push(data),
+    onRefused: (refused) => refusals.push(refused),
+    onLost: () => {
+      lost += 1;
+    },
+  });
+  return { stream, source, calls, received, refusals, lost: () => lost };
 }
 
 describe("the event stream", () => {
-  it("listens for exactly the event types of the contract", () => {
-    const schema = JSON.parse(
-      readFileSync(
-        resolve(import.meta.dirname, "../../../contracts/workspace/v1/schemas/events.schema.json"),
-        "utf8",
-      ),
-    ) as { oneOf: { $ref: string }[]; $defs: Record<string, { properties: { type: { const: string } } }> };
-    const inContract = schema.oneOf.map(({ $ref }) => {
-      const definition = schema.$defs[$ref.replace("#/$defs/", "")];
-      if (definition === undefined) throw new Error(`no definition for ${$ref}`);
-      return definition.properties.type.const;
-    });
-    expect(inContract.length).toBeGreaterThan(0);
-    expect([...EVENT_TYPES].sort()).toEqual([...inContract].sort());
+  it("asks for the stream of the trace, as an event stream", async () => {
+    const { calls } = openStream("trace 1/é");
+    await settle();
+    const call = onlyCall(calls);
+    expect(call.address).toBe("/api/v1/traces/trace%201%2F%C3%A9/events");
+    expect(call.init.method ?? "GET").toBe("GET");
+    expect(header(call, "Accept")).toBe("text/event-stream");
+    expect(call.init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("opens the stream of the trace", () => {
-    const { source } = openStream("trace 1/é");
-    expect(source.address).toBe("/api/v1/traces/trace%201%2F%C3%A9/events");
-    expect(source.closed).toBe(0);
+  it("reports the data of each event in order, whatever its type", async () => {
+    const { source, received, lost, refusals } = openStream();
+    source.write(event("phase_started", '{"seq":1}', "1"));
+    source.write(event("wall_placed", '{"seq":2}', "2") + event("completed", '{"seq":3}', "3"));
+    await settle();
+    expect(received).toEqual(['{"seq":1}', '{"seq":2}', '{"seq":3}']);
+    expect(lost()).toBe(0);
+    expect(refusals).toEqual([]);
   });
 
-  it("reports the data of every event type, in order", () => {
-    const { source, received, errors } = openStream();
-    const sent = EVENT_TYPES.map((type, index) => JSON.stringify({ type, seq: index + 1 }));
-    EVENT_TYPES.forEach((type, index) => source.emit(type, sent[index]));
-    expect(received).toEqual(sent);
-    expect(errors()).toBe(0);
-    expect(source.closed).toBe(0);
+  it("reports an event of a type this version does not know, so the caller can ignore it and go on", async () => {
+    const { source, received, lost } = openStream();
+    source.write(event("something_added_later", '{"type":"something_added_later","seq":1}'));
+    source.write(event("reasoning", '{"seq":2}', "2"));
+    await settle();
+    expect(received).toEqual(['{"type":"something_added_later","seq":1}', '{"seq":2}']);
+    expect(lost()).toBe(0);
   });
 
-  it("reports the data unchanged, without reading it", () => {
+  it("reports the data unchanged, without reading it", async () => {
     const { source, received } = openStream();
-    source.emit(EVENT_TYPES[0] as string, "not json {");
+    source.write(event("reasoning", "not json {"));
+    await settle();
     expect(received).toEqual(["not json {"]);
   });
 
-  it("closes on the first error and reports it once", () => {
-    const { source, received, errors } = openStream();
-    const type = EVENT_TYPES[0] as string;
-    source.emit(type, "1");
-    source.emit("error");
-    expect(source.closed).toBe(1);
-    expect(errors()).toBe(1);
-    source.emit("error");
-    source.emit(type, "2");
-    expect(errors()).toBe(1);
-    expect(received).toEqual(["1"]);
-    expect(source.closed).toBe(1);
+  it("puts together an event that arrives in pieces, even inside a character", async () => {
+    const { source, received } = openStream();
+    const bytes = new TextEncoder().encode(event("reasoning", '{"text":"é–ok"}'));
+    const cut = bytes.indexOf(0xc3) + 1; // between the two bytes of "é"
+    source.writeBytes(bytes.slice(0, 9));
+    await settle();
+    source.writeBytes(bytes.slice(9, cut));
+    await settle();
+    expect(received).toEqual([]);
+    source.writeBytes(bytes.slice(cut));
+    await settle();
+    expect(received).toEqual(['{"text":"é–ok"}']);
   });
 
-  it("closes on request, and reports nothing afterwards", () => {
-    const { stream, source, received, errors } = openStream();
-    const type = EVENT_TYPES[0] as string;
-    source.emit(type, "1");
-    stream.close();
-    expect(source.closed).toBe(1);
-    source.emit(type, "2");
-    source.emit("error");
-    expect(received).toEqual(["1"]);
-    expect(errors()).toBe(0);
-    stream.close();
-    expect(source.closed).toBe(1);
+  it("reads the three line endings, joins data lines, and skips comments and empty events", async () => {
+    const { source, received } = openStream();
+    source.write("event: a\r\ndata: one\r\n\r\n");
+    source.write("event: b\rdata: two\r\r");
+    source.write(": keep-alive\n\n");
+    source.write("event: c\ndata: first\ndata: second\n\n");
+    source.write("event: d\ndata:no space\n\n");
+    source.write("event: e\nid: 9\n\n");
+    await settle();
+    expect(received).toEqual(["one", "two", "first\nsecond", "no space"]);
   });
 
-  it("can be closed from inside a callback", () => {
-    FakeEventSource.opened = [];
+  it("is lost, once, when the stream ends without being closed", async () => {
+    const { source, received, lost } = openStream();
+    source.write(event("reasoning", "1"));
+    source.end();
+    await settle();
+    expect(received).toEqual(["1"]);
+    expect(lost()).toBe(1);
+  });
+
+  it("does not report an event that was cut off when the stream ended", async () => {
+    const { source, received, lost } = openStream();
+    source.write("event: reasoning\ndata: half");
+    source.end();
+    await settle();
+    expect(received).toEqual([]);
+    expect(lost()).toBe(1);
+  });
+
+  it("is lost, once, when reading fails, and reports nothing afterwards", async () => {
+    const { source, received, lost } = openStream();
+    source.write(event("reasoning", "1"));
+    await settle();
+    source.fail();
+    await settle();
+    expect(received).toEqual(["1"]);
+    expect(lost()).toBe(1);
+  });
+
+  it("is lost when the request cannot be made", async () => {
+    const { received, lost, refusals } = openStream("t1", () => Promise.reject(new TypeError("offline")));
+    await settle();
+    expect(received).toEqual([]);
+    expect(refusals).toEqual([]);
+    expect(lost()).toBe(1);
+  });
+
+  it("is lost when a success has no body to read", async () => {
+    const { lost } = openStream("t1", () => new Response(null, { status: 200 }));
+    await settle();
+    expect(lost()).toBe(1);
+  });
+
+  it("gives the backend's reason when the stream is refused", async () => {
+    const reason: Problem = { kind: "stream_already_opened", message: "This trace is already being read." };
+    const { received, lost, refusals } = openStream("t1", () => json(409, reason));
+    await settle();
+    expect(refusals).toEqual([reason]);
+    expect(lost()).toBe(0);
+    expect(received).toEqual([]);
+  });
+
+  it("is lost when a refusal is not a Problem, as from a proxy with no backend", async () => {
+    const { lost, refusals } = openStream("t1", () => new Response("<html>502</html>", { status: 502 }));
+    await settle();
+    expect(refusals).toEqual([]);
+    expect(lost()).toBe(1);
+  });
+
+  it("closes on request: the request is abandoned and nothing is reported afterwards", async () => {
+    const { stream, source, calls, received, lost } = openStream();
+    source.write(event("reasoning", "1"));
+    await settle();
+    stream.close();
+    expect((onlyCall(calls).init.signal as AbortSignal).aborted).toBe(true);
+    source.write(event("reasoning", "2"));
+    source.end();
+    await settle();
+    expect(received).toEqual(["1"]);
+    expect(lost()).toBe(0);
+    stream.close();
+  });
+
+  it("can be closed from inside a callback, between two events of one piece", async () => {
+    const source = streamBody();
+    const { fetch } = fakeFetch(() => new Response(source.stream, { status: 200 }));
     const received: string[] = [];
-    const stream = createClient({ EventSource: FakeEventSource }).openEventStream("t1", {
+    const stream = createClient({ fetch }).openEventStream("t1", {
       onData: (data) => {
         received.push(data);
         stream.close();
       },
-      onError: () => {
-        throw new Error("no error was expected");
+      onRefused: () => {
+        throw new Error("no refusal was expected");
+      },
+      onLost: () => {
+        throw new Error("the stream was closed, not lost");
       },
     });
-    const source = FakeEventSource.opened[0] as FakeEventSource;
-    const type = EVENT_TYPES[0] as string;
-    source.emit(type, "1");
-    source.emit(type, "2");
-    source.emit("error");
+    source.write(event("completed", "1") + event("reasoning", "2"));
+    source.end();
+    await settle();
     expect(received).toEqual(["1"]);
-    expect(source.closed).toBe(1);
   });
 
-  it("uses the browser's EventSource when none is given", () => {
-    FakeEventSource.opened = [];
-    const holder = globalThis as { EventSource?: unknown };
-    const original = holder.EventSource;
-    const client = createClient();
-    holder.EventSource = FakeEventSource;
-    try {
-      client.openEventStream("t1", { onData: () => {}, onError: () => {} });
-      expect(FakeEventSource.opened).toHaveLength(1);
-    } finally {
-      holder.EventSource = original;
-    }
+  it("can be closed before the answer arrives", async () => {
+    let answer!: (response: Response) => void;
+    const source = streamBody();
+    const { stream, received, lost, refusals } = openStream(
+      "t1",
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    );
+    stream.close();
+    answer(new Response(source.stream, { status: 200 }));
+    source.write(event("reasoning", "1"));
+    await settle();
+    expect(received).toEqual([]);
+    expect(lost()).toBe(0);
+    expect(refusals).toEqual([]);
   });
 });

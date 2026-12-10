@@ -179,22 +179,42 @@ stand-in the owner of a contract Feature 3 must replace it under.
 ## R6. The event stream
 
 **Decision**: FastAPI's own `fastapi.sse.EventSourceResponse` and `ServerSentEvent` on the
-backend; the browser's `EventSource` on the screen.
+backend; on the screen, the stream is read through `fetch` by one small function of the
+contract client (changed on 2026-12-11; the first decision was the browser's `EventSource`).
 
 **Rationale**: tried with FastAPI 0.167.0 under Uvicorn 0.56.0. A path operation that yields
 `ServerSentEvent(data=..., event=..., id=...)` sends `event:`, `data:` and `id:` lines, with
 `Cache-Control: no-cache` and `X-Accel-Buffering: no` already set, which stops nginx
 buffering the stream. When the client closed the connection, the generator was cancelled
 within one millisecond, so CR-010 needs no timer: the cancellation is the signal to stop the
-trace. `EventSource` is in every browser and needs no package.
+trace.
+
+**Why not `EventSource`**, found when the client was built: it delivers an event that names
+its type only to a listener registered for that name, so an event type added by a later
+minor version of the contract would never reach the screen, and the next event would look
+like a gap in `seq`. The contract says an unknown event is ignored and the trace continues.
+It also hides the body of a refused request, so the screen could not say why a stream was
+refused. `fetch` with a reader has neither limit and needs no package.
 
 **Details**:
 
-- `EventSource` reconnects by itself. The screen closes it on the ending event and on the
-  first error, because a trace cannot be rejoined (CR-010); the backend refuses a second
-  opening with `stream_already_opened` in any case.
-- jsdom has no `EventSource`. The screen reaches the stream through one small function, and
-  tests replace it with the recorded sequences.
+- `openEventStream` in `frontend/src/contract/client.ts` sends one `GET` with
+  `Accept: text/event-stream`, reads the body in pieces, and reports the `data:` of each
+  event in order, whatever its type. Its parser is about thirty lines: the three line
+  endings, several `data:` lines joined, comments skipped, an unfinished event never
+  reported. The `event:` and `id:` lines repeat the data's `type` and `seq` and are not read.
+- It never connects again: a trace cannot be rejoined (CR-010), and the backend refuses a
+  second opening with `stream_already_opened` in any case.
+- Three outcomes besides data. Refused: the backend answered with a `Problem`, which the
+  screen shows. Lost: the request could not be made, the answer was not a `Problem`, reading
+  failed, or the body ended before the caller closed the stream; the screen shows
+  "connection lost". Closed: the controller closes the stream when it reads an ending
+  event, and the request is abandoned.
+- The controller checks each event with the generated validator. An event that fails,
+  which includes one of an unknown type, is recorded in the feed as ignored and the trace
+  continues. A gap in `seq` is still "connection lost".
+- Controller tests replace `openEventStream` with the recorded sequences; the function's own
+  tests feed it a body the test writes piece by piece.
 - nginx: `proxy_buffering off` and a long read timeout on the stream's address.
 - Stream tests run the application under Uvicorn on a loopback port inside the test process
   and read it with httpx, because pacing, cancel and a dropped connection are only real on a
@@ -202,7 +222,8 @@ trace. `EventSource` is in every browser and needs no package.
 
 **Alternatives considered**: sse-starlette 3.7.1: the same result with one more dependency.
 WebSocket: two-way, which the contract does not need, since cancel is an ordinary request.
-`fetch` with a hand-written stream parser: more code than closing an `EventSource`.
+The browser's `EventSource`: less code, but it drops events of unknown types and hides a
+refusal's reason, as above.
 
 ## R7. Submitting a map
 

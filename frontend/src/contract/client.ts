@@ -28,7 +28,6 @@ import type {
   TraceStart,
   TraceStarted,
 } from "./generated/api";
-import type { TraceEvent } from "./generated/events";
 
 /** Where every request of this version of the contract starts. */
 const PREFIX = "/api/v1";
@@ -52,17 +51,21 @@ export interface ExportedFile {
 /** The part of `fetch` the client uses. */
 export type FetchLike = (address: string, init?: RequestInit) => Promise<Response>;
 
-/** The part of an `EventSource` the client uses. */
-export interface EventSourceLike {
-  addEventListener(type: string, listener: (event: Event) => void): void;
-  close(): void;
-}
-
 export interface StreamHandlers {
-  /** The data of one event, as received: the whole event as JSON text, not yet checked. */
+  /**
+   * The data of one event, as received: the whole event as JSON text, not yet checked. An
+   * event of a type this version of the screen does not know is reported like any other,
+   * so the caller can record it as ignored and go on, as the contract requires.
+   */
   onData(data: string): void;
-  /** The stream failed and was closed. Called at most once; nothing follows it. */
-  onError(): void;
+  /** The backend refused the stream, with its reason. Called at most once; nothing follows. */
+  onRefused(problem: Problem): void;
+  /**
+   * The stream ended or failed without being closed by the caller: the connection is lost.
+   * Called at most once; nothing follows it. The caller closes the stream when it reads an
+   * ending event, so an ended trace is never reported as lost.
+   */
+  onLost(): void;
 }
 
 export interface EventStream {
@@ -73,7 +76,6 @@ export interface EventStream {
 /** What the client reaches the backend with. Left out, each is the browser's own. */
 export interface ClientDependencies {
   fetch?: FetchLike;
-  EventSource?: new (address: string) => EventSourceLike;
 }
 
 export interface WorkspaceClient {
@@ -90,35 +92,14 @@ export interface WorkspaceClient {
   /** Request 6. */
   cancelTrace(traceId: string): Promise<Result<CancelAccepted>>;
   /**
-   * Request 7. Reports the data of each event in the order received. Closes on the first
-   * error, because a trace cannot be rejoined (CR-010) and an `EventSource` left open would
-   * connect again by itself; and closes on request. Events are not checked here.
+   * Request 7. Reads the stream through `fetch` and reports the data of each event in the
+   * order received, whatever its type (research R6). It never connects again: a trace
+   * cannot be rejoined (CR-010). Closes on request. Events are not checked here.
    */
   openEventStream(traceId: string, handlers: StreamHandlers): EventStream;
   /** Request 8. */
   exportMap(mapId: string): Promise<Result<ExportedFile>>;
 }
-
-/**
- * Every event type of the contract. A server-sent event that names its type reaches only a
- * listener for that name, so the stream needs the whole list. The compiler refuses this
- * object unless it has exactly the types of the generated `TraceEvent`, and a test compares
- * the list with the contract's event schema.
- */
-const eventTypes: Record<TraceEvent["type"], true> = {
-  phase_started: true,
-  reasoning: true,
-  tool_call: true,
-  wall_placed: true,
-  portal_placed: true,
-  light_placed: true,
-  completed: true,
-  failed: true,
-  capped: true,
-  cancelled: true,
-};
-
-export const EVENT_TYPES: readonly string[] = Object.keys(eventTypes);
 
 const NETWORK_FAILURE = { outcome: "network_failure" } as const;
 
@@ -186,10 +167,9 @@ function isCompleteness(value: string | null): value is ExportCompleteness {
   return value === "complete" || value === "partial";
 }
 
-/** The requests and the stream, over the given `fetch` and `EventSource` or the browser's. */
+/** The requests and the stream, over the given `fetch` or the browser's. */
 export function createClient(dependencies: ClientDependencies = {}): WorkspaceClient {
-  // Looked up at each use: the browser's fetch must be called as a plain function, and a
-  // test environment may have no EventSource when the client is created.
+  // Looked up at each use: the browser's fetch must be called as a plain function.
   const send: FetchLike = (address, init) =>
     dependencies.fetch ? dependencies.fetch(address, init) : globalThis.fetch(address, init);
 
@@ -257,25 +237,85 @@ export function createClient(dependencies: ClientDependencies = {}): WorkspaceCl
       }),
 
     openEventStream(traceId, handlers) {
-      const Source = dependencies.EventSource ?? globalThis.EventSource;
-      const source = new Source(traceAddress(traceId, "events"));
+      const abort = new AbortController();
       let open = true;
       const close = (): void => {
         if (!open) return;
         open = false;
-        source.close();
+        abort.abort();
       };
-      for (const type of EVENT_TYPES) {
-        source.addEventListener(type, (event) => {
-          if (open) handlers.onData(String((event as MessageEvent<unknown>).data));
-        });
-      }
-      source.addEventListener("error", () => {
+      const lost = (): void => {
         if (!open) return;
         close();
-        handlers.onError();
-      });
+        handlers.onLost();
+      };
+
+      const read = async (): Promise<void> => {
+        const response = await send(traceAddress(traceId, "events"), {
+          method: "GET",
+          headers: { Accept: "text/event-stream" },
+          signal: abort.signal,
+        });
+        if (!open) return;
+        if (!response.ok) {
+          const answer = await refusal(response);
+          if (!open) return;
+          if (answer.outcome !== "problem") return lost();
+          close();
+          handlers.onRefused(answer.problem);
+          return;
+        }
+        if (response.body === null) return lost();
+        const reader = response.body.getReader();
+        const parser = eventDataParser((data) => {
+          if (open) handlers.onData(data);
+        });
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (!open) return;
+          if (done) return lost();
+          parser.push(decoder.decode(value, { stream: true }));
+        }
+      };
+      // A request that cannot be made and a stream that breaks while read are both "lost".
+      read().catch(lost);
       return { close };
+    },
+  };
+}
+
+/**
+ * Reads server-sent events from text as it arrives and reports the data of each event that
+ * has any. Lines end with CR LF, LF or CR; several `data:` lines of one event are joined by
+ * a line feed; an empty line ends the event. The `event:` and `id:` lines repeat what the
+ * data holds (its `type` and `seq`), so they are not read, and comment lines are skipped.
+ * An event still unfinished when the text stops is never reported.
+ */
+function eventDataParser(report: (data: string) => void): { push(text: string): void } {
+  let rest = "";
+  let data: string[] = [];
+  const line = (text: string): void => {
+    if (text === "") {
+      if (data.length > 0) report(data.join("\n"));
+      data = [];
+    } else if (text.startsWith("data:")) {
+      const value = text.slice("data:".length);
+      data.push(value.startsWith(" ") ? value.slice(1) : value);
+    }
+  };
+  return {
+    push(text) {
+      rest += text;
+      for (;;) {
+        const end = rest.search(/[\r\n]/);
+        if (end === -1) return;
+        // A CR at the very end may be the first half of a CR LF still to arrive.
+        if (rest[end] === "\r" && end === rest.length - 1) return;
+        const next = rest[end] === "\r" && rest[end + 1] === "\n" ? end + 2 : end + 1;
+        line(rest.slice(0, end));
+        rest = rest.slice(next);
+      }
     },
   };
 }
