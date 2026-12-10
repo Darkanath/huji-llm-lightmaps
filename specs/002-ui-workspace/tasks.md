@@ -88,10 +88,10 @@ These apply throughout and are not restated.
 
 ### Contract code, generated on both sides
 
-- [ ] T007 Write `frontend/scripts/contract.mjs` (`npm run contract`): from `contracts/workspace/v1/schemas/` generate `frontend/src/contract/generated/api.d.ts` and `events.d.ts` with json-schema-to-typescript, `validateEvent.js` with its type declaration from Ajv standalone (2020 dialect, `discriminator: true`, strict), and `version.ts` holding `info.version` of `openapi.json`; commit the output (`specs/research.md` R5)
-- [ ] T008 [P] Write `frontend/tests/contract/generated.test.ts`: a fresh generation equals the committed files; every line of every `contracts/workspace/v1/examples/*.jsonl` validates; `validateEvent.js` contains no `import` and no `require`; an event with a missing field and an event with an unknown `type` are rejected
-- [ ] T009 Implement `standin contract` in `standin/src/standin/cli.py`: run datamodel-code-generator on both schema files into `standin/src/standin/contract/models.py` (Pydantic v2, Python 3.12, standard collections, union operator, literals for enums, annotated constraints, no timestamp, ruff formatting), with `--check` to compare without writing; commit the output
-- [ ] T010 [P] Write `standin/tests/contract/test_contract_files.py`: `standin contract --check` passes; `openapi.json` is valid OpenAPI 3.1 (openapi-spec-validator, with the folder as base address); both schema files are valid JSON Schema 2020-12; every example line parses as the generated `TraceEvent`
+- [X] T007 Write `frontend/scripts/contract.mjs` (`npm run contract`): from `contracts/workspace/v1/schemas/` generate `frontend/src/contract/generated/api.d.ts` and `events.d.ts` with json-schema-to-typescript, `validateEvent.js` with its type declaration from Ajv standalone (2020 dialect, `discriminator: true`, strict), and `version.ts` holding `info.version` of `openapi.json`; commit the output (`specs/research.md` R5)
+- [X] T008 [P] Write `frontend/tests/contract/generated.test.ts`: a fresh generation equals the committed files; every line of every `contracts/workspace/v1/examples/*.jsonl` validates; `validateEvent.js` contains no `import` and no `require`; an event with a missing field and an event with an unknown `type` are rejected
+- [X] T009 Implement `standin contract` in `standin/src/standin/cli.py`: run datamodel-code-generator on both schema files into `standin/src/standin/contract/models.py` (Pydantic v2, Python 3.12, standard collections, union operator, literals for enums, annotated constraints, no timestamp, ruff formatting), with `--check` to compare without writing; commit the output
+- [X] T010 [P] Write `standin/tests/contract/test_contract_files.py`: `standin contract --check` passes; `openapi.json` is valid OpenAPI 3.1 (openapi-spec-validator, with the folder as base address); both schema files are valid JSON Schema 2020-12; every example line parses as the generated `TraceEvent`
 
 ### Stand-in core
 
