@@ -62,6 +62,21 @@ export function plainPng(width: number, height: number, colour: Colour = COLOUR)
   ]);
 }
 
+/**
+ * A GIF image of one pixel, written out byte by byte: the header and the size, a table of
+ * two colours, one frame, its one pixel compressed, and the end mark.
+ */
+function onePixelGif(): Buffer {
+  return Buffer.concat([
+    Buffer.from("GIF89a", "latin1"),
+    Buffer.from([0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00]), // 1 by 1, a table of two colours
+    Buffer.from([...COLOUR, 0xff, 0xff, 0xff]),
+    Buffer.from([0x2c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]), // the frame
+    Buffer.from([0x02, 0x02, 0x44, 0x01, 0x00]), // its pixel: the first colour
+    Buffer.from([0x3b]),
+  ]);
+}
+
 /** A plain image encoded by the browser in the format of the media type given. */
 async function encodedByBrowser(browser: Browser, mediaType: string, colour: Colour): Promise<Buffer> {
   const page = await browser.newPage();
@@ -95,6 +110,11 @@ export type FixtureImages = { readonly [name in keyof typeof SIZES]: FixtureImag
   /** A JPEG and a WebP image, each small. */
   readonly jpeg: FixtureImage;
   readonly webp: FixtureImage;
+  /**
+   * A real image in a format the committed configuration does not accept (GIF). A test
+   * that uses it checks first that the settings the page loaded do not list it.
+   */
+  readonly gif: FixtureImage;
   /** A file named as a PNG that holds text. */
   readonly textNamedPng: { readonly path: string };
   /**
@@ -128,6 +148,7 @@ export const test = base.extend<object, { images: FixtureImages }>({
           map1000x800: png(SIZES.map1000x800),
           jpeg: write("map.jpg", await encodedByBrowser(browser, "image/jpeg", COLOUR), ...SMALL),
           webp: write("map.webp", await encodedByBrowser(browser, "image/webp", COLOUR), ...SMALL),
+          gif: write("map.gif", onePixelGif(), 1, 1),
           textNamedPng: write("not-an-image.png", "This file is text, whatever its name says.\n", 0, 0),
           tooLarge: (max) => png([max + 1, NARROW]),
         });

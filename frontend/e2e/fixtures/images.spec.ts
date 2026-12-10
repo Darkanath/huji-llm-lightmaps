@@ -46,6 +46,9 @@ test("the generated map files are images of the stated sizes and formats", async
   expect(Math.max(tooLarge.width, tooLarge.height)).toBe(settings.max_image_dimension_px + 1);
   expect(await decoded(page, tooLarge.path)).toEqual(size(tooLarge));
 
+  expect(start(images.gif.path, 6)).toBe("GIF89a");
+  expect(await decoded(page, images.gif.path)).toEqual(size(images.gif));
+
   expect(images.textNamedPng.path).toMatch(/\.png$/);
   expect(await decoded(page, images.textNamedPng.path)).toBeNull();
 });
