@@ -604,8 +604,8 @@ and gives Arkenforge's `software` and `creator` as examples, so this is within t
 Two documents were exported from the tavern (`tavern_map_grid.png`, 70 pixel cells), each
 with the same physical walls: the four walls of the bedroom east of the corridor (cells x 12
 to 15, y 3 to 6) with one closed door on its west side, and one far wall at the bottom left
-(x 5 to 7.1, y 20). Neither included lights. The project owner imported both into one virtual
-tabletop; the tabletop and its version were not recorded.
+(x 5 to 7.1, y 20). Neither included lights. The project owner imported both into Roll20
+(roll20.net, the web version in use on 2026-12-10; Roll20 shows no version number).
 
 | Document | Grid origin | `map_origin` | Import | Grid alignment | Walls | Door | Shift |
 |---|---|---|---|---|---|---|---|
@@ -613,8 +613,8 @@ tabletop; the tabletop and its version were not recorded.
 | `doc-4a82b4e789dd5785` | offset (21, 49) px | (−0.3, −0.7) | worked | good | good | good | none |
 
 Lighting was not checked: the documents held no lights. The offset document's walls landed
-where the corner document's did, so this tabletop honours a non-zero `map_origin`, and the
-toolbox's way of writing it is confirmed for that tabletop. Other tabletops remain unverified.
+where the corner document's did, so Roll20 honours a non-zero `map_origin`, and the
+toolbox's way of writing it is confirmed for Roll20. Other tabletops remain unverified.
 
 **Alternatives considered**: rounding a fractional cell size silently was rejected: walls
 would drift from the image across the map, and the file would still pass validation.
