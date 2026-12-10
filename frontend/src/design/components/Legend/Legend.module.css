@@ -1,0 +1,92 @@
+/*
+ * The legend and the three marks of traced geometry. Tokens only (FR-061). The geometry
+ * colours are the same in both themes and are drawn only on the map surface or a casing.
+ */
+
+/* ---------- The legend ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A chip of the map surface, so a mark is seen as it is on the map, in either theme. */
+.sample {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-0-5);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-map-surface);
+}
+
+.picture {
+  width: var(--size-legend-sample-width);
+  height: var(--size-legend-sample-height);
+  overflow: visible;
+}
+
+/* ---------- The marks (also drawn by the map) ---------- */
+
+/* Each shape states the width of its coloured line; its casing is wider on both sides. */
+.wallShape {
+  --mark-stroke: var(--stroke-wall);
+}
+
+.portalShape {
+  --mark-stroke: var(--stroke-portal);
+}
+
+.casing {
+  fill: none;
+  stroke: var(--color-map-casing);
+  stroke-width: calc(var(--mark-stroke) + 2 * var(--stroke-casing));
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A wall: one solid line. */
+.wall {
+  fill: none;
+  stroke: var(--color-wall);
+  stroke-width: var(--stroke-wall);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A portal: a thicker line, dashed along its length, with a solid bar across each end. */
+.portal {
+  fill: none;
+  stroke: var(--color-portal);
+  stroke-width: var(--stroke-portal);
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+}
+
+.portalDash {
+  stroke-dasharray: var(--space-2) var(--space-1);
+}
+
+/* A light source: a filled diamond with a dark edge, and nothing around it. */
+.lightCasing {
+  fill: var(--color-map-casing);
+  stroke: var(--color-map-casing);
+  stroke-width: calc(2 * var(--stroke-casing));
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+
+.light {
+  fill: var(--color-light);
+  stroke: none;
+}
