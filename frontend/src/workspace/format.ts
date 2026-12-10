@@ -26,7 +26,7 @@ export function formatPixels(pixels: number): string {
   return `${formatNumber(pixels)} px`;
 }
 
-/** A size in bytes, written in megabytes of 1024 × 1024 bytes with one decimal at most. */
+/** A size in bytes, written in binary megabytes (BYTES_PER_MEGABYTE) with one decimal at most. */
 export function formatFileSize(bytes: number): string {
   return `${oneDecimal.format(bytes / BYTES_PER_MEGABYTE)} MB`;
 }
