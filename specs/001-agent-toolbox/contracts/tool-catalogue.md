@@ -19,6 +19,8 @@ Conventions for every tool:
   [schemas/tool_error.json](schemas/tool_error.json): `code`, `field`, `message`, `accepted`,
   `remedy`.
 - Every tool can fail with `invalid_input` and `internal_error`; the tables list the others.
+  Each tool's codes are declared in code (its module's `ERRORS` and `invoke.added_codes`) and
+  verified by test: every listed code is produced by a request (research.md R4).
 
 ## Image tools
 
@@ -132,7 +134,7 @@ Conventions for every tool:
 |---|---|
 | Inputs | `image_id`, `grid` (required), `region` (pixels, optional), `min_length` (default 0.5 cell), `max_candidates` (default 60), `max_deviation` (default 0.05 cell) |
 | Outputs | `unit`, `candidates`, `chains`, `truncated`, `total_found` |
-| Errors | `cell_size_missing`, `image_not_found`, `image_unreadable`, `image_too_large`, `region_out_of_bounds` |
+| Errors | `image_not_found`, `image_unreadable`, `image_too_large`, `region_out_of_bounds`, `cell_size_missing` |
 | Changes the store | No |
 
 When `grid` is missing the error is `cell_size_missing`, with the remedy: "Resolve a cell size
@@ -228,7 +230,7 @@ first (detect it with propose_grids, estimate it, or ask the user), then call ag
 |---|---|
 | Inputs | `image_id`, `grid`, `geometry`, `grid_confidence` (optional), `allow_unconfirmed_grid` (default false) |
 | Outputs | `document_id`, `map_size_cells`, `pixels_per_grid`, `walls`, `doors`, `lights`, `grid_unconfirmed`, `grid_source`, `grid_confidence` |
-| Errors | `grid_unconfirmed`, `grid_not_exportable`, `geometry_out_of_bounds`, `duplicate_id`, `image_not_found`, `image_unreadable` |
+| Errors | `image_not_found`, `image_unreadable`, `image_too_large`, `duplicate_id`, `grid_unconfirmed`, `grid_not_exportable`, `geometry_out_of_bounds` |
 | Changes the store | Adds one document |
 
 ### `validate_uvtt`

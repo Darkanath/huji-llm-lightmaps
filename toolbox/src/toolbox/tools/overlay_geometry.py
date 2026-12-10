@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import image as core
-from toolbox.models import OverlayGeometryInput, OverlayGeometryOutput
+from toolbox.models import ErrorCode, OverlayGeometryInput, OverlayGeometryOutput
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
@@ -13,6 +13,13 @@ DESCRIPTION: Final = (
     "proposing geometry, to see whether each item sits where it should and to refer to items "
     "by identifier when correcting them. Returns the new image's identifier, the region and "
     "scale, the colour used for each kind and the identifiers that were drawn."
+)
+ERRORS: Final[tuple[ErrorCode, ...]] = (
+    "image_not_found",
+    "image_unreadable",
+    "image_too_large",
+    "region_out_of_bounds",
+    "output_too_large",
 )
 INPUT: Final = OverlayGeometryInput
 OUTPUT: Final = OverlayGeometryOutput

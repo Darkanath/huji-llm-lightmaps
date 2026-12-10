@@ -4,13 +4,20 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import image as core
-from toolbox.models import OverlayGridInput, OverlayGridOutput
+from toolbox.models import ErrorCode, OverlayGridInput, OverlayGridOutput
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
     "Draw a grid over the map and return the result as a new image. Use it to check whether a "
     "proposed cell size and offset line up with the squares drawn on the map, before relying "
     "on that grid. Returns the new image's identifier, the map region it shows and its scale."
+)
+ERRORS: Final[tuple[ErrorCode, ...]] = (
+    "image_not_found",
+    "image_unreadable",
+    "image_too_large",
+    "region_out_of_bounds",
+    "output_too_large",
 )
 INPUT: Final = OverlayGridInput
 OUTPUT: Final = OverlayGridOutput

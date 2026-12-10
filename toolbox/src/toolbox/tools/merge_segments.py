@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import geometry as core
-from toolbox.models import MergeSegmentsInput, MergeSegmentsOutput
+from toolbox.models import ErrorCode, MergeSegmentsInput, MergeSegmentsOutput
 
 DESCRIPTION: Final = (
     "Combine walls that lie on the same line and overlap or nearly touch into single walls. "
@@ -12,6 +12,7 @@ DESCRIPTION: Final = (
     "pieces. Doors and lights pass through unchanged, and a door is never merged into a wall. "
     "Returns the cleaned geometry and, for every item, which input items it came from."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = MergeSegmentsInput
 OUTPUT: Final = MergeSegmentsOutput
 WRITES_TO_STORE: Final = False

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from toolbox.core import export as core
-from toolbox.models import ValidateUvttInput, ValidateUvttOutput
+from toolbox.models import ErrorCode, ValidateUvttInput, ValidateUvttOutput
 from toolbox.store.documents import DocumentStore
 
 DESCRIPTION: Final = (
@@ -19,6 +19,7 @@ DESCRIPTION: Final = (
     "`valid: true`, or every problem found with its place in the document and a description. "
     "An invalid document is a normal answer, not an error."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ("document_not_found",)
 INPUT: Final = ValidateUvttInput
 OUTPUT: Final = ValidateUvttOutput
 WRITES_TO_STORE: Final = False

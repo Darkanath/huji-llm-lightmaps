@@ -139,6 +139,26 @@ tool result.
   names one client (VS Code Copilot) that does not. To be checked at the start of the first
   agent feature, against each provider that feature uses.
 
+**Error codes are declared per tool and verified by test** (decided by the project owner on
+2026-12-10, tasks T084 and T085):
+
+- Each tool module declares `ERRORS`: the codes its `run` raises after validation, from core or
+  the store. `invoke.added_codes(name)` declares the codes `invoke`'s own rules add:
+  `invalid_input` and `internal_error` for every tool, `cell_size_missing` for
+  `detect_segments`, and `duplicate_id` for every tool whose input holds a `GeometrySet`, whose
+  validator refuses a repeated identifier. The registry carries the combination per tool, and
+  the catalogue lists it.
+- `tests/contract/test_error_codes.py` holds one request for every tool and every code it
+  lists, and checks that the request produces that code and that the tool lists exactly the
+  codes its requests produce. The tests, not the design catalogue, decide what a tool lists:
+  `assemble_uvtt` lists `image_too_large`, which the design catalogue left out, because it
+  reads the map through the same store check as the image tools.
+- `invoke` checks every code it is about to return against the tool's list. An undeclared code
+  is returned unchanged, with `"undeclared": true` in the call's log record, and an autouse
+  fixture in `tests/conftest.py` fails any test during which one was returned.
+- Static analysis of the call graph was tried and rejected: it misses codes raised by model
+  validation and reports codes a tool cannot reach.
+
 ## R5. Grid proposals
 
 **Decision**: autocorrelation of edge profiles, per axis.

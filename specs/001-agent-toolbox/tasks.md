@@ -299,10 +299,10 @@ errors.
 
 **Independent Test**: Regenerating the catalogue changes nothing.
 
-- [ ] T084 [US2] Write `toolbox/tests/contract/test_catalogue.py`: `docs/tool-catalogue.md` equals what the registry generates; every tool has a non-empty description, inputs, outputs and its error codes; every error code a tool can raise is listed for it; run it and confirm it fails
-- [ ] T085 [US2] Implement `toolbox/src/toolbox/catalogue.py` and the `catalogue` command in `toolbox/src/toolbox/cli.py`; generate `docs/tool-catalogue.md`
+- [X] T084 [US2] Write `toolbox/tests/contract/test_catalogue.py`: `docs/tool-catalogue.md` equals what the registry generates; every tool has a non-empty description, inputs, outputs and its error codes; every error code a tool can raise is listed for it; run it and confirm it fails
+- [X] T085 [US2] Implement `toolbox/src/toolbox/catalogue.py` and the `catalogue` command in `toolbox/src/toolbox/cli.py`; generate `docs/tool-catalogue.md`
 - [ ] T086 [US2] Review each description in `docs/tool-catalogue.md` against FR-006 (what it does, when to use it, what it returns), FR-055 (an explicit tolerance is an override, not a substitute for a grid) and FR-062 (`allow_unconfirmed_grid` comes only from the user or the run configuration); correct the text in the tool's module under `toolbox/src/toolbox/tools/` and regenerate
-- [ ] T087 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T087 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 ---
 

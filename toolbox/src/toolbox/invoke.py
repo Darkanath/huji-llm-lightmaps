@@ -17,30 +17,74 @@ Rules, in order:
    beside the body, as ``ToolFailed.detail``, for the adapter to record; it never reaches the
    caller.
 
+Every code a tool can return is declared (research.md R4): the tool's module lists the codes
+its ``run`` raises, and ``added_codes`` lists those these rules add. ``failed`` checks each code
+it is about to return against the tool's list. An undeclared code is returned unchanged, but the
+failure is marked ``undeclared``, the call's record says so, and the test suite fails.
+
 Nothing here writes a log: each adapter records the call once, with any detail (research.md R13).
 """
 
 import json
 import os
 import traceback
-from collections.abc import Mapping, Sequence
+import types
+import typing
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, cast
 
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
+from toolbox import models
 from toolbox.core import geometry
 from toolbox.core.errors import ERRORS, CellSizeMissing, InternalError, InvalidInput, ToolError
-from toolbox.models import Model, ToolErrorBody
+from toolbox.models import ErrorCode, GeometrySet, Model, ToolErrorBody
 from toolbox.registry import BY_NAME
 
 DATA_DIR_VARIABLE: Final = "TOOLBOX_DATA_DIR"
 DEFAULT_DATA_DIR: Final = Path("/data")
 
 _TOOLS_NEEDING_A_GRID: Final = frozenset({"detect_segments"})
-"""Tools whose core refuses a missing grid with ``cell_size_missing`` (FR-053). Every other tool
-that takes a grid reports a missing one as ``invalid_input``."""
+"""Rule 3: tools whose core refuses a missing grid with ``cell_size_missing`` (FR-053). Every
+other tool that takes a grid reports a missing one as ``invalid_input``."""
+
+_VALIDATOR_CODES: Final[dict[type[Model], ErrorCode]] = {GeometrySet: "duplicate_id"}
+"""Rule 2: models whose validators refuse a value with a tool error code, and that code."""
+
+UNDECLARED_OBSERVERS: Final[list[Callable[[str, ErrorCode], None]]] = []
+"""Called with the tool's name and the code whenever an undeclared code is returned. The test
+suite registers one, to fail any test during which that happens."""
+
+
+def added_codes(name: str) -> tuple[ErrorCode, ...]:
+    """The codes these rules can return for the tool ``name``, beyond those its ``run`` raises:
+    ``invalid_input`` (rule 4) and ``internal_error`` (rule 5) for every tool, the validator
+    codes of the models its input holds (rule 2), and ``cell_size_missing`` (rule 3)."""
+    input_model = models.TOOLS[name][0]
+    codes: list[ErrorCode] = ["invalid_input"]
+    if name in _TOOLS_NEEDING_A_GRID:
+        codes.append("cell_size_missing")
+    held = _models_held(input_model)
+    codes.extend(code for model, code in _VALIDATOR_CODES.items() if model in held)
+    codes.append("internal_error")
+    return tuple(codes)
+
+
+def _models_held(annotation: object) -> set[type[Model]]:
+    """Every model a value of this type can hold, at any depth, itself included."""
+    found: set[type[Model]] = set()
+    pending: list[object] = [annotation]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, type) and issubclass(current, Model):
+            if current not in found:
+                found.add(current)
+                pending.extend(field.annotation for field in current.model_fields.values())
+        elif isinstance(current, types.UnionType) or typing.get_origin(current) is not None:
+            pending.extend(typing.get_args(current))
+    return found
 
 
 def _cell_size_missing() -> ToolErrorBody:
@@ -67,6 +111,9 @@ class ToolFailed(Exception):
 
     ``detail`` is the traceback of an ``internal_error``, for the record of the call, and None
     for every other failure. It may quote argument values; it is never sent to the caller.
+
+    ``undeclared`` is True when the tool has not declared the code, False when it has, and None
+    until ``failed`` has checked it.
     """
 
     def __init__(self, body: ToolErrorBody, detail: str | None = None) -> None:
@@ -74,6 +121,7 @@ class ToolFailed(Exception):
         self.body = body
         self.text = error_text(body)
         self.detail = detail
+        self.undeclared: bool | None = None
 
 
 def data_root() -> Path:
@@ -111,23 +159,40 @@ def invoke(name: str, arguments: object, root: Path) -> Model:
 
 
 def failed(name: str, exc: BaseException) -> ToolFailed:
-    """The failure of the tool ``name`` that raised ``exc``: its body, and for an
-    ``internal_error`` the traceback."""
+    """The failure of the tool ``name`` that raised ``exc``: its body, for an ``internal_error``
+    the traceback, and whether the tool declared the code."""
     if isinstance(exc, ToolFailed):
-        return exc
-    body = failure(name, exc)
-    if body.code != "internal_error":
-        return ToolFailed(body)
-    return ToolFailed(body, "".join(traceback.format_exception(exc)).rstrip())
+        result = exc
+    else:
+        body = failure(name, exc)
+        detail = None
+        if body.code == "internal_error":
+            detail = "".join(traceback.format_exception(exc)).rstrip()
+        result = ToolFailed(body, detail)
+    if result.undeclared is None:
+        _check_declared(name, result)
+    return result
 
 
-def rejection(name: str, arguments: object) -> ToolErrorBody | None:
-    """The error body for ``arguments`` the tool ``name`` would refuse, or None when they are
+def _check_declared(name: str, result: ToolFailed) -> None:
+    entry = BY_NAME.get(name)
+    if entry is None:
+        # Not a tool: a command such as import-image, which declares nothing.
+        return
+    code = result.body.code
+    result.undeclared = code not in entry.errors
+    if result.undeclared:
+        for observer in UNDECLARED_OBSERVERS:
+            observer(name, code)
+
+
+def rejection(name: str, arguments: object) -> ToolFailed | None:
+    """The failure for ``arguments`` the tool ``name`` would refuse, or None when they are
     valid. Nothing is run. The server uses it for a call FastMCP refused before any tool ran."""
     try:
         _validate(name, arguments)
     except ValidationError as exc:
-        return failure(name, exc)
+        return failed(name, exc)
     return None
 
 
@@ -250,6 +315,12 @@ def _field_names(schema: Schema | None, root: Schema) -> list[str]:
         if "properties" in variant:
             return list(cast(dict[str, Schema], variant["properties"]))
     return []
+
+
+def describe(schema: Schema, root: Schema) -> str:
+    """What a value matching ``schema``, part of the schema ``root``, looks like, in words: the
+    ``accepted`` text of an error body. The catalogue describes inputs and outputs with it."""
+    return _describe(schema, root)
 
 
 def _describe(schema: Schema, root: Schema) -> str:

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import grid as core
-from toolbox.models import ConvertPointsInput, ConvertPointsOutput
+from toolbox.models import ConvertPointsInput, ConvertPointsOutput, ErrorCode
 
 DESCRIPTION: Final = (
     "Convert points between map pixels and grid cells, in either direction, for a given grid. "
@@ -12,6 +12,7 @@ DESCRIPTION: Final = (
     "reverse. Never do this arithmetic yourself. Returns the converted points in the same "
     "order, labelled with their unit."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = ConvertPointsInput
 OUTPUT: Final = ConvertPointsOutput
 WRITES_TO_STORE: Final = False

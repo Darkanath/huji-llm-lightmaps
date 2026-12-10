@@ -5,7 +5,7 @@ from typing import Final
 
 from toolbox.core import grid as core
 from toolbox.core import image as images
-from toolbox.models import ProposeGridsInput, ProposeGridsOutput
+from toolbox.models import ErrorCode, ProposeGridsInput, ProposeGridsOutput
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
@@ -19,6 +19,7 @@ DESCRIPTION: Final = (
     "estimated grid needs the user's confirmation before export. Confidence only orders the "
     "proposals: do not treat any value as a threshold."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ("image_not_found", "image_unreadable", "image_too_large")
 INPUT: Final = ProposeGridsInput
 OUTPUT: Final = ProposeGridsOutput
 WRITES_TO_STORE: Final = False

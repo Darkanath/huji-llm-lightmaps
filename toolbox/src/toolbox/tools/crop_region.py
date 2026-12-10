@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import image as core
-from toolbox.models import CropRegionInput, CropRegionOutput
+from toolbox.models import CropRegionInput, CropRegionOutput, ErrorCode
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
@@ -12,6 +12,13 @@ DESCRIPTION: Final = (
     "to look closely at one part of the map when detail is too small to judge on the whole "
     "image. Returns the new image's identifier, the map region it shows and its scale, so a "
     "position in the crop can be related back to the map."
+)
+ERRORS: Final[tuple[ErrorCode, ...]] = (
+    "image_not_found",
+    "image_unreadable",
+    "image_too_large",
+    "region_out_of_bounds",
+    "output_too_large",
 )
 INPUT: Final = CropRegionInput
 OUTPUT: Final = CropRegionOutput

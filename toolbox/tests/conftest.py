@@ -6,7 +6,7 @@ Import the strategies with ``from tests.conftest import grids, geometry_sets``.
 
 import io
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, Final
 
@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from tests.support.golden import check_golden
+from toolbox import invoke
 from toolbox.models import Door, GeometrySet, Grid, GridPoint, Light, PixelPoint, Wall
 from toolbox.store.documents import DocumentStore
 from toolbox.store.images import ImageStore
@@ -41,6 +42,34 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=False,
         help="rewrite golden files in samples/golden/ instead of comparing with them",
     )
+
+
+# ---------------------------------------------------------------------- declared codes
+
+
+@pytest.fixture(autouse=True)
+def undeclared_error_codes() -> Iterator[list[tuple[str, str]]]:
+    """Fails any test during which ``invoke`` returned an error code its tool has not declared.
+
+    Yields the (tool, code) pairs returned so far. A test that returns an undeclared code on
+    purpose asks for this fixture, checks the list and empties it.
+    """
+    returned: list[tuple[str, str]] = []
+
+    def observe(name: str, code: str) -> None:
+        returned.append((name, code))
+
+    invoke.UNDECLARED_OBSERVERS.append(observe)
+    try:
+        yield returned
+    finally:
+        invoke.UNDECLARED_OBSERVERS.remove(observe)
+    if returned:
+        pytest.fail(
+            "error codes returned that the tool has not declared: "
+            + ", ".join(f"{code} from {name}" for name, code in returned)
+            + "; declare each in the tool module's ERRORS, or in invoke.added_codes"
+        )
 
 
 # ----------------------------------------------------------------------------- store

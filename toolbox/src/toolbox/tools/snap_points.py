@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import grid as core
-from toolbox.models import SnapPointsInput, SnapPointsOutput
+from toolbox.models import ErrorCode, SnapPointsInput, SnapPointsOutput
 
 DESCRIPTION: Final = (
     "Move points onto the nearest grid intersection, cell edge or cell centre, when one is "
@@ -13,6 +13,7 @@ DESCRIPTION: Final = (
     "snapped to and how far it moved. A point with nothing in range is returned unchanged with "
     "`snapped: false`."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = SnapPointsInput
 OUTPUT: Final = SnapPointsOutput
 WRITES_TO_STORE: Final = False

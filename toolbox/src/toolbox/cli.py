@@ -5,8 +5,9 @@ as JSON. A failure prints the standard error body, also on standard output, and 
 A usage error (an unknown command, a missing or unreadable input file) exits with 2. An internal
 error also prints its traceback on standard error.
 
-``toolbox serve`` runs the MCP server. ``toolbox import-image``, ``export-image`` and
-``export-document`` move files in and out of the store. The store root is ``--data-dir``,
+``toolbox catalogue`` writes the tool catalogue. ``toolbox serve`` runs the MCP server.
+``toolbox import-image``, ``export-image`` and ``export-document`` move files in and out of the
+store. The store root is ``--data-dir``,
 else ``$TOOLBOX_DATA_DIR``, else ``/data``.
 """
 
@@ -16,7 +17,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
-from toolbox import __version__, invoke
+from toolbox import __version__, catalogue, invoke
 from toolbox.registry import TOOLS
 from toolbox.store.documents import DocumentStore
 from toolbox.store.images import ImageStore
@@ -63,6 +64,18 @@ def build_parser() -> Parser:
         )
         command.set_defaults(handler=_tool(entry.name))
         parser.commands[entry.name] = command
+
+    command = subparsers.add_parser(
+        "catalogue", help="Write the tool catalogue, generated from the registry."
+    )
+    command.add_argument(
+        "--output",
+        type=Path,
+        metavar="FILE",
+        help="file to write, such as docs/tool-catalogue.md (default: standard output)",
+    )
+    command.set_defaults(handler=_catalogue)
+    parser.commands["catalogue"] = command
 
     command = subparsers.add_parser("serve", help="Run the MCP server on port 8000.")
     command.set_defaults(handler=_serve)
@@ -114,6 +127,16 @@ def _tool(name: str) -> Command:
         return output.model_dump_json()
 
     return run
+
+
+def _catalogue(arguments: argparse.Namespace, root: Path) -> str:
+    text = catalogue.render()
+    path: Path | None = arguments.output
+    if path is None:
+        # Printed with one newline added, so standard output is exactly the document.
+        return text.removesuffix("\n")
+    path.write_text(text, encoding="utf-8")
+    return ""
 
 
 def _serve(arguments: argparse.Namespace, root: Path) -> str:

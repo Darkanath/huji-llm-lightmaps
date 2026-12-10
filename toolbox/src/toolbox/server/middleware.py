@@ -40,6 +40,7 @@ class CallLoggingMiddleware(Middleware):
     """Writes one record per ``tools/call``, a JSON object on one line: tool name, duration in
     milliseconds, outcome (``ok`` or the error code) and contract version. Never the arguments.
     An ``internal_error`` adds ``traceback``, which may quote argument values (research.md R13).
+    A code the tool has not declared adds ``"undeclared": true`` (research.md R4).
 
     It works in ``on_request``, which every ``tools/call`` passes through exactly once, including
     one whose parameters FastMCP refuses before any tool runs. It opens a ``CallRecord`` for the
@@ -73,6 +74,8 @@ class CallLoggingMiddleware(Middleware):
             }
             if record.detail is not None:
                 line["traceback"] = record.detail
+            if record.undeclared:
+                line["undeclared"] = True
             _call_log.info(json.dumps(line))
 
 
@@ -126,11 +129,13 @@ class ErrorMappingMiddleware(Middleware):
             name = params.get("name")
             if not isinstance(name, str) or name not in BY_NAME:
                 raise
-            body = invoke.rejection(name, params.get("arguments"))
-            if body is None:
+            failed = invoke.rejection(name, params.get("arguments"))
+            if failed is None:
                 raise
-            text = invoke.error_text(body)
-            return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
+            record_failure(failed)
+            return CallToolResult(
+                content=[TextContent(type="text", text=failed.text)], is_error=True
+            )
 
     async def on_call_tool(
         self,

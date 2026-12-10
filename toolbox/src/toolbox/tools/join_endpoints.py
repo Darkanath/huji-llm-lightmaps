@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import geometry as core
-from toolbox.models import JoinEndpointsInput, JoinEndpointsOutput
+from toolbox.models import ErrorCode, JoinEndpointsInput, JoinEndpointsOutput
 
 DESCRIPTION: Final = (
     "Close small gaps between wall and door ends so that walls meet exactly at corners and "
@@ -12,6 +12,7 @@ DESCRIPTION: Final = (
     "light through. Two ends meet where their lines cross, so each wall keeps its direction. "
     "Returns the adjusted geometry and which items moved."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = JoinEndpointsInput
 OUTPUT: Final = JoinEndpointsOutput
 WRITES_TO_STORE: Final = False

@@ -28,6 +28,8 @@ class CallRecord:
 
     detail: str | None = None
     """The traceback of an ``internal_error``."""
+    undeclared: bool = False
+    """Whether the code returned is one the tool has not declared."""
 
 
 current_call: Final = ContextVar[CallRecord | None]("current_call", default=None)
@@ -35,10 +37,15 @@ current_call: Final = ContextVar[CallRecord | None]("current_call", default=None
 
 
 def record_failure(failed: invoke.ToolFailed) -> None:
-    """Note a failure's detail on the record of the current call, if one is being kept."""
+    """Note a failure's detail, and whether its code is undeclared, on the record of the current
+    call, if one is being kept."""
     record = current_call.get()
-    if record is not None and failed.detail is not None:
+    if record is None:
+        return
+    if failed.detail is not None:
         record.detail = failed.detail
+    if failed.undeclared:
+        record.undeclared = True
 
 
 class RegistryTool(Tool):

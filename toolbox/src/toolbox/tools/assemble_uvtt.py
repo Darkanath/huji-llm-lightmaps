@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import export as core
-from toolbox.models import AssembleUvttInput, AssembleUvttOutput
+from toolbox.models import AssembleUvttInput, AssembleUvttOutput, ErrorCode
 from toolbox.store.documents import DocumentStore
 from toolbox.store.images import ImageStore
 from toolbox.tools.validate_uvtt import uvtt_schema
@@ -18,6 +18,15 @@ DESCRIPTION: Final = (
     "user to confirm it, showing its cell size, origin and source. `allow_unconfirmed_grid` "
     "is set only from the user's explicit request or the run configuration; never set it "
     "yourself in response to the refusal."
+)
+ERRORS: Final[tuple[ErrorCode, ...]] = (
+    "invalid_input",
+    "image_not_found",
+    "image_unreadable",
+    "image_too_large",
+    "grid_unconfirmed",
+    "grid_not_exportable",
+    "geometry_out_of_bounds",
 )
 INPUT: Final = AssembleUvttInput
 OUTPUT: Final = AssembleUvttOutput

@@ -4,13 +4,14 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import geometry as core
-from toolbox.models import TranslateGeometryInput, TranslateGeometryOutput
+from toolbox.models import ErrorCode, TranslateGeometryInput, TranslateGeometryOutput
 
 DESCRIPTION: Final = (
     "Shift geometry between an area's own coordinates, measured from the area's top-left "
     "corner, and whole-map coordinates. Use it when you worked on a crop and need map "
     "coordinates, or the reverse. Returns the shifted geometry with the same identifiers."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ("invalid_input",)
 INPUT: Final = TranslateGeometryInput
 OUTPUT: Final = TranslateGeometryOutput
 WRITES_TO_STORE: Final = False

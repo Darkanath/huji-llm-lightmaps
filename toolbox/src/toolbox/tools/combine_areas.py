@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import geometry as core
-from toolbox.models import CombineAreasInput, CombineAreasOutput
+from toolbox.models import CombineAreasInput, CombineAreasOutput, ErrorCode
 
 DESCRIPTION: Final = (
     "Merge the geometry of several areas into one set for the whole map. Walls that "
@@ -18,6 +18,7 @@ DESCRIPTION: Final = (
     "them with the area's name. Returns the combined geometry and which items were "
     "merged, moved or removed."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ("duplicate_id",)
 INPUT: Final = CombineAreasInput
 OUTPUT: Final = CombineAreasOutput
 WRITES_TO_STORE: Final = False

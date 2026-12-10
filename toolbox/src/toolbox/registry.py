@@ -1,9 +1,9 @@
 """The single table of tools, built from the modules in ``toolbox.tools``.
 
-Each module in ``toolbox/tools/`` is one tool: it defines ``DESCRIPTION``, ``INPUT``,
-``OUTPUT``, ``WRITES_TO_STORE`` and ``run(request, root)``. The command line, the MCP server,
-the catalogue and the contracts are all built from this table, so a tool cannot exist in one
-and not another (plan.md "One registry, two adapters").
+Each module in ``toolbox/tools/`` is one tool: it defines ``DESCRIPTION``, ``ERRORS``,
+``INPUT``, ``OUTPUT``, ``WRITES_TO_STORE`` and ``run(request, root)``. The command line, the MCP
+server, the catalogue and the contracts are all built from this table, so a tool cannot exist in
+one and not another (plan.md "One registry, two adapters").
 """
 
 import importlib
@@ -12,10 +12,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Final, cast
+from typing import Any, Final, cast, get_args
 
 from toolbox import models, tools
-from toolbox.models import Model
+from toolbox.models import ErrorCode, Model
+
+_CODE_ORDER: Final[tuple[ErrorCode, ...]] = get_args(ErrorCode)
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,18 @@ class ToolEntry:
     """``run(request, root)``: the request is an instance of ``input_model``; ``root`` is the
     store root."""
     writes_to_store: bool
+    tool_errors: tuple[ErrorCode, ...]
+    """The codes the tool's ``run`` raises, as its module declares them."""
+
+    @property
+    def errors(self) -> tuple[ErrorCode, ...]:
+        """Every code the tool can return: those its module declares and those ``invoke`` adds,
+        in the order of ``ErrorCode``. The catalogue lists these."""
+        # Imported here: invoke imports this module.
+        from toolbox import invoke
+
+        codes = {*self.tool_errors, *invoke.added_codes(self.name)}
+        return tuple(code for code in _CODE_ORDER if code in codes)
 
 
 def _entry(module: ModuleType) -> ToolEntry:
@@ -39,7 +53,13 @@ def _entry(module: ModuleType) -> ToolEntry:
         output_model=cast(type[Model], module.OUTPUT),
         run=cast(Callable[[Any, Path], Model], module.run),
         writes_to_store=cast(bool, module.WRITES_TO_STORE),
+        tool_errors=cast(tuple[ErrorCode, ...], module.ERRORS),
     )
+    unknown = set(entry.tool_errors) - set(_CODE_ORDER)
+    if unknown:
+        raise RuntimeError(
+            f"tool module {module.__name__} declares unknown codes {sorted(unknown)}"
+        )
     if (entry.input_model, entry.output_model) != models.TOOLS.get(name):
         raise RuntimeError(f"tool module {module.__name__} does not use the models of {name!r}")
     return entry

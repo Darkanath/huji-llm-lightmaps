@@ -4,13 +4,14 @@ from pathlib import Path
 from typing import Final
 
 from toolbox.core import geometry as core
-from toolbox.models import ClipGeometryInput, ClipGeometryOutput
+from toolbox.models import ClipGeometryInput, ClipGeometryOutput, ErrorCode
 
 DESCRIPTION: Final = (
     "Keep only the geometry inside a rectangle, cutting walls and doors that cross its edge "
     "and dropping lights outside it. Use it to limit geometry to the area you are "
     "responsible for. Returns the clipped geometry and which items were cut or removed."
 )
+ERRORS: Final[tuple[ErrorCode, ...]] = ()
 INPUT: Final = ClipGeometryInput
 OUTPUT: Final = ClipGeometryOutput
 WRITES_TO_STORE: Final = False

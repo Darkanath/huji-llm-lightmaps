@@ -5,7 +5,7 @@ from typing import Final
 
 from toolbox.core import geometry as core
 from toolbox.core import image as images
-from toolbox.models import DetectSegmentsInput, DetectSegmentsOutput
+from toolbox.models import DetectSegmentsInput, DetectSegmentsOutput, ErrorCode
 from toolbox.store.images import ImageStore
 
 DESCRIPTION: Final = (
@@ -18,6 +18,12 @@ DESCRIPTION: Final = (
     "linked end to end that you can take or leave as a whole. Returns candidates with "
     "identifier, endpoints in cells and strength, the chains, and whether the list was cut "
     "short. Many candidates are floor texture or furniture, so judge each one."
+)
+ERRORS: Final[tuple[ErrorCode, ...]] = (
+    "image_not_found",
+    "image_unreadable",
+    "image_too_large",
+    "region_out_of_bounds",
 )
 INPUT: Final = DetectSegmentsInput
 OUTPUT: Final = DetectSegmentsOutput
