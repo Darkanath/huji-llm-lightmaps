@@ -1,0 +1,183 @@
+/*
+ * The gallery page: every component in every state, and the tokens. Tokens only (FR-061).
+ */
+
+.page {
+  max-width: var(--layout-map-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--size-top-bar-padding-inline) var(--space-12);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block-end: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-line);
+}
+
+.intro {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+  border-bottom: var(--border-width) solid var(--color-line);
+}
+
+.sectionNote {
+  color: var(--color-text-muted);
+}
+
+.groupTitle {
+  color: var(--color-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+/* A row of specimens; each is a caption above the thing shown. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.specimen {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.caption {
+  color: var(--color-text-faint);
+  font-size: var(--font-size-xs);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.wide {
+  width: 100%;
+}
+
+/* As wide as the body of a step in the side panel. */
+.column {
+  width: calc(var(--layout-panel-width) - var(--size-step-indent) - var(--size-step-padding-inline));
+  max-width: 100%;
+}
+
+/* As wide as the side panel itself, on its surface. */
+.panel {
+  width: var(--layout-panel-width);
+  max-width: 100%;
+  border: var(--border-width) solid var(--color-line);
+  background-color: var(--color-panel);
+}
+
+/* The status area's surface. */
+.status {
+  padding: var(--size-status-padding-block) var(--size-status-padding-inline);
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-panel);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--size-top-bar-padding-block) var(--size-top-bar-padding-inline);
+  border: var(--border-width) solid var(--color-line);
+  background-color: var(--color-bar);
+}
+
+.feed {
+  max-height: var(--size-feed-height);
+  overflow: auto;
+}
+
+.map {
+  display: block;
+  width: 100%;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-map-surface);
+}
+
+/* ---------- Tokens ---------- */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-12) * 4), 1fr));
+  gap: var(--space-3);
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.chip {
+  flex: none;
+  width: var(--space-10);
+  height: var(--space-10);
+  border: var(--border-width) solid var(--color-edge);
+  border-radius: var(--radius-md);
+}
+
+.swatchText {
+  display: grid;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.swatchValue {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+}
+
+.scale {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+}
+
+.scaleName {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.scaleValue {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.spaceBar {
+  height: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent);
+}
+
+.radiusBox {
+  width: var(--space-12);
+  height: var(--space-12);
+  border: var(--border-width-strong) solid var(--color-border-control);
+  background-color: var(--color-raised);
+}
