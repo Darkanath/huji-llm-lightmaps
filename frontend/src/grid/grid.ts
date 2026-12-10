@@ -129,8 +129,8 @@ export function calculateGrid(
  * The pairs that fill the image exactly with at most `maxColumns` columns, nearest
  * `currentColumns` first (of two equally near, the smaller first), at most
  * `suggestionCount` of them. A pair with one column, one row or a cell of one pixel is
- * trivial and is left out before the count is applied. The current value is among them
- * when it is itself an exact fit.
+ * trivial and is left out before the count is applied. The current value is never
+ * among them: a suggestion that changes nothing is not offered.
  */
 export function exactFitSuggestions(
   width: number,
@@ -144,6 +144,7 @@ export function exactFitSuggestions(
     const grid = applyRule(width, height, candidate, maxColumns);
     if (typeof grid === "string" || !grid.exact) continue;
     if (grid.columns === 1 || grid.rows === 1 || grid.cell_size_px === 1) continue;
+    if (grid.columns === currentColumns) continue;
     fits.push({ columns: grid.columns, rows: grid.rows });
   }
   // The sort is stable and the list is in rising order, so of two equally near the

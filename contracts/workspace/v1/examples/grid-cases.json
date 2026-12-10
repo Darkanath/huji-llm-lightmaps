@@ -1,5 +1,5 @@
 {
-  "description": "Hand-calculated cases of the grid rule of contracts/workspace/v1/README.md (\"The grid rule\"), shared by the tests of the backend and of the screen. Every value was worked out by hand from the rule; `how` records the arithmetic. In `cases`, `expected` is either a usable grid (`columns`, `rows`, `cell_size_px`, `crop_right_px`, `crop_bottom_px`, `exact`) or a refusal (`kind`, and with `crop_too_large` also `nearest_columns`). `nearest_columns` is null when no number of columns from 1 to `max_columns` is usable; a Problem body then leaves the field out. The steps of the rule are applied in order, so the first refusal that applies is the one given. Consent to a crop (step 6) is not part of these cases. `suggestion_cases` are for the exact-fit suggestions of specs/002-ui-workspace/data-model.md section 2: pairs with no crop and columns within `max_columns`, nearest `current_columns` first, at most `suggestion_count`, never one column, one row or a one-pixel cell. No suggestion case has two fits equally near the current value.",
+  "description": "Hand-calculated cases of the grid rule of contracts/workspace/v1/README.md (\"The grid rule\"), shared by the tests of the backend and of the screen. Every value was worked out by hand from the rule; `how` records the arithmetic. In `cases`, `expected` is either a usable grid (`columns`, `rows`, `cell_size_px`, `crop_right_px`, `crop_bottom_px`, `exact`) or a refusal (`kind`, and with `crop_too_large` also `nearest_columns`). `nearest_columns` is null when no number of columns from 1 to `max_columns` is usable; a Problem body then leaves the field out. The steps of the rule are applied in order, so the first refusal that applies is the one given. Consent to a crop (step 6) is not part of these cases. `suggestion_cases` are for the exact-fit suggestions of specs/002-ui-workspace/data-model.md section 2: pairs with no crop and columns within `max_columns`, nearest `current_columns` first, at most `suggestion_count`, never one column, one row or a one-pixel cell, and never `current_columns` itself. No suggestion case has two fits equally near the current value.",
   "cases": [
     {
       "name": "worked value: 2800x2100 with 40 columns fills the image exactly",
@@ -664,17 +664,13 @@
   ],
   "suggestion_cases": [
     {
-      "name": "worked value: 2800x2100, current 40, six of the seven exact fits",
+      "name": "worked value: 2800x2100, current 40: the six other exact fits, never 40 itself",
       "width": 2800,
       "height": 2100,
       "current_columns": 40,
       "max_columns": 60,
       "suggestion_count": 6,
       "expected": [
-        {
-          "columns": 40,
-          "rows": 30
-        },
         {
           "columns": 28,
           "rows": 21
@@ -694,9 +690,13 @@
         {
           "columns": 8,
           "rows": 6
+        },
+        {
+          "columns": 4,
+          "rows": 3
         }
       ],
-      "how": "An exact fit has a cell that divides both 2800 and 2100, so it divides 700, and 2800/cell<=60, so cell>=47: cells 700, 350, 175, 140, 100, 70, 50 give 4x3, 8x6, 16x12, 20x15, 28x21, 40x30, 56x42. None is trivial. Distances from 40: 40:0, 28:12, 56:16, 20:20, 16:24, 8:32, 4:36. The first six; 4x3 is cut by the count"
+      "how": "An exact fit has a cell that divides both 2800 and 2100, so it divides 700, and 2800/cell<=60, so cell>=47: cells 700, 350, 175, 140, 100, 70, 50 give 4x3, 8x6, 16x12, 20x15, 28x21, 40x30, 56x42. None is trivial. 40 is the value already in the field and is not offered. Distances from 40 of the other six: 28:12, 56:16, 20:20, 16:24, 8:32, 4:36. All six fit the count"
     },
     {
       "name": "2800x2100, current 35 (not an exact fit itself)",
@@ -765,10 +765,6 @@
       "suggestion_count": 6,
       "expected": [
         {
-          "columns": 40,
-          "rows": 30
-        },
-        {
           "columns": 28,
           "rows": 21
         },
@@ -789,7 +785,7 @@
           "rows": 3
         }
       ],
-      "how": "Of the seven exact fits, 56 columns is above max_columns 40. Six remain. Distances from 40: 40:0, 28:12, 20:20, 16:24, 8:32, 4:36"
+      "how": "Of the seven exact fits, 56 columns is above max_columns 40. Six remain, and 40 is the value already in the field, so five are offered. Distances from 40: 28:12, 20:20, 16:24, 8:32, 4:36"
     },
     {
       "name": "a suggestion count of 0 offers nothing",

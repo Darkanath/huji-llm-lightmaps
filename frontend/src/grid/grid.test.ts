@@ -149,8 +149,10 @@ describe("exact-fit suggestions", () => {
     expect(exactFitSuggestions(6, 4, 6, 60, 1)).toEqual([{ columns: 3, rows: 2 }]);
   });
 
-  it("includes the current value when it is itself an exact fit, first", () => {
-    expect(exactFitSuggestions(2800, 2100, 40, 60, 1)).toEqual([{ columns: 40, rows: 30 }]);
+  it("never offers the value already in the field, even when it is an exact fit", () => {
+    expect(exactFitSuggestions(2800, 2100, 40, 60, 1)).toEqual([{ columns: 28, rows: 21 }]);
+    const offered = exactFitSuggestions(2800, 2100, 40, 60, 6).map((pair) => pair.columns);
+    expect(offered).not.toContain(40);
   });
 
   it("offers only pairs that fill the image exactly", () => {

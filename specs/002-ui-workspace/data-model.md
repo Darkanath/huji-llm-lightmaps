@@ -51,7 +51,7 @@ worked examples before either implementation exists (SC-005: at least 30 cases).
 | Function | Returns |
 |----------|---------|
 | Nearest usable columns | The usable `c` nearest to a refused one; of two equally near, the smaller. None if no `c` from 1 to `max_columns` is usable |
-| Exact-fit suggestions | Pairs (columns, rows) with both crops zero and `c <= max_columns`, nearest the current value first (of two equally near, the smaller first), at most `suggestion_count`. Trivial pairs are removed before the count is applied. The current value is included when it is itself an exact fit |
+| Exact-fit suggestions | Pairs (columns, rows) with both crops zero and `c <= max_columns`, nearest the current value first (of two equally near, the smaller first), at most `suggestion_count`. Trivial pairs are removed before the count is applied. The value already in the field is never offered, even when it is itself an exact fit |
 
 **Decision the specification leaves open**: the edge case "no exact-fit suggestions other
 than trivial ones" does not define trivial. This plan defines it: a suggestion is trivial,
@@ -62,7 +62,7 @@ and is not offered, when it has one column, one row, or a cell of one pixel.
 | W × H | c | Result |
 |-------|---|--------|
 | 2800 × 2100 | 40 | cell 70, 30 rows, exact |
-| 2800 × 2100 | (suggestions, `max_columns` 60) | 4×3, 8×6, 16×12, 20×15, 28×21, 40×30, 56×42 are the exact fits; six are offered, nearest the current value first |
+| 2800 × 2100 | (suggestions, `max_columns` 60) | 4×3, 8×6, 16×12, 20×15, 28×21, 40×30, 56×42 are the exact fits; with 40 in the field the other six are offered, nearest first |
 | 2000 × 1500 | 30 | cell 66, 22 rows, crop 20 right and 48 bottom |
 | 1000 × 800 | 60 | cell 16, right crop 40: refused, `crop_too_large`, nearest 58 (cell 17, 47 rows, crop 14 and 1) |
 | any | 0, 61, 2.5, empty | `columns_out_of_range` for the first three with `max_columns` 60; an empty field is no value and no error |
