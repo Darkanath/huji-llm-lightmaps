@@ -1,0 +1,43 @@
+/*
+ * The pill of the top bar (R16): a thin border, small text. Tokens only. The state is
+ * carried by the words and by the shape of the mark; the colour only repeats it.
+ */
+
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--size-indicator-padding-block) var(--size-indicator-padding-inline);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.ok {
+  border-color: var(--color-step-done);
+  color: var(--color-success-text);
+}
+
+.notOk {
+  border-color: var(--color-border-control);
+  color: var(--color-text-muted);
+}
+
+/* The mark is as tall as the text beside it, and never shrinks when the pill is narrow. */
+.mark {
+  flex: none;
+  width: var(--font-size-xs);
+  height: var(--font-size-xs);
+  stroke-width: var(--border-width-strong);
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
