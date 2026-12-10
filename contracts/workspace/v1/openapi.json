@@ -1,0 +1,501 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VTT Lightmap Tracer: workspace contract",
+    "version": "1.0.0",
+    "summary": "Everything the workspace screen asks of the backend and everything it receives.",
+    "description": "The rules that go with these requests are in README.md beside this file. Body shapes are in schemas/api.schema.json and the events of a trace's stream in schemas/events.schema.json. Every refusal has a Problem body; the screen tells refusals apart by its kind, not by the status code."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "The screen calls the backend on its own origin."
+    }
+  ],
+  "paths": {
+    "/api/v1/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "summary": "Settings (request 1)",
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Settings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maps": {
+      "post": {
+        "operationId": "submitMap",
+        "summary": "Submit a map (request 2)",
+        "description": "The body is the image file's bytes, unchanged. Submitting a map discards the previous map with its grid, trace and export (CR-004).",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "The file's name, as the user's system gave it."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The map's details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/MapDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "trace_running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_too_large, with the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "format_not_accepted, with the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "dimension_too_large (with the limit) or not_an_image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maps/{map_id}/grid-proposal": {
+      "get": {
+        "operationId": "getGridProposal",
+        "summary": "Grid proposal (request 3)",
+        "parameters": [
+          {
+            "name": "map_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A proposal, or the statement that none is available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/GridProposal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maps/{map_id}/grid": {
+      "put": {
+        "operationId": "confirmGrid",
+        "summary": "Confirm a grid (request 4)",
+        "description": "The backend applies the grid rule to the original image; its answer is final (CR-002). Confirming a grid discards the trace and export of the map (CR-004).",
+        "parameters": [
+          {
+            "name": "map_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/api.schema.json#/$defs/GridConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The confirmed grid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/ConfirmedGrid"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "trace_running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "columns_out_of_range (with the limit), cell_too_small, no_complete_row, crop_too_large (with nearest_columns) or crop_consent_required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maps/{map_id}/working-image": {
+      "get": {
+        "operationId": "getWorkingImage",
+        "summary": "The working image of a confirmed grid (part of request 4)",
+        "description": "The image the trace and the export use: the original cropped at the right and bottom by the confirmed grid's crop, in the original's format.",
+        "parameters": [
+          {
+            "name": "map_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/*"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "grid_not_confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traces": {
+      "post": {
+        "operationId": "startTrace",
+        "summary": "Start a trace (request 5)",
+        "description": "Starting a trace discards the previous trace of the map and its export (CR-004). The screen opens the trace's stream at once.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/api.schema.json#/$defs/TraceStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The trace was started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/TraceStarted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "grid_not_confirmed, provider_key_missing or trace_running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "model_unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traces/{trace_id}/cancel": {
+      "post": {
+        "operationId": "cancelTrace",
+        "summary": "Cancel a trace (request 6)",
+        "description": "Accepted for a running trace and for one that has already ended. The stream then ends with the cancelled event, unless another ending event was sent first.",
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The request was received.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/CancelAccepted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "trace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traces/{trace_id}/events": {
+      "get": {
+        "operationId": "streamTraceEvents",
+        "summary": "The stream of trace events (request 7)",
+        "description": "One server-sent event stream per trace, opened once. Each event is one TraceEvent: `event:` holds its type, `id:` its seq, `data:` the event as JSON. seq starts at 1 and rises by 1. The stream ends after exactly one ending event (CR-003). Comment lines may be sent at any time to keep the connection open. When the screen stops reading the stream, the backend stops the trace (CR-010).",
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events, in order.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "schemas/events.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "trace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "stream_already_opened: a trace cannot be rejoined.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maps/{map_id}/export": {
+      "get": {
+        "operationId": "exportMap",
+        "summary": "Export (request 8)",
+        "description": "The Universal VTT file for the geometry placed on the map. Always a valid file (CR-009).",
+        "parameters": [
+          {
+            "name": "map_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "headers": {
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`attachment` with the file name, which the backend derives from the map's file name."
+              },
+              "Lightmaps-Export-Completeness": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "complete",
+                    "partial"
+                  ]
+                },
+                "description": "partial after a cancelled, failed or capped trace (CR-005)."
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "nothing_to_export or trace_running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "export_unavailable: the backend cannot produce a valid file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

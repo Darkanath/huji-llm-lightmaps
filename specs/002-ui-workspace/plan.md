@@ -1,0 +1,487 @@
+# Implementation Plan: UI Workspace
+
+**Branch**: `002-ui-workspace` | **Date**: 2026-12-10 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/002-ui-workspace/spec.md`
+
+## Summary
+
+Build the workspace screen, the design system, the backend contract and a stand-in backend,
+as two new containers beside the toolbox:
+
+- **frontend**: a React and TypeScript screen, built with Vite and served by nginx, which
+  also passes `/api` to the backend so the browser sees one origin.
+- **standin**: a FastAPI service that follows the contract and plays one of six scenarios
+  from data files. Feature 3 puts the real service at the same address.
+
+The contract is written first and exists once, in `contracts/workspace/v1/`: an OpenAPI
+document for the eight requests and JSON Schemas for bodies and trace events. Both sides
+generate their types from it. The screen is built from the inside out: design tokens, shared
+components, then two pure modules written test-first (the grid calculation and the trace
+state machine), then the screen itself.
+
+Research ([research.md](research.md)) checked every version against its registry on
+2026-12-10, tried the toolchain, both generators and the event stream in scratch
+projects, and read the six screenshots in `docs/design/` against the specification. It found one conflict between the planning prompt and the specification, listed
+under [Differences from the planning prompt](#differences-from-the-planning-prompt).
+
+## Technical Context
+
+**Language/Version**: TypeScript 7.0.2 (frontend); Python 3.12 (stand-in)
+
+**Primary Dependencies**: React 19.3.1, Vite 8.4.2, nginx 1.30.9; FastAPI 0.167.0, Pydantic
+2.14.4, Uvicorn 0.56.0, Pillow 13.0.0. Full list with roles in research R1.
+
+**Storage**: none. The stand-in holds one map and one trace in memory. The browser keeps
+three preferences in its own storage.
+
+**Testing**: Vitest 5.1.2 with React Testing Library 16.3.3; pytest 9.2.0; Playwright 1.65.2
+with axe 4.14.1 against the running containers.
+
+**Target Platform**: Linux containers under Docker Compose, CPU only. The screen runs in
+current desktop and tablet browsers at 768 and 1280 pixels wide.
+
+**Project Type**: web application: one frontend container, one backend container.
+
+**Performance Goals**: grid overlay follows a changed value within 200 ms on an 8,192 pixel
+map (SC-006); a placed item is drawn within 1 second (SC-007); a cancel is shown within 2
+seconds (SC-008); with 2,000 items and 5,000 feed lines, typing and layer switches update
+within 200 ms and no frame of a feed scroll exceeds 100 ms (SC-007).
+
+**Constraints**: runs offline with no API key (SC-002); no limit, default, model name or
+phase name in code (SC-015); the screen refers to the contract only (SC-014); text contrast
+at least 4.5 to 1 in both themes (SC-012); keyboard operable throughout (SC-011).
+
+**Scale/Scope**: one screen, 13 shared components, 8 requests, 10 event types, 6 scenarios,
+one user at a time, a single developer.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+Checked against constitution v1.2.0 before research and again after the design below.
+Result both times: **pass, with one recorded deviation** (Principle V, grid origin; see
+Complexity Tracking).
+
+| Principle | Status | How this plan meets it |
+|-----------|--------|------------------------|
+| I. Container-First Architecture | Pass | Two new containers, each started by the one `docker compose up`. One frontend container, React and TypeScript. The backend is Python. They communicate only through the versioned contract in `contracts/workspace/v1/`. No code is shared: each side generates its own types from the contract. No volume is shared. |
+| II. No Model Training | Pass | No model is called, shipped or downloaded. |
+| III. Provider-Agnostic Models | **Satisfied** | The three providers and their models reach the screen as data from the backend; the screen holds no provider name and no model name. The user picks the model in the UI. This feature has one agent role, so one model per trace is "a model for each agent role"; it is not a deviation (spec, Clarifications). Adding a model is a line in the shared configuration. The adapter layer belongs to Feature 3. |
+| IV. Agents Propose, Code Decides | Pass | No agent in this feature. The grid calculation is deterministic and written test-first. The backend's Python implementation is the one whose answer is final (CR-002); the screen's TypeScript implementation exists for the live overlay, and both are tested against the same file of cases. No LLM writes the output file. |
+| V. Human-Overridable Pipeline | **Deviation** | Grid size: the proposal is only a suggestion, the user's value always wins and is never overwritten (FR-030, FR-031). Stage results are visible: the overlay, the feed, the geometry as it is placed. **Grid origin cannot be corrected**: it is fixed at the top-left corner in this feature. Recorded in Complexity Tracking, as agreed in the specification's clarifications. Area segmentation does not exist yet. |
+| VI. Segment, Verify, Merge | Not applicable | One trace over the whole map. Areas arrive with a later feature. |
+| VII. Output Correctness | **Satisfied** | The only file the stand-in gives is a fixed sample produced by the toolbox, and a test runs the toolbox's own validation on it (FR-092, research R15). The contract forbids any backend from giving an invalid file (CR-009). The export is refused when nothing was placed. The screen never builds a file (FR-057). The screen says the sample does not contain the geometry on the map, and marks it simulated (FR-058). A trace cannot start before the user confirms the grid (FR-032). |
+| VIII. Evaluation Is a Feature | Not applicable | No prompt and no agent graph. |
+| IX. Observability and Cost Control | Not applicable to LLM tracing | No LLM call. The contract carries what the principle will need shown: cost on every ending event, and a distinct ending for a trace stopped at the cap, with what was placed kept. |
+| X. Secrets and Data | Pass | The contract carries only whether a key is present (CR-008). The screen has no field for a key. The stand-in reads no key. Maps stay in the stand-in's memory and the browser; fonts are served locally; the page makes no request to any other origin, enforced by a content security policy and checked by a test. |
+| XI. Testing Discipline | Pass | The grid module, the state machine, the preference module and the stand-in's grid and scenario player are written test-first. Contract tests cover the one inter-container interface from both sides. The suite runs offline with no key. |
+| XII. Simplicity | Pass | Two containers, both required by the specification. No router, no state library, no component library, no CSS framework, no database. Every dependency beyond the owner's list is justified below. |
+| XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and both widths are requirements here and are tested. No style exists outside the tokens. |
+
+**Dependencies beyond the project owner's list** (Principle XII requires each to be justified):
+
+| Dependency | Why it is needed | Simpler alternative rejected because |
+|------------|------------------|--------------------------------------|
+| json-schema-to-typescript (dev) | The owner requires the TypeScript types to be generated from the contract | The generator the owner might expect, openapi-typescript, does not run with TypeScript 7 (research R2) |
+| ajv (dev) | Generates the screen's event validator from the schema, and checks the recorded sequences in tests | Hand-written checks would be the contract written twice. Running Ajv in the browser would need `unsafe-eval` |
+| oxlint (dev) | Enforces the React hooks rules (rules of hooks, exhaustive effect dependencies) as errors, and catches accessibility mistakes at lint time; both hook rules confirmed working in 1.97.0 (research R3) | ESLint needs four packages and does not support TypeScript 7 (research R3) |
+| jsdom, @testing-library/dom, @testing-library/user-event (dev) | Required for React Testing Library to run and to press keys | None: without them the owner's component tests cannot run |
+| @fontsource-variable/inter, @fontsource-variable/space-grotesk | Serve the owner's two typefaces from the container | A link to a font service fails offline and sends a request to a third party |
+| uvicorn | FastAPI needs a server to run under | None |
+| pillow | The stand-in must apply the real limits to real files (FR-079): recognise the format, read the size, crop | Reading image headers by hand for three formats is more code and less correct |
+| datamodel-code-generator (dev) | The owner requires the Pydantic models to be generated from the contract | Hand-written models would be the contract written twice |
+| jsonschema (dev) | Contract tests validate responses and events against the schemas | None that validates JSON Schema 2020-12 |
+| httpx (dev) | FastAPI's test client needs it, and it reads a streamed response | None |
+| openapi-spec-validator (dev) | One test: the contract document is valid OpenAPI 3.1 | Without it a malformed document would be found only by Feature 3 |
+
+**Left out to keep the design small**: a router, Redux or Zustand, XState, a data-fetching
+library, a component library, Tailwind, a virtual-list package, ESLint, Prettier (oxlint
+and the editor are enough for one developer), jest-dom matchers, pydantic-settings,
+python-multipart, sse-starlette, PyYAML, a database, a volume.
+
+**Additions beyond the owner's description**, each small and each for a stated reason: a
+component gallery page (`gallery.html`, a second Vite entry that shows every shared
+component in every state and both themes: it is the living half of the documentation FR-063
+asks for, and gives the accessibility check states that are hard to reach through the
+screen); and a scenario runner for the end-to-end tests (research R14).
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/002-ui-workspace/
+├── plan.md              # This file
+├── research.md          # Phase 0: versions checked, decisions tried
+├── data-model.md        # Phase 1: entities, the grid rule, state machine, scenarios, settings
+├── quickstart.md        # Phase 1: how to run and validate
+├── contracts/
+│   └── README.md        # Points to the one contract, in contracts/workspace/v1/
+└── tasks.md             # Phase 2 (/speckit-tasks; not created by this command)
+```
+
+### Source Code (repository root)
+
+```text
+compose.yaml                         # adds the standin and frontend services
+compose.e2e.yaml                     # end-to-end only: mounts the test-only long scenario for the performance test
+config/
+└── lightmaps.toml                   # adds [workspace] and [standin]; states max_input_image_px
+contracts/
+└── workspace/
+    └── v1/                          # the single source of the contract; written with this plan, except grid-cases.json
+        ├── README.md                #   requests, refusal kinds, stream, rules, grid rule, versioning
+        ├── openapi.json             #   the eight requests
+        ├── schemas/
+        │   ├── api.schema.json      #   request and response bodies
+        │   └── events.schema.json   #   trace events
+        └── examples/
+            ├── completed.jsonl      #   recorded sequences, one per ending
+            ├── failed.jsonl
+            ├── capped.jsonl
+            ├── cancelled.jsonl
+            └── grid-cases.json      #   30 or more hand-calculated grid cases, shared by both sides; the first implementation task
+docs/
+└── design-system.md                 # every token and every component with its states (FR-063)
+
+frontend/
+├── Dockerfile                       # stage 1: node, npm ci, vite build; stage 2: nginx with the built files
+├── nginx.conf                       # static files; /api to backend:8000; no buffering on the stream; security headers
+├── package.json, package-lock.json
+├── tsconfig.json, vite.config.ts, playwright.config.ts
+├── .oxlintrc.json                   # both React hooks rules and the accessibility rules, as errors
+├── index.html                       # the workspace
+├── gallery.html                     # the component gallery
+├── scripts/
+│   ├── contract.mjs                 # generates src/contract/generated from ../contracts
+│   └── e2e.mjs                      # goes through the scenarios: writes the configuration, recreates the stand-in, runs Playwright
+├── src/
+│   ├── design/
+│   │   ├── tokens.css               #   every token; dark and light sets
+│   │   ├── base.css                 #   reset, type, focus ring; uses tokens only
+│   │   └── components/              #   one folder per shared component: .tsx, .module.css, .test.tsx
+│   ├── contract/
+│   │   ├── generated/               #   types, event validator, version constant; committed, never edited
+│   │   └── client.ts                #   the eight requests and the stream, typed; the only code that knows an address
+│   ├── grid/
+│   │   └── grid.ts                  #   pure: calculate, nearest usable, exact fits. No imports from the app
+│   ├── trace/
+│   │   └── machine.ts               #   pure: the trace state machine
+│   ├── preferences/
+│   │   └── preferences.ts           #   the three remembered values, tolerant of missing storage
+│   ├── workspace/
+│   │   ├── state.ts                 #   pure: the workspace reducer and derived values
+│   │   ├── controller.ts            #   the only place that calls the client and dispatches to the reducers
+│   │   ├── messages.ts              #   every sentence shown for a refusal kind, built from settings and limits
+│   │   └── format.ts                #   megabytes, pixels, durations, money
+│   ├── screen/
+│   │   ├── Workspace.tsx            #   layout: top bar, map header, map area, status area, panel or drawer
+│   │   ├── TopBar.tsx, MapHeader.tsx, DropZone.tsx, StatusArea.tsx, Feed.tsx
+│   │   ├── map/                     #   MapView (svg, zoom, pan), GridLayer, GeometryLayer
+│   │   └── steps/                   #   MapStep, GridStep, ModelStep, ExportStep
+│   ├── main.tsx
+│   └── gallery.tsx
+├── tests/
+│   ├── contract/                    # generated code equals a fresh generation; examples validate; the screen names no stand-in
+│   ├── tokens.test.ts               # every text and background pair meets 4.5 to 1
+│   ├── layering.test.ts             # imports point one way; the screen names no stand-in and no scenario
+│   └── no-fixed-values.test.ts      # no colour, size or limit outside the tokens and the settings
+└── e2e/
+    ├── scenarios/                   # one test per scenario
+    ├── stories/                     # one test per user story
+    ├── fixtures/                    # small generated images of known sizes
+    └── support/                     # page helpers, axe check, offline guard
+
+standin/
+├── Dockerfile                       # ubuntu:24.04, system Python 3.12, uv sync --frozen, non-root; as the toolbox
+├── pyproject.toml, uv.lock
+├── scenarios/                       # success.json, failure.json, capped.json, no-key.json, estimated-grid.json, rejected-upload.json
+├── fixtures/
+│   └── sample.dd2vtt                # produced by the toolbox; the fixed download
+├── scripts/
+│   └── make_sample.sh               # how the fixture was produced, with the toolbox's command line
+├── src/standin/
+│   ├── config.py                    # reads and checks [workspace], [standin] and the shared image limit
+│   ├── contract/
+│   │   └── models.py                # generated Pydantic models; committed, never edited
+│   ├── grid.py                      # pure: the grid rule
+│   ├── images.py                    # recognise, measure, crop (Pillow)
+│   ├── scenarios.py                 # loads and checks the scenario files
+│   ├── player.py                    # turns a scenario's timed list into paced contract events
+│   ├── session.py                   # the one map, grid and trace; the discard rules of CR-004
+│   ├── problems.py                  # one function per refusal kind
+│   ├── app.py                       # the FastAPI application: eight requests and the stream
+│   └── cli.py                       # `standin serve`, `standin contract`
+└── tests/
+    ├── unit/                        # grid (from grid-cases.json), config, scenarios, player, images, session
+    └── contract/                    # through HTTP only: schemas, routes, every rule CR-001 to CR-010
+        └── conftest.py              #   runs the application on a loopback port, or addresses another backend
+
+toolbox/
+└── tests/contract/test_standin_sample.py   # the fixture passes validate_uvtt's check
+```
+
+**Structure Decision**: two service directories at the repository root beside `toolbox/`,
+and the contract in a third place that belongs to neither. `frontend/` holds its own
+end-to-end tests because they share its toolchain. Inside the frontend, dependencies point
+one way: `screen` uses `workspace`, `trace`, `grid`, `preferences`, `design` and the
+contract's types; `workspace/controller.ts` is the only module that uses
+`contract/client.ts`; `grid`, `trace/machine.ts` and `workspace/state.ts` import nothing
+that touches the browser. A test enforces this, as the toolbox's layering test does.
+
+## Design
+
+### Containers
+
+```text
+services:
+  toolbox:   unchanged; not called in this feature
+  standin:   build ./standin; network alias "backend"; port 8000 inside, not published;
+             LIGHTMAPS_CONFIG=/config/${LIGHTMAPS_CONFIG_FILE:-lightmaps.toml}; ./config mounted read-only;
+             health check on GET /api/v1/settings
+  frontend:  build ./frontend; host port 8080; depends on standin being healthy
+```
+
+The frontend's nginx sends `/api/` to `http://backend:8000`. `backend` is a network alias,
+not a service name: Feature 3 gives the alias to its own service and removes the stand-in,
+and nothing in `frontend/` changes (FR-073). The frontend image contains no setting: the
+screen fetches `Settings` at startup, so a changed value needs a restart of the backend and
+a reload of the page, never a build (FR-084).
+
+nginx also sets a content security policy that allows only the page's own origin, plus
+`blob:` for the map image the user chose. It passes request bodies of any size, so the
+maximum file size is enforced in one place, the backend.
+
+### Contract
+
+Written in this plan and described in its own
+[README](../../contracts/workspace/v1/README.md). The decisions behind its form:
+
+| Decision | Reason |
+|----------|--------|
+| Requests under `/api/v1`, HTTP and JSON | The owner's choice; the major version is in the address |
+| One server-sent event stream per trace; cancel is an ordinary request | The owner's choice. `event:` carries the type, `id:` the position, so order and gaps can be checked |
+| Refusals are a `Problem` with a `kind` | FR-074. The screen writes its own sentence per kind, from the limit's configured value |
+| The file's bytes as the body of "submit a map" | No multipart parser (research R7) |
+| Export answers with the file; name and completeness in headers | The browser saves the bytes as they are; no encoding of a multi-megabyte file inside JSON |
+| The working image is offered by address | The contract's row 4 requires the backend to give it; the screen itself shows the crop by narrowing its visible area and does not fetch it |
+| Unknown properties are allowed | A minor version can add a field (CR-007) |
+| `reason_kind` and `kind` are open lists | A new kind must not make an event invalid, or a trace could never be seen to end |
+
+The screen checks at startup that the backend's `contract_version` has the major version it
+was built for and a minor version at least its own. Otherwise it says so and accepts no map
+(FR-072).
+
+### Configuration
+
+One file, `config/lightmaps.toml`, extended with `[workspace]` and `[standin]`; every
+setting, its committed value and its rule are in [data-model.md](data-model.md), section 5.
+The stand-in has no defaults in code and refuses to start on a missing, unknown, malformed
+or inconsistent setting, naming it. The screen receives every value through `Settings` and
+builds its sentences from them; a test searches the frontend source for numbers and format
+names that should have come from settings (SC-015).
+
+### Frontend
+
+**Design system first.** The order of work is tokens, then shared components with their
+tests and gallery entries, then the screen. Nothing in `screen/` may declare a colour, a
+size or a space; a test fails on any such value in a style file outside `design/tokens.css`.
+
+*Colour tokens* (dark / light). The owner's starting values were checked; two were added and
+none of the owner's changed (research R10).
+
+| Token | Dark | Light | Use |
+|-------|------|-------|-----|
+| `bg` | `#12151A` | `#F3F4F6` | Page |
+| `bar` | `#171A20` | `#FFFFFF` | Top bar |
+| `panel` | `#1A1E25` | `#FFFFFF` | Panel, status area |
+| `raised` | `#20252E` | `#EEF0F3` | Rows, chips |
+| `line` | `#2A303A` | `#D9DDE3` | Dividers only |
+| `border-control` | `#7A8496` | `#737C8B` | Edges of inputs and outline buttons (added: 3 to 1) |
+| `text` | `#E6E8EC` | `#1B1F26` | Text |
+| `text-muted` | `#B4BBC8` | `#4A5261` | Secondary text |
+| `text-faint` | `#9AA3B2` | `#59616F` | Hints |
+| `accent` / `on-accent` | `#F0B429` / `#1A1405` | the same | Primary button fill and its text |
+| `accent-text` | `#F0B429` | `#7A5000` | Links, focus ring, selected marks (added: the accent fails as text on light) |
+| `step-done` / `on-step-done` | `#2F5F4A` / `#D8F5E6` | the same | The numbered circle of a finished step; the border of a "key set" indicator |
+| `success`, `info`, `warning`, `error` | text and background pairs | text and background pairs | Badges and messages; values in research R10 |
+| `map-surface`, `map-casing` | `#1B1E24`, `#0B0D10` | the same | Behind the map and the legend samples; beneath every drawn line |
+| `wall`, `portal`, `light` | `#4FC3F7`, `#FF8A3D`, `#FFE066` | the same | Geometry, always on the map surface or a casing |
+
+*Other tokens*: type families (Inter for text, Space Grotesk for headings, a monospace
+stack for the feed), a type scale, a 4-pixel spacing scale, radii, control heights of 44
+and 48 pixels, the focus ring, motion durations (zero when the user prefers reduced
+motion), and `layout-switch-width`, the width below which the panel becomes a drawer
+(1024 pixels, between the two supported widths). CSS cannot use a custom property in a
+media query, so the screen reads this token once and watches it with `matchMedia`.
+
+*Geometry is told apart by shape, not colour* (FR-010): a wall is a solid line; a portal is
+a thicker dashed line with a bar across each end; a light source is a filled diamond with a
+dark edge. The legend draws the same three marks.
+
+*Shared components* (FR-062): button, switch, checkbox, radio group, number field, accordion
+step, status indicator, badge, message (information, warning, error), confirmation dialog,
+progress indicator, feed line, legend. Each is built on a native element (research R12),
+has its states listed in `docs/design-system.md`, shown in the gallery, and covered by a
+component test that operates it with the keyboard.
+
+**Visual reference.** The screenshots in `docs/design/` fix the layout and the component
+shapes: a top bar; the map column with its header, the map, the legend and the status area
+at the map's width; a 380 pixel panel at the right with four numbered steps. Research R16
+lists the measurements taken from them (heights, radii, paddings, type sizes), and each
+becomes a token or a component rule, not a value in the screen. The same section lists
+where each screenshot is out of date against the specification and what is built instead.
+The screenshots show only the dark theme at laptop width; the light theme uses the same
+shapes with the light token set, and the drawer layout follows FR-095 and FR-096.
+
+**The map** is one SVG whose units are pixels of the original image, holding the image, the
+grid pattern, and the three geometry layers scaled by the cell size. Zoom and pan change the
+visible area, so every layer moves together; the crop narrows it (research R8). Zoom is
+operated by buttons and by keys when the map has focus, pan by dragging, by scrolling and by
+arrow keys.
+
+**The grid module** is pure and written test-first from `grid-cases.json`. The Grid step
+calls it on every keystroke; the confirmed grid always comes from the backend.
+
+**The trace state machine** is one reducer with the six states the owner named, defined in
+[data-model.md](data-model.md), section 3. Its inputs are the contract's events and the
+answer to "start a trace", plus two local signals the specification requires: cancel
+requested, and stream lost. The controller validates each event with the generated
+validator before dispatching it, and applies events once per animation frame.
+
+**Preferences** are one module over browser storage; every failure of storage is "no value".
+
+**Failures** (FR-066) are shown where they happen:
+
+| Failure | Shown | Recovery |
+|---------|-------|----------|
+| Settings do not load | In place of the drop zone | Retry |
+| Contract version not supported | In place of the drop zone | None in the screen; the message names both versions |
+| Upload rejected | In the drop zone, or in the Map image step when a map is loaded | Choose another file; the current map is untouched |
+| No proposal | In the Grid step | Type a value |
+| Grid refused | Under the columns field | The suggested value, one click |
+| Start refused | Beside the Start trace button | Depends on the kind: confirm the grid, choose a model |
+| Trace failed, capped, connection lost | Status area | Start trace, or download what there is |
+| Download failed | Export step | Download again |
+| The backend no longer has the map (`map_not_found`) | Where the request was made | Load the map again |
+
+**Layout.** At or above the switch width the panel is fixed on the right. Below it the panel
+is a drawer over the map, opened from a button in the top bar; it opens by itself when a
+step changes on the user's behalf, closes on Start trace and on Escape, and returns focus to
+its button (FR-095, FR-096). The status area is a live region for phase, outcome and reason;
+feed lines are not announced (FR-069).
+
+### Stand-in
+
+Layered like the toolbox, imports pointing inward: `config` and `contract.models`; then the
+pure modules `grid`, `scenarios`, `player`; then `images` and `session`; then `app`.
+
+- **Scenarios are data.** One JSON file each, checked at startup; adding one needs no code
+  (data-model, section 4). Phase names, tool names and reasoning text exist only in these
+  files.
+- **The player** spreads a scenario's events over the configured duration, fills in the
+  trace reference, positions, counts, elapsed time and model, and scales positions to the
+  confirmed grid. Its clock is passed in, so tests run it in milliseconds.
+- **Stopping.** Cancel sets a flag the player checks between events; the stream then sends
+  `cancelled` and ends. When the reader goes away, the server cancels the stream's
+  generator, which stops the trace with no timer (research R6, CR-010, FR-094).
+- **Real limits, always.** Size, format, dimension and the grid rule are applied to every
+  upload and every grid before the scenario is consulted (FR-079).
+- **The download** is `fixtures/sample.dd2vtt` in every scenario, refused when the trace
+  placed nothing, marked `partial` unless the trace completed (FR-092, FR-093).
+- **One process, one worker**, because the session is in memory. The service logs one line
+  per request and per trace ending, never file contents.
+
+## Testing
+
+Written test-first: the grid module (both sides), the trace state machine, the workspace
+reducer, the preference module, the stand-in's configuration checks and scenario player.
+
+| Kind | Tool | What it covers |
+|------|------|----------------|
+| Unit, screen | Vitest | Grid module against `grid-cases.json` (SC-005). Every transition of the state machine, including the edge cases: an item outside the grid, an invalid event, a gap in `seq`, an event after the end, cancel at the moment of completion. The workspace reducer: the three confirmations and the leave rule from the one "result not downloaded" function. Preferences with storage missing, full and corrupt. Message text for every refusal kind with a changed limit (SC-004). Token contrast (SC-012) |
+| Component | React Testing Library | Every shared component in every state, operated by keyboard. The four steps and the status area against the recorded sequences in `contracts/workspace/v1/examples/` |
+| Contract, screen | Vitest | Generated code equals a fresh generation. Every recorded sequence validates. The generated validator imports nothing. No file under `frontend/src` mentions the stand-in or a scenario (SC-014) |
+| Unit, stand-in | pytest | Grid rule against `grid-cases.json`. Every startup refusal names its setting (FR-087). Every scenario file loads. The player's order, pacing and prompt stop. Image limits at, below and above each boundary (inclusive) |
+| Contract, stand-in | pytest, through HTTP on a loopback port | Every response and event validates against the schemas. The routes equal those of `openapi.json`. Each rule CR-001 to CR-010, including: a dropped stream stops the trace; a second opening is refused. Each scenario ends as intended, 20 runs each (SC-003) |
+| Toolbox | pytest | The stand-in's fixture passes the toolbox's validation (SC-017) |
+| End to end | Playwright with axe | One test per scenario and one per user story, each at 1280 and 768 pixels and in both themes. An axe check on every state reached and on the gallery. A keyboard-only run of the whole flow. Download bytes equal the fixture. A changed limit appears in the drop zone and the rejection without a rebuild. No request leaves the local address. Timing gates for SC-006, SC-007 and SC-008 |
+| By hand | [quickstart.md](quickstart.md), section 6 | The keyboard-only pass the constitution requires, greyscale, the five-person check of the Simulated marker, first use |
+
+Everything except the end-to-end tests runs with no Docker and no network. The end-to-end
+tests need the built images and an installed Chromium, and then run offline with no key.
+
+## Requirements this plan decides
+
+Where the specification left the form open:
+
+| Point | Decision |
+|-------|----------|
+| "Trivial" exact-fit suggestions (edge cases) | Not offered: one column, one row, or a one-pixel cell |
+| Megabyte | 1,048,576 bytes; the contract carries bytes |
+| Zoom percentage | 100 is one image pixel on one screen pixel; the range runs from "fit" to the configured maximum |
+| Who writes rejection sentences | The screen, from `kind` and `limit`; the backend's `message` is the fallback for an unknown kind |
+| More than one file, or not a file | Decided by the screen; nothing is sent |
+| A trace started whose stream is never opened | It does no work and is replaced by the next start |
+| Export file name | `<map name without extension>.dd2vtt`, derived by the backend |
+| Width at which the panel becomes a drawer | 1024 pixels, a design token |
+
+## Notes for Feature 3
+
+Two things are left out of this feature on purpose. Neither is an oversight, and neither
+should be added to the screen or the contract without a decision.
+
+| Left out | State in this feature | What adding it would take |
+|----------|-----------------------|---------------------------|
+| Reconnecting to a trace's stream | A trace cannot be rejoined (CR-010). A lost stream is a failed trace with the reason "connection lost"; the backend stops the trace; the screen closes the stream on the first error so the browser does not reconnect; a second opening is refused with `stream_already_opened`. Start trace begins a new trace | A change to CR-010 and to the contract: the backend would have to keep events and resume from the last position the screen received, and the screen's state machine would need a "reconnecting" state. That is a specification change, not an implementation detail of the real backend |
+| The range of a light source | The contract carries a light source's position only (`light_placed`). The screen draws a marker and never shows or states a range (FR-098). The backend decides range and the other light properties when it builds the export | Showing range would be an optional field on `light_placed`, which is a minor version of the contract, plus a change to FR-098 |
+
+Feature 3 implements the contract as it stands: it must stop a trace when its stream's
+reader goes away, and it chooses each light's range at export without sending it to the
+screen.
+
+## Risks
+
+| Risk | Evidence | Handling |
+|------|----------|----------|
+| Tools lag behind TypeScript 7 | typescript-eslint and openapi-typescript do not accept it (research R2) | The chosen tools do not depend on the compiler. If another needed tool turns out to, TypeScript 6.0.3 is the fallback, with no change to source |
+| 5,000 feed lines with no virtual list | Not yet measured | An end-to-end timing gate; the fallback is a hand-written window (research R11) |
+| nginx buffers or times out the stream | FastAPI already sends `X-Accel-Buffering: no`; not yet tried through nginx | First end-to-end task: a paced trace through nginx arrives event by event, and a closed page stops the trace |
+| The two grid implementations drift | Two languages, one rule | One shared file of cases; the backend's answer is always the one shown after confirming |
+| The fixture ages when the toolbox's validation changes | The fixture is committed | The toolbox test fails; `make_sample.sh` regenerates it |
+| FastAPI 0.167.0 was released on the day of this plan | PyPI upload date 2026-12-10 | Pinned in the lockfile; if a defect appears, the previous release is used and recorded in research |
+
+## Differences from the planning prompt
+
+The specification wins where they differ.
+
+| Prompt | Specification or finding | Plan |
+|--------|--------------------------|------|
+| One `.env` file at the root, "the same file the toolbox reads", with `.env.example` | The toolbox reads `config/lightmaps.toml`, and the specification names that file as the one to extend (Assumptions; FR-085) | `config/lightmaps.toml`, extended. No `.env` in this feature (research R4) |
+| Shared components: nine named | FR-062 lists thirteen, adding switch, status indicator, confirmation dialog and legend | All thirteen |
+| The state machine is "driven only by contract events" | The specification makes a lost connection a failure | Two local inputs besides the events: cancel requested, stream lost |
+| "The crop is a change of the visible area" | The contract's row 4 has the backend give the working image | Both: the backend offers it by address; the screen narrows its visible area and does not fetch it |
+
+**Screenshots out of date.** All six images in `docs/design/` were read. They show the dark
+theme only; there is no screenshot of the light theme, the drop zone, the tablet layout or
+any failure state, so those follow the tokens and the specification. Where they disagree
+with the specification (full table in research R16):
+
+| Screenshot | Out of date in |
+|------------|----------------|
+| `210752` (idle, Model step) | No Simulated marker; notes beside the models; checkboxes where the specification has switches; no cell size in the map header; "Fit" is a label, not a control; walls and portals differ by colour and thickness only |
+| `210803` (Map image step) | Nothing |
+| `210813` (Grid step) | A Rows field; a "Detect again" button |
+| `210830` (trace running) | As `210752` |
+| `210840` (trace complete, Export step) | A range circle around each light source; no Simulated marker; the Export step states neither the counts nor that the file is a fixed sample; checkboxes, cell size, "Fit" and line styles as `210752` |
+| `210848` (summary and feed) | Failed tool calls are not distinguished from successful ones |
+
+Two acceptance scenarios in the specification are numbered out of order (User Story 4,
+scenarios 6 and 5; User Story 6, scenarios 8 and 7). Their content is unaffected.
+
+## Complexity Tracking
+
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| Principle V requires grid origin to be suppliable or correctable by the user; in this feature the origin is fixed at the image's top-left corner and no offset can be given | Decided by the project owner in the specification's clarifications (2026-12-10): grid offsets are out of scope for this feature (FR-021; Assumptions, "Grid offsets"). The one adjustment offered is the consented crop from the right and bottom edges. Correcting the origin is deferred to a later feature | Adding an offset control now would change the grid rule, the crop rule, the contract and every coordinate rule at once, for maps whose grid does not start at the corner, which the first traces do not need. The contract's version rules let an origin be added later as a minor version |

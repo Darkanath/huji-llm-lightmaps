@@ -1,0 +1,413 @@
+---
+description: "Task list for the UI workspace"
+---
+
+# Tasks: UI Workspace
+
+**Input**: Design documents from `/specs/002-ui-workspace/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
+
+**Tests**: Required. The constitution (Principle XI) and the plan make the deterministic
+modules test-first, and contract tests cover the one inter-container interface from both
+sides. A test task comes before the task it tests; the test must be run and seen to fail
+before implementation starts.
+
+**Organization**: By user story, after a shared foundation. The foundation is large because
+the design system, the contract's generated code and the three pure modules serve every
+story.
+
+| Phase | Content | User story |
+|-------|---------|------------|
+| 1 | Setup: two projects, configuration, shared grid cases | none |
+| 2 | Foundation: generated contract code, stand-in core, design system, pure modules, shell, containers | none |
+| 3 | Load a map | US1 (P1) |
+| 4 | Set and confirm the grid | US2 (P1) |
+| 5 | Trace the map and watch it happen | US3 (P1) |
+| 6 | Download the result | US4 (P1) |
+| 7 | Stop, fail and recover | US5 (P2) |
+| 8 | Choose a model and keep preferences | US6 (P2) |
+| 9 | Run the whole screen without a provider | US7 (P2) |
+| 10 | Any supported screen, keyboard alone | US8 (P3) |
+| 11 | Polish | none |
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: touches only files that no other [P] task in the same phase touches, and depends
+  on no unfinished task in that phase other than those named under Dependencies.
+- **[Story]**: the user story the task serves (US1 to US8).
+
+## Path Conventions
+
+- Paths are from the repository root. Design documents are under `specs/002-ui-workspace/`,
+  abbreviated below as `specs/`. The contract is `contracts/workspace/v1/`, abbreviated as
+  `contract/` only in prose; paths are written in full.
+- Field rules are cited as `data-model.md` followed by the section and the exact field name,
+  and are not repeated here.
+
+## Rules for every task
+
+These apply throughout and are not restated.
+
+- **Test task**: write the tests, run them, and confirm they fail because the thing tested
+  is missing or wrong, not because of a mistake in the test. Note the failure in the commit
+  message of the implementation task.
+- **No fixed values** (SC-015): no limit, default, model name, provider name or phase name
+  in `frontend/src` or `standin/src`. Limits come from `Settings` in the screen and from
+  `standin.config` in the stand-in.
+- **Tokens only** (FR-061): no colour, type size or spacing value in any style file other
+  than `frontend/src/design/tokens.css`.
+- **Contract only** (FR-071): only `frontend/src/contract/client.ts` knows an address, and
+  only `frontend/src/workspace/controller.ts` calls it. Generated files are never edited.
+- **Screenshots**: layout and component shapes follow `docs/design/` as measured in
+  `specs/research.md` R16; where R16 lists a screenshot as out of date, build what its
+  "Plan" column says.
+- **Lint**: `npm run check` (type check and oxlint, with both React hooks rules as errors)
+  and `uv run ruff check && uv run pyright` pass before a task is done.
+- **Sample content**: the phase names, feed text and model names in the screenshots may be
+  reused in scenario files and the configuration; never in source code.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: the two projects exist, install and lint; the shared inputs are written.
+
+- [ ] T001 Create `frontend/` with `package.json` and `package-lock.json` pinning exactly the frontend versions of `specs/research.md` R1, `tsconfig.json` (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, bundler resolution, `jsx: react-jsx`), `vite.config.ts` with two entries (`index.html`, `gallery.html`) and the Vitest configuration (jsdom), and empty `frontend/src/main.tsx` and `frontend/src/gallery.tsx`; `npm ci` and `npx vite build` succeed
+- [ ] T002 Add `frontend/.oxlintrc.json` enabling the react, jsx-a11y and typescript plugins with `react/rules-of-hooks` and `react/exhaustive-deps` set to `error`, and the npm scripts `check` (`tsc --noEmit` then oxlint), `test`, `contract` and `e2e` in `frontend/package.json`; prove the hook rules by adding a file with a conditional hook and a missing effect dependency, seeing `npm run check` fail on both, and removing it
+- [ ] T003 [P] Create `standin/` with `pyproject.toml` and `uv.lock` pinning exactly the stand-in versions of `specs/research.md` R1 (runtime: fastapi, pydantic, uvicorn, pillow; dev: the rest), the ruff, pyright strict and pytest settings copied from `toolbox/pyproject.toml`, the package `standin/src/standin/__init__.py`, and a `standin` console script in `standin/src/standin/cli.py` with empty `serve` and `contract` commands; `uv sync --frozen` succeeds
+- [ ] T004 [P] Extend `config/lightmaps.toml` with the `[workspace]` table (including the three `[[workspace.providers]]` tables and their models) and the `[standin]` table, each setting at the committed value of `specs/data-model.md` section 5, with a comment per setting; state `max_input_image_px = 8192` in `[toolbox]` instead of leaving it commented out; run the toolbox's unit tests to confirm the toolbox still starts with the file
+- [ ] T005 [P] Write `contracts/workspace/v1/examples/grid-cases.json` by hand: at least 30 cases of the grid rule in `contracts/workspace/v1/README.md`, each with `width`, `height`, `columns`, `max_columns` and the expected result or refusal kind with `nearest_columns`, plus cases for exact-fit suggestions; start with the worked values of `specs/data-model.md` section 2 and cover every boundary (crop equal to one cell, one row, one column, cell of one pixel, columns equal to and one above `max_columns`, a prime width, ties in nearest usable); record in the file how each value was calculated
+- [ ] T006 [P] Add to `.gitignore` the end-to-end configuration folder `config/.e2e/`, `frontend/playwright-report/` and `frontend/test-results/`; add `frontend/.dockerignore` and `standin/.dockerignore` so only what each Dockerfile copies is sent
+
+---
+
+## Phase 2: Foundational
+
+**Purpose**: everything every story needs. No story starts before this phase is complete.
+
+### Contract code, generated on both sides
+
+- [ ] T007 Write `frontend/scripts/contract.mjs` (`npm run contract`): from `contracts/workspace/v1/schemas/` generate `frontend/src/contract/generated/api.d.ts` and `events.d.ts` with json-schema-to-typescript, `validateEvent.js` with its type declaration from Ajv standalone (2020 dialect, `discriminator: true`, strict), and `version.ts` holding `info.version` of `openapi.json`; commit the output (`specs/research.md` R5)
+- [ ] T008 [P] Write `frontend/tests/contract/generated.test.ts`: a fresh generation equals the committed files; every line of every `contracts/workspace/v1/examples/*.jsonl` validates; `validateEvent.js` contains no `import` and no `require`; an event with a missing field and an event with an unknown `type` are rejected
+- [ ] T009 Implement `standin contract` in `standin/src/standin/cli.py`: run datamodel-code-generator on both schema files into `standin/src/standin/contract/models.py` (Pydantic v2, Python 3.12, standard collections, union operator, literals for enums, annotated constraints, no timestamp, ruff formatting), with `--check` to compare without writing; commit the output
+- [ ] T010 [P] Write `standin/tests/contract/test_contract_files.py`: `standin contract --check` passes; `openapi.json` is valid OpenAPI 3.1 (openapi-spec-validator, with the folder as base address); both schema files are valid JSON Schema 2020-12; every example line parses as the generated `TraceEvent`
+
+### Stand-in core
+
+- [ ] T011 Write `standin/tests/unit/test_config.py` for every startup check of `specs/data-model.md` section 5 "Startup checks": one test per missing, unknown, mistyped and rule-breaking setting of `[workspace]` (`accepted_formats`, `max_file_size_mb`, `max_columns`, `exact_fit_suggestions`, `max_zoom_percent`, `default_theme`, `show_tool_calls`, `providers`), of `[standin]` (`scenario`, `duration_seconds`) and of `[toolbox].max_input_image_px`, each asserting the message names the file and the setting (FR-087); and that the committed `config/lightmaps.toml` loads
+- [ ] T012 Implement `standin/src/standin/config.py` to pass T011: read the file named by `$LIGHTMAPS_CONFIG` with `tomllib`, check it with Pydantic models that implement, with no default value in code, the rule of each setting of `specs/data-model.md` section 5: `[workspace].accepted_formats`, `[workspace].max_file_size_mb`, `[workspace].max_columns`, `[workspace].exact_fit_suggestions`, `[workspace].max_zoom_percent`, `[workspace].default_theme`, `[workspace].show_tool_calls`, `[workspace].providers`, `[toolbox].max_input_image_px`, `[standin].scenario` and `[standin].duration_seconds`, expose one frozen settings object, and raise `ConfigError` naming file and setting
+- [ ] T013 [P] Write `standin/tests/unit/test_grid.py`: every case of `contracts/workspace/v1/examples/grid-cases.json` against the grid rule, including the refusal kinds and `nearest_columns`
+- [ ] T014 Implement `standin/src/standin/grid.py` to pass T013: a pure function from width, height, columns and maximum columns to a usable grid or a refusal, as `specs/data-model.md` section 2 "Result"
+- [ ] T015 [P] Write `standin/tests/unit/test_scenarios.py` for the scenario file model of `specs/data-model.md` section 4 "Scenario": fields `name`, `description`, `providers_without_key`, `upload.reject`, `proposal`, `trace.events` (with `at`, `event`, positions as `u`, `v`, `snap`), `trace.same_as` and `trace.cost`; a file with an unknown field, an `at` outside 0 to 1, events out of order, no ending event, or an event after the ending is refused with the file named; `same_as` resolves
+- [ ] T016 Implement `standin/src/standin/scenarios.py` to pass T015: a model of the scenario file as `specs/data-model.md` section 4 defines `Scenario.name`, `Scenario.description`, `Scenario.providers_without_key`, `Scenario.upload.reject`, `Scenario.proposal`, `Scenario.trace.events` (each entry's `at` and `event`, positions as `u`, `v` and `snap`), `Scenario.trace.same_as` and `Scenario.trace.cost`; a scenario's name is its file's name without the extension, and every file in the scenario folder is loaded; and write `standin/scenarios/success.json` meeting FR-081 (at least three phases, reasoning lines, succeeded and failed tool calls, walls, portals, light sources, `completed`), with a `detected` proposal
+- [ ] T017 [P] Implement `standin/src/standin/problems.py`: one function per refusal kind of `contracts/workspace/v1/README.md` "Refusals", each returning the generated `Problem` with its status code, plain-language `message`, and `limit` or `nearest_columns` where the table says so; with `standin/tests/unit/test_problems.py`
+- [ ] T018 Write `standin/tests/unit/test_session.py` for `specs/data-model.md` section 4: the discard rules of CR-004 (new map, new grid, new trace), a `waiting` trace replaced by the next start, and the trace states
+- [ ] T019 Implement `standin/src/standin/session.py` to pass T018: the entities of `specs/data-model.md` section 4 held in memory with their fields as defined there: `Session` (the current map), `Map` (`map_id`, file name, bytes, format, width, height), `Grid` (the confirmed grid, cropped bytes) and `Trace` (`trace_id`, model, state, counts placed, whether its stream was opened, how it ended)
+- [ ] T020 Write `standin/tests/contract/conftest.py`: a fixture that runs the application under Uvicorn on a free loopback port in the test process with a temporary configuration file (scenario and a duration of well under a second chosen per test), or uses `$CONTRACT_BASE_URL` when set so the same tests run against another backend; helpers that validate a response against a named definition of `api.schema.json` and an event against `events.schema.json` with jsonschema; a helper that reads a stream with httpx
+- [ ] T021 Write `standin/tests/contract/test_settings.py`: `GET /api/v1/settings` validates as `Settings`; `contract_version` equals `info.version`; `simulated` is true; every value equals the configuration (megabytes converted as `specs/data-model.md` section 5 says); providers and models are in configured order; no field holds a key (CR-008); and `test_routes.py`: the application's routes are exactly the paths and methods of `openapi.json`
+- [ ] T022 Implement `standin/src/standin/app.py` with the application factory, the settings request, the mapping of every unhandled error to an `internal_error` problem, one log line per request, and `standin serve` in `standin/src/standin/cli.py` (Uvicorn, one worker, port 8000), and of every request-validation failure to an `invalid_request` problem; routes for requests 2 to 8 are added by later tasks, so `test_routes.py` stays failing until the last route, cancel, is added in T095, and is marked expected-to-fail with that reason until then
+- [ ] T023 [P] Write `standin/Dockerfile` following `toolbox/Dockerfile` (Ubuntu 24.04, system Python 3.12, uv 0.13.13, `uv sync --frozen --no-dev`, non-root user), copying `src/`, `scenarios/` and `fixtures/`, with a build-time import check, and `CMD ["standin", "serve"]`
+
+### Design system
+
+- [ ] T024 Write `frontend/tests/tokens.test.ts`: parse `frontend/src/design/tokens.css`, and for a table of every text token against every background it is used on, in both themes, assert a contrast of at least 4.5 to 1; assert `border-control` reaches 3 to 1 on `bg`, `panel` and `raised`; assert both theme sets define exactly the same token names
+- [ ] T025 Write `frontend/src/design/tokens.css` to pass T024: the colour tokens of `specs/plan.md` "Colour tokens" and `specs/research.md` R10 as custom properties under `[data-theme="dark"]` and `[data-theme="light"]`; type families, a type scale, a 4 px spacing scale, radii, control heights, focus ring, motion durations (zero under `prefers-reduced-motion`), `layout-switch-width`, and the sizes measured in `specs/research.md` R16
+- [ ] T026 Write `frontend/src/design/base.css` (reset, body type, headings, the focus ring on `:focus-visible`, using tokens only) and import the two fontsource variable fonts in `frontend/src/main.tsx` and `frontend/src/gallery.tsx`
+- [ ] T027 [P] Write `frontend/tests/no-fixed-values.test.ts`: no colour literal, `px`/`rem` length or font name in any `.css` file under `frontend/src` other than `design/tokens.css`; no number followed by a unit of size, no accepted-format name, no provider, model or phase name in `.ts`/`.tsx` under `frontend/src` (an allow-list covers `0`, `1`, `100%` and SVG geometry of the icons); and `frontend/tests/layering.test.ts`: the import rules of `specs/plan.md` "Structure Decision", and no file under `frontend/src` contains "standin", "stand-in" or "scenario", so the screen neither refers to the stand-in (SC-014) nor can offer a scenario (FR-078)
+- [ ] T028 [P] Button in `frontend/src/design/components/Button/` (`Button.tsx`, `Button.module.css`, `Button.test.tsx`): primary, secondary, outline (Cancel trace), icon-only and pill variants; states default, hover, focus, busy, disabled with a reason; test first, operated by keyboard
+- [ ] T029 [P] Switch in `frontend/src/design/components/Switch/`: a labelled on/off control on a native checkbox with the switch role; states on, off, disabled; test first, operated by keyboard
+- [ ] T030 [P] Checkbox in `frontend/src/design/components/Checkbox/`: labelled; states checked, unchecked, disabled; test first, operated by keyboard
+- [ ] T031 [P] RadioGroup in `frontend/src/design/components/RadioGroup/`: groups with a legend, options as 44 px rows, a slot at the right of a row for a badge or a reason, a disabled group with its reason in the legend, a locked state for the whole list; arrow keys move within the one list across groups; test first
+- [ ] T032 [P] NumberField in `frontend/src/design/components/NumberField/`: label, text value in and out (the caller parses), error message tied to the field for assistive technology, empty state without error; test first
+- [ ] T033 [P] AccordionStep in `frontend/src/design/components/AccordionStep/`: numbered header button with title and one-line summary, states done, current, not reached, unavailable; `aria-expanded`; one open at a time is the caller's rule; test first, operated by keyboard
+- [ ] T034 [P] StatusIndicator in `frontend/src/design/components/StatusIndicator/`: the provider pill with name and "key set" or "no key" in words; test first
+- [ ] T035 [P] Badge in `frontend/src/design/components/Badge/`: neutral, success, information, warning, error and "last used" tones; never colour alone, always text; test first
+- [ ] T036 [P] Message in `frontend/src/design/components/Message/`: information, warning and error, each with an icon, a title, text and an optional action; test first
+- [ ] T037 [P] ConfirmDialog in `frontend/src/design/components/ConfirmDialog/`: on the native `dialog` element opened with `showModal`; title, text, confirm and cancel; Escape cancels; focus returns to the control that opened it; test first, answered and dismissed by keyboard
+- [ ] T038 [P] Progress in `frontend/src/design/components/Progress/`: a bar that shows a fraction and, by motion that stops under reduced motion, that the work is active; an indeterminate form for short waits; test first
+- [ ] T039 [P] FeedLine in `frontend/src/design/components/FeedLine/`: a faint label column and monospace text; kinds reasoning, tool call succeeded, tool call failed (a mark and the word "failed"), item ignored; `content-visibility: auto`; test first
+- [ ] T040 [P] Legend in `frontend/src/design/components/Legend/`: three entries drawn on a chip of the map surface colour with the same marks the map uses (solid line; dashed line with end bars; diamond), each carrying a `data-shape`; and export those three marks as SVG pieces for the map from `frontend/src/design/components/Legend/marks.tsx`; test first: the three shapes differ
+- [ ] T041 Build the gallery in `frontend/src/gallery.tsx`: every component of T028 to T040 in every state, with a theme switch; and write `docs/design-system.md`: every token with its use and both values, every component with its states and keyboard behaviour (FR-063)
+
+### Pure modules of the screen
+
+- [ ] T042 [P] Write `frontend/src/grid/grid.test.ts`: every case of `contracts/workspace/v1/examples/grid-cases.json`; nearest usable columns with the smaller winning a tie and none when nothing is usable; exact-fit suggestions nearest the current value first, capped at the count, without the trivial ones defined in `specs/data-model.md` section 2; parsing of the field's text (empty is no value and no error; `2.5`, `0`, text and a value above the maximum are `columns_out_of_range`)
+- [ ] T043 Implement `frontend/src/grid/grid.ts` to pass T042, importing nothing from the application
+- [ ] T044 [P] Write `frontend/src/trace/machine.test.ts`: every row of the transition table in `specs/data-model.md` section 3 "Trace state machine"; each recorded sequence in `contracts/workspace/v1/examples/` ends in its state with counts equal to the items held (SC-010); an item outside the grid and an invalid event each add an "item ignored" entry and the trace continues; a gap in `seq` and a lost stream give `failed` with "connection lost" and keep everything received; an event after the ending and an event of another trace change nothing; cancel requested then `completed` shows `completed`; tool calls are stored whatever the checkbox says
+- [ ] T045 Implement `frontend/src/trace/machine.ts` to pass T044: one reducer and its selectors, importing only contract types, with the six states and the data of `specs/data-model.md` section 3 "Trace state machine": `traceId`, `model`, `phase`, `feed`, `walls`, `portals`, `lights`, `lastSeq`, `cancelRequested`, and after an ending `counts`, `elapsedSeconds`, `cost` and `reason`
+- [ ] T046 [P] Write `frontend/src/preferences/preferences.test.ts` for `specs/data-model.md` section 3 "Preferences" (`lastModelId`, `showToolCalls`, `theme`): round trip; storage missing, throwing on read, throwing on write, holding invalid JSON, holding a wrong type for one field; every failure gives "none" and never throws
+- [ ] T047 Implement `frontend/src/preferences/preferences.ts` to pass T046: `Preferences.lastModelId`, `Preferences.showToolCalls` and `Preferences.theme` as `specs/data-model.md` section 3 "Preferences" defines them, in one stored value
+- [ ] T048 [P] Implement `frontend/src/workspace/format.ts` with tests first in `format.test.ts`: megabytes of 1,048,576 bytes, thousands separators for pixels, durations, money from amount and currency, a list of format labels in a sentence, zoom percentage
+- [ ] T049 [P] Implement `frontend/src/workspace/messages.ts` with tests first in `messages.test.ts`: one sentence builder per refusal kind of `contracts/workspace/v1/README.md` "Refusals", plus the two screen-only kinds (more than one file, not a file) and "connection lost"; each names the file where FR-014 requires it and states the limit from the `Problem` (SC-004: a changed limit changes the sentence); an unknown kind falls back to the backend's `message`
+- [ ] T050 Implement `frontend/src/contract/client.ts` with tests first in `client.test.ts` (fetch replaced): the eight requests typed with the generated types, returning either the body or a `Problem`; a network failure as a distinct result; the export returning bytes, file name from `Content-Disposition` and completeness from `Lightmaps-Export-Completeness`; and `openEventStream`, a small function over `EventSource` that reports each message's data, closes on the first error and on request, and is the one thing tests replace
+- [ ] T051 Write `frontend/src/workspace/state.test.ts` for `specs/data-model.md` section 3 "Workspace state" (`settings`, `map`, `upload`, `proposal`, `columnsInput`, `cropConsent`, `grid`, `selectedModelId`, `showToolCalls`, `theme`, `openStep`, `drawerOpen`, `layers`, `view`, `downloaded`, `download`, `pendingConfirmation`) and its derived values: "result not downloaded" (FR-052) in every combination; the leave rule (FR-097); Start trace availability with its reason (FR-039); the export state; a rejection changes nothing else (FR-015); a proposal never replaces typed text (FR-031); `cropConsent` cleared when `columnsInput` changes; the three confirmations raised only when a result is not downloaded
+- [ ] T052 Implement `frontend/src/workspace/state.ts` to pass T051: the reducer over the fields of `specs/data-model.md` section 3 "Workspace state" as defined there (`settings`, `map`, `upload`, `proposal`, `columnsInput`, `cropConsent`, `grid`, `selectedModelId`, `showToolCalls`, `theme`, `openStep`, `drawerOpen`, `layers`, `view`, `downloaded`, `download`, `pendingConfirmation`), and the four derived functions listed beneath them, importing nothing that touches the browser
+
+### Shell and containers
+
+- [ ] T053 Implement `frontend/src/workspace/controller.ts` (settings only for now): load `Settings`, check the contract version by the rule of `contracts/workspace/v1/README.md` "Versioning", choose theme and tool-call display from preferences or the settings defaults, apply the theme to the document, and dispatch; with tests first in `controller.test.ts` for loaded, failed, retried and unsupported version
+- [ ] T054 Implement the shell in `frontend/src/screen/Workspace.tsx`, `frontend/src/screen/TopBar.tsx` and `frontend/src/main.tsx`: the five regions of FR-001 laid out as the screenshots; top bar with the application name, the Simulated badge when `simulated` is true and absent otherwise (FR-011), one indicator per provider (FR-006), and the theme switch; the panel with four accordion steps, steps 2 to 4 unavailable (FR-004); in place of the drop zone, the settings error with Retry and the unsupported-version message; with component tests first in `frontend/src/screen/Workspace.test.tsx` including US7 scenario 5 (no marker when not simulated) and US6 scenario 7 (no control for a key or a budget)
+- [ ] T055 [P] Write `frontend/nginx.conf` and `frontend/Dockerfile`: build stage on `node:26.15.0-alpine`, serve stage on `nginx:1.30.9-alpine`; static files with `index.html` fallback; `/api/` to `http://backend:8000` with no body size limit; no buffering and a long read timeout on `/api/v1/traces/*/events`; a content security policy allowing the page's own origin and `blob:` images only; no caching of `index.html`
+- [ ] T056 Add the `standin` and `frontend` services to `compose.yaml` as `specs/plan.md` "Containers": network alias `backend`, `LIGHTMAPS_CONFIG=/config/${LIGHTMAPS_CONFIG_FILE:-lightmaps.toml}`, `./config` mounted read-only, a health check on the settings request, host port 8080, the frontend waiting for a healthy stand-in; `docker compose up --build` starts all three services
+- [ ] T057 Write the end-to-end base: `frontend/playwright.config.ts` with four projects (1280 and 768 pixels wide, each dark and light, Chromium); `frontend/e2e/support/` with page helpers, an axe check that fails on any violation, and a guard that fails the test on any request not to the local address; `frontend/scripts/e2e.mjs`, which for each scenario writes a copy of `config/lightmaps.toml` with that scenario and a short duration into `config/.e2e/`, recreates the stand-in with `LIGHTMAPS_CONFIG_FILE` naming it, waits for health, and runs the tests tagged for it (`specs/research.md` R14); and `frontend/e2e/fixtures/` with a script that generates small images of the sizes used in the spec's examples
+- [ ] T058 Write `frontend/e2e/stories/shell.spec.ts`: through nginx, the workspace opens with the drop zone, the Simulated marker and the provider indicators; with the stand-in stopped, the settings error and Retry appear and Retry works once it is started; the axe check passes
+
+**Checkpoint**: both projects build, lint and test; the stack starts with one command and
+shows the empty workspace.
+
+---
+
+## Phase 3: User Story 1 - Load a map (P1)
+
+**Goal**: drop or pick an image; see it, its name and size; step 2 opens; rejections are
+specific and change nothing.
+
+**Independent Test**: open the workspace, load an accepted image by each method and a
+rejected image of each kind, and check what is shown each time.
+
+- [ ] T059 [P] [US1] Write `standin/tests/unit/test_images.py`: recognising PNG, JPEG and WebP from content, not from the name; size read; a text file named `.png` is `not_an_image`; a format not in `accepted_formats` is `format_not_accepted`; the longer side exactly at `max_input_image_px` is accepted and one above is `dimension_too_large`; cropping removes pixels from the right and bottom only and keeps the format
+- [ ] T060 [US1] Implement `standin/src/standin/images.py` to pass T059, with Pillow, never trusting the declared type
+- [ ] T061 [US1] Write `standin/tests/contract/test_maps.py`: `POST /api/v1/maps` returns `MapDetails` for each accepted format; a body exactly at the maximum file size is accepted and one byte above is `file_too_large` with `limit` (inclusive limits, spec edge cases); each rejection kind validates as `Problem` with its `limit`; a second map discards the first (CR-004); a file name with spaces and non-ASCII characters is returned unchanged
+- [ ] T062 [US1] Add the submit-a-map route to `standin/src/standin/app.py` to pass T061: stop reading the body once the limit is passed; apply the real limits before consulting the scenario (FR-079); then `upload.reject` of the active scenario
+- [ ] T063 [P] [US1] Implement `frontend/src/screen/DropZone.tsx` with tests first: states the accepted formats, the maximum dimension and the maximum file size from `Settings` (FR-012); a file picker button whose filter is built from `accepted_formats`; drag-over state; more than one file or something that is not a file loads nothing and says exactly one image is needed; shows a rejection that names the file and the limit (FR-014); shows progress while sending (FR-065)
+- [ ] T064 [P] [US1] Implement `frontend/src/screen/map/MapView.tsx` with tests first: one SVG in pixels of the original image holding the image from an object URL, fitted to the area (FR-016), and accepting a dropped file to replace the map (FR-013); layers and zoom are added by later tasks
+- [ ] T065 [P] [US1] Implement `frontend/src/screen/steps/MapStep.tsx` and the name and size part of `frontend/src/screen/MapHeader.tsx` with tests first: step summary of file name and size (FR-003); format, size and limits text; Replace image through the file picker; a rejection shown in the step when a map is loaded; unavailable with the reason while a trace runs (FR-019)
+- [ ] T066 [US1] Extend `frontend/src/workspace/controller.ts` with loading and replacing a map (tests first): send the file, on success store the map, revoke the previous object URL, clear grid, geometry and feed (FR-017), close step 1 and open step 2; on rejection change nothing else (FR-015); ask for confirmation first only when a result is not downloaded (FR-018); and wire the three components into `frontend/src/screen/Workspace.tsx`
+- [ ] T067 [US1] Write `frontend/e2e/stories/us1-load-map.spec.ts`: acceptance scenarios 1 to 5 and 7 of User Story 1 with real files (picker and drop; too large; wrong format; not an image; too large in dimension; two files), each rejection naming the file and the configured limit; scenario 6 is completed in T104
+
+**Checkpoint**: a map can be loaded and replaced; every rejection kind is shown.
+
+---
+
+## Phase 4: User Story 2 - Set and confirm the grid (P1)
+
+**Goal**: see the proposal, type columns, watch the overlay follow, consent to a crop,
+confirm.
+
+**Independent Test**: load maps of known sizes, enter columns that fit, that need a crop and
+that need too large a crop, and check rows, cell size, crop and suggestions against values
+worked out by hand.
+
+- [ ] T068 [US2] Write `standin/tests/contract/test_grid.py`: the proposal validates as `GridProposal`, with the scenario's `source` and a usable number of columns derived from `proposal.cell_px`; `PUT /grid` returns `ConfirmedGrid` equal to the rule for every usable case of `grid-cases.json`; each refusal kind with `limit` or `nearest_columns`; `crop_consent_required` without consent and success with it; `working_image_url` is null without a crop and otherwise serves an image of exactly the working size; a second confirmation is calculated from the original (FR-027); confirming discards the trace (CR-004); unknown map is `map_not_found`; a body that is not a `GridConfirmation` is `invalid_request`
+- [ ] T069 [US2] Add the proposal, confirm-a-grid and working-image routes to `standin/src/standin/app.py` to pass T068
+- [ ] T070 [P] [US2] Implement `frontend/src/screen/map/GridLayer.tsx` with tests first: one SVG pattern on one rectangle from a usable grid; nothing when the field is empty or the value refused; hidden by the grid switch
+- [ ] T071 [US2] Implement `frontend/src/screen/steps/GridStep.tsx` with tests first, calling `frontend/src/grid/grid.ts` on every change: the source badge "Detected" or "Estimated" with its explanation, or "no proposal available" (FR-020); the columns field pre-filled by the proposal unless the user has typed (FR-031); rows and cell size as read-only lines (FR-021); exact-fit suggestions as pills that set the field (FR-025); "fills the image exactly"; the crop offer stating the pixels on each edge with a consent checkbox (FR-026); a refusal with its reason and the nearest usable value as a one-click suggestion (FR-023, FR-024); the permitted range in the out-of-range message; Confirm grid unavailable until the value is usable and any crop consented; unavailable with the reason while a trace runs (FR-034); step summary of the grid and whether it is confirmed
+- [ ] T072 [US2] Extend `frontend/src/workspace/controller.ts` with the proposal and confirmation (tests first): request the proposal after a map loads, showing progress, tolerating failure and lateness; confirm through the backend, showing progress while the answer is awaited (FR-065), and store its answer as the grid; show a backend refusal under the field; changing a confirmed grid returns it to unconfirmed and clears geometry and feed, after confirmation when a result is not downloaded (FR-033)
+- [ ] T073 [US2] Extend `frontend/src/screen/map/MapView.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): after a confirmed crop the visible area is the working size and the header shows the cropped size (FR-027); the header shows columns by rows with the cell size (FR-008) and the grid switch; the overlay follows the field before confirmation (FR-029)
+- [ ] T074 [US2] Write `frontend/e2e/stories/us2-grid.spec.ts`: acceptance scenarios 1 to 9 and 11 of User Story 2 with generated images of 2800 by 2100, 2000 by 1500 and 1000 by 800 pixels, including the exact crop sentence of scenario 4 and that the file on disk is unchanged; a timing check that the overlay follows a changed value within 200 ms on an image of the maximum configured dimension (SC-006); scenario 10 is completed in T104
+
+**Checkpoint**: a grid can be confirmed, with or without a crop.
+
+---
+
+## Phase 5: User Story 3 - Trace the map and watch it happen (P1)
+
+**Goal**: choose a model, start, watch phases, feed and geometry arrive, see the summary.
+
+**Independent Test**: with the successful scenario, start a trace and check that phases,
+feed lines and geometry appear in the order sent and before the trace ends, and that the
+summary matches what the stand-in reported.
+
+- [ ] T075 [P] [US3] Write `standin/tests/unit/test_player.py` with an injected clock: events come in file order at `at` times the duration; `trace_id` and `seq` from 1 rising by 1 are filled in; positions are scaled from `u`, `v` to the confirmed columns and rows with `snap` and always lie inside the grid, for several grid sizes (FR-081); the ending event carries counts equal to what was emitted, the elapsed time, `trace.cost` and the chosen model; a cancel between events yields `cancelled` next and nothing after
+- [ ] T076 [US3] Implement `standin/src/standin/player.py` to pass T075: an asynchronous generator of generated event models
+- [ ] T077 [US3] Write `standin/tests/contract/test_traces.py`: start returns `TraceStarted`; each start refusal kind (`grid_not_confirmed`, `model_unknown`, `provider_key_missing`, `trace_running`); every event of the stream validates against `events.schema.json`, with `event:` equal to its type and `id:` to its `seq`; exactly one ending event and nothing after it (CR-003); all coordinates inside the confirmed grid (CR-001); a second opening is `stream_already_opened`; a `waiting` trace is replaced by the next start; closing the stream's connection stops the trace, checked by its state and by the next start succeeding (CR-010, FR-094); a new trace discards the previous one (CR-004); while a trace is running, submitting a map and confirming a grid are each refused with `trace_running` and change nothing
+- [ ] T078 [US3] Add the start-a-trace and event-stream routes to `standin/src/standin/app.py` to pass T077, with FastAPI's `EventSourceResponse` and `ServerSentEvent` (`specs/research.md` R6); a cancelled generator marks the trace stopped; one log line when a trace ends, with how; and make the submit-a-map and confirm-a-grid routes refuse with `trace_running` while a trace is running
+- [ ] T079 [P] [US3] Implement `frontend/src/screen/map/GeometryLayer.tsx` with tests first: walls, portals and light sources from the trace state, in grid cells scaled by the cell size, each drawn with its mark from `frontend/src/design/components/Legend/marks.tsx` over a dark casing, non-scaling strokes; a light source as a marker only (FR-098); hidden by the geometry switch; 2,000 items render
+- [ ] T080 [P] [US3] Implement `frontend/src/screen/Feed.tsx` with tests first: entries in order from the trace state as `FeedLine`s (FR-043); tool calls shown or hidden by the checkbox, in their original positions when turned on (FR-038); follows new lines only while the user is at the end; stays after the trace ends (FR-044); 5,000 lines render and all remain in the document
+- [ ] T081 [P] [US3] Implement `frontend/src/screen/StatusArea.tsx` with tests first, rendering only from the trace state: the idle text; while running, the phase name, its position "n of m", the model and the progress bar (FR-041, FR-042); on completion the badge, the three counts, the model, elapsed time and cost (FR-046), with zero counts shown as zeros for a trace that placed nothing; a live region for phase, outcome and reason that does not announce feed lines (FR-069); the feed beneath
+- [ ] T082 [US3] Implement `frontend/src/screen/steps/ModelStep.tsx` with tests first: the radio list grouped by provider exactly as received (FR-035); the tool-call checkbox (FR-038); Start trace, unavailable with the reason while the grid is unconfirmed or no model is selected (FR-039); Cancel trace in the same place while running, with the list locked (FR-040); a start refusal shown beside the button; step summary of the selected model
+- [ ] T083 [US3] Extend `frontend/src/workspace/controller.ts` with the trace (tests first, with `openEventStream` replaced by the recorded sequences): start, then open the stream at once; validate each message with `validateEvent` and dispatch it, or dispatch "invalid event"; apply events once per animation frame (`specs/research.md` R11); close the stream on an ending event; on completion open the Export step (FR-046); starting again replaces geometry and feed, after confirmation when a result is not downloaded (FR-051); one trace at a time (FR-053)
+- [ ] T084 [US3] Wire into `frontend/src/screen/Workspace.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): the status area and the legend beneath the map (FR-010), the geometry switch (FR-008), and nothing of progress or outcome in the panel (FR-005)
+- [ ] T085 [US3] Write `frontend/e2e/stories/us3-trace.spec.ts`: acceptance scenarios 1 to 7 of User Story 3 against the running containers, asserting that geometry and feed lines appear before the trace ends and in order, that a placed item is on the map within 1 second of the event (SC-007), that counts shown equal items drawn (SC-010), and, as the plan's first risk check, that events arrive one by one through nginx and that closing the page stops the trace (seen in `docker compose logs standin`); scenario 8 is completed in T104
+
+**Checkpoint**: a trace runs end to end and is watched live.
+
+---
+
+## Phase 6: User Story 4 - Download the result (P1)
+
+**Goal**: after a trace, download the result file.
+
+**Independent Test**: complete a trace, download, and check a file arrives, passes Universal
+VTT validation, and the result counts as downloaded.
+
+- [ ] T086 [P] [US4] Write `standin/scripts/make_sample.sh`: generate a small plain image, import it and assemble a Universal VTT document with a few walls, a portal and a light using the toolbox's command line, and export it to `standin/fixtures/sample.dd2vtt`; run it and commit the fixture (`specs/research.md` R15)
+- [ ] T087 [P] [US4] Write `toolbox/tests/contract/test_standin_sample.py`: `standin/fixtures/sample.dd2vtt` passes the same check `validate_uvtt` applies, with no problems reported (FR-092, SC-017)
+- [ ] T088 [US4] Write `standin/tests/contract/test_export.py`: after a completed trace the export returns the fixture's bytes, a `Content-Disposition` file name of the map's name without its extension plus `.dd2vtt`, and `complete`; `nothing_to_export` before any trace and after a trace that placed nothing (FR-093); `trace_running` during a trace; the same bytes for every map
+- [ ] T089 [US4] Add the export route to `standin/src/standin/app.py` to pass T088
+- [ ] T090 [US4] Implement `frontend/src/screen/steps/ExportStep.tsx` with tests first: with geometry and no running trace, the counts the file will contain and the download button (FR-054); with no geometry, "nothing to export" and no button (FR-056); while running, that the download appears when the trace ends; when `simulated`, that the download is a fixed sample that does not contain the geometry on the map (FR-058); progress while downloading; a failure with its reason and the button still there (FR-059); "Trace again with another model", which opens step 3; step summary of the export state
+- [ ] T091 [US4] Extend `frontend/src/workspace/controller.ts` with the download (tests first): fetch the export, save the bytes under the backend's file name through a temporary object URL, set `downloaded` only on success, allow repeating it
+- [ ] T092 [US4] Write `frontend/e2e/stories/us4-download.spec.ts`: acceptance scenarios 1 to 6 of User Story 4; the downloaded bytes equal `standin/fixtures/sample.dd2vtt`; the file name derives from the map's; a failed download (the request aborted by the test) shows the reason and can be retried
+
+**Checkpoint**: the P1 flow is complete: load, grid, trace, download.
+
+---
+
+## Phase 7: User Story 5 - Stop, fail and recover (P2)
+
+**Goal**: cancel, failure and the budget cap each stop the trace, keep what was placed, say
+why, and leave retry and partial download available.
+
+**Independent Test**: run the failure and cap scenarios and cancel a successful one partway;
+check what is kept, shown and possible next.
+
+- [ ] T093 [P] [US5] Write `standin/scenarios/failure.json` (ends partway with `failed`, after some geometry) and `standin/scenarios/capped.json` (ends partway with `capped`), per `specs/data-model.md` section 4; `standin/tests/unit/test_scenarios.py` loads both
+- [ ] T094 [US5] Write `standin/tests/contract/test_cancel.py`: cancel returns `CancelAccepted`, the stream then ends with `cancelled` carrying counts equal to what was sent, within 2 seconds (SC-008), and nothing follows; cancel of an ended trace is accepted and changes nothing; cancel of an unknown trace is `trace_not_found`; after `failed`, `capped` and `cancelled` with geometry the export is `partial` (CR-005), and with nothing placed it is `nothing_to_export`
+- [ ] T095 [US5] Add the cancel route to `standin/src/standin/app.py` and the partial marking to the export route, to pass T094; cancel is the last route of `openapi.json`, so remove the expected-to-fail mark from `standin/tests/contract/test_routes.py` and see it pass
+- [ ] T096 [US5] Extend `frontend/src/screen/StatusArea.tsx` and `frontend/src/screen/steps/ModelStep.tsx` (tests first, from the recorded `failed`, `capped` and `cancelled` sequences): the cancelled, failed and capped outcomes, each with its badge, the reason in plain language for failed and capped (FR-048), counts, and elapsed time and cost where reported (FR-049); Cancel trace sends the request and waits for the ending event; Start trace available again as the retry (FR-050); map, grid and model unchanged (FR-047)
+- [ ] T097 [US5] Extend `frontend/src/screen/steps/ExportStep.tsx` (tests first): the "incomplete trace" warning listing what the file will contain, with the download still offered (FR-055); "nothing to export" after a stopped trace that placed nothing
+- [ ] T098 [US5] Extend `frontend/src/workspace/controller.ts` (tests first): a stream error or a gap in `seq` before any ending event closes the stream and dispatches "stream lost"; a `map_not_found` or `trace_not_found` answer shows the "load the map again" recovery of `specs/plan.md` "Failures"; every failure is shown where it happened and needs no reload (FR-066)
+- [ ] T099 [US5] Write `frontend/e2e/stories/us5-recover.spec.ts`: acceptance scenarios 1 to 6 of User Story 5: cancel partway in the success scenario (stopped within 2 seconds, everything received still shown, SC-008); the failure and cap scenarios; partial download and retry each in one action with no reload (SC-009); connection lost by aborting the stream in the test, then a new trace on the same map
+
+**Checkpoint**: every way a trace can end is handled.
+
+---
+
+## Phase 8: User Story 6 - Choose a model and keep preferences (P2)
+
+**Goal**: providers without a key are listed but cannot be chosen; the last model, the
+tool-call setting and the theme survive a reload; nothing else does.
+
+**Independent Test**: with the "provider without a key" scenario, check the top bar and the
+model list; run a trace, reload, and check what was kept.
+
+- [ ] T100 [P] [US6] Write `standin/scenarios/no-key.json` with one provider in `providers_without_key` (`specs/data-model.md` section 4), and extend `standin/tests/contract/test_settings.py`: that provider has `key_present: false`, the others true; starting a trace with one of its models is `provider_key_missing`
+- [ ] T101 [US6] Extend `frontend/src/screen/steps/ModelStep.tsx` and `frontend/src/screen/TopBar.tsx` (tests first): a provider without a key shows "no key" in the top bar, its models stay listed, cannot be selected, and the reason is in the group's legend (FR-036); the remembered model is preselected and marked "Last used" only if still offered and selectable, otherwise nothing is selected (FR-037)
+- [ ] T102 [US6] Extend `frontend/src/workspace/controller.ts` (tests first): write `lastModelId` when a trace starts, `showToolCalls` and `theme` when changed; restore the three at startup (FR-089); register the browser's leave confirmation only while a trace runs or a result is not downloaded, and remove it otherwise (FR-097)
+- [ ] T103 [US6] Write `frontend/e2e/stories/us6-model-preferences.spec.ts`: acceptance scenarios 1 to 8 of User Story 6: the list as configured; reload restores model, tool-call setting and theme and no map, grid or trace (SC-013); the leave confirmation appears in the two cases and no other; storage disabled in the browser context gives the configured defaults and no error; no control for a key or a budget anywhere
+
+**Checkpoint**: repeated use is quicker, and nothing sensitive or heavy is kept.
+
+---
+
+## Phase 9: User Story 7 - Run the whole screen without a provider (P2)
+
+**Goal**: one setting chooses the scenario; every state of the screen is reachable offline.
+
+**Independent Test**: with provider access blocked and no keys, run each named scenario and
+check the screen reaches the state it is for.
+
+- [ ] T104 [US7] Write `frontend/e2e/stories/confirmations.spec.ts`, completing the scenarios deferred from earlier phases: replacing the map (US1 scenario 6), changing a confirmed grid (US2 scenario 10) and starting again (US3 scenario 8) each ask for confirmation only when a result is not downloaded, clear on confirm, change nothing on refusal, and do not ask after a download
+- [ ] T105 [P] [US7] Write `standin/scenarios/estimated-grid.json` and `standin/scenarios/rejected-upload.json` (`specs/data-model.md` section 4), and `standin/tests/unit/test_all_scenarios.py`: exactly the six names of FR-077 exist, all load at startup whichever is active, and a broken file stops startup naming it
+- [ ] T106 [US7] Write `standin/tests/contract/test_scenarios.py`: each of the six scenarios produces its intended outcome on 20 runs out of 20 (SC-003); the real limits are applied in every scenario, including `rejected-upload`, where a file over the limit is still `file_too_large` (FR-079); the stand-in opens no outgoing connection (FR-076), checked by running one full flow per scenario in-process with `socket.socket.connect` replaced by a function that records and refuses any address other than the test server's own, and asserting nothing was recorded
+- [ ] T107 [P] [US7] Write `frontend/e2e/scenarios/success.spec.ts`, `failure.spec.ts` and `capped.spec.ts`, each tagged for its scenario: the whole flow reaches a completed trace, a failure partway, and a stop at the cap; the Simulated marker is visible in every state passed through (SC-016)
+- [ ] T108 [P] [US7] Write `frontend/e2e/scenarios/no-key.spec.ts`, `estimated-grid.spec.ts` and `rejected-upload.spec.ts`, each tagged for its scenario: a provider without a key; an "Estimated" proposal; every upload rejected with a named reason and nothing loaded
+- [ ] T109 [US7] Extend `frontend/scripts/e2e.mjs` and write `frontend/e2e/stories/us7-configuration.spec.ts`: with `max_file_size_mb` changed in the copied configuration and the stand-in restarted, without rebuilding the frontend image, the drop zone text and the size rejection both show the new value (FR-084, SC-004); an unusable setting stops the stand-in with a message naming it, read from the container's log
+- [ ] T110 [US7] Run `npm run e2e` in `frontend/` with the network disconnected and no API key in the environment; beneath this task record the result and a checklist of every state of the screen the specification lists (each acceptance scenario's "Then", each edge case, each row of `specs/plan.md` "Failures") against the test that reaches it, so SC-002's 100% can be read off; a state with no test is a defect to fix before the task is done
+
+**Checkpoint**: all six scenarios pass offline in four projects.
+
+---
+
+## Phase 10: User Story 8 - Any supported screen, keyboard alone (P3)
+
+**Goal**: the whole flow at 768 and 1280 pixels, in both themes, with keyboard alone.
+
+**Independent Test**: complete the whole flow using only the keyboard at both widths in each
+theme.
+
+- [ ] T111 [US8] Implement the two layouts in `frontend/src/screen/Workspace.tsx` and `frontend/src/screen/TopBar.tsx` (tests first): read `layout-switch-width` from the tokens and watch it with `matchMedia`; at or above it the panel is fixed at the right; below it the map and status area take the full width and the panel is a drawer from the right, opened and closed by a top-bar button with `aria-expanded`; it opens by itself after a map is loaded and after a trace ends, closes on Start trace and on Escape, and returns focus to its button (FR-095, FR-096)
+- [ ] T112 [US8] Implement zoom and pan in `frontend/src/screen/map/MapView.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): zoom in, zoom out and a button that returns to fit and shows the current zoom, from fit up to `max_zoom_percent` of `Settings` (FR-009); pan by dragging, scrolling and arrow keys when the map has focus; plus and minus keys; all layers move together; the view resets to fit when the map or working size changes
+- [ ] T113 [P] [US8] Write `frontend/e2e/stories/us8-keyboard.spec.ts`: the whole flow from the file picker to the download using only keyboard events, at both widths and in both themes, asserting after every step that the focused element is visible and has a visible focus ring, and that each confirmation can be answered and dismissed (SC-011)
+- [ ] T114 [P] [US8] Write `frontend/e2e/stories/us8-layout.spec.ts`: at 768 and 1280 pixels no element is cut off or overlapped except by the open drawer, checked by bounding boxes in every state of the flow; the drawer behaviour of User Story 8 scenario 5, and that during a trace reopening the drawer reaches Cancel trace (FR-096); zoom controls of scenario 4
+- [ ] T115 [P] [US8] Write `frontend/e2e/stories/accessibility.spec.ts`: the axe check on the gallery page in both themes and on every screen state reached in the scenario and story tests (add the check call to each of those tests' steps); status changes are exposed through the live region
+- [ ] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
+
+**Checkpoint**: the interface standard of the constitution is met and tested.
+
+---
+
+## Phase 11: Polish
+
+- [ ] T117 [P] Update `README.md`: the status table with feature 002, how to start the workspace, the scenarios and where the configuration is, and the test commands; and add `standin/README.md` and `frontend/README.md` of a few lines each pointing to it
+- [ ] T118 [P] Review `docs/design-system.md` against the built components and the gallery; every token and every component state is listed (FR-063)
+- [ ] T119 [P] Search `frontend/src` and `standin/src` by hand for any fixed size, limit, model name or phase name the automated test of T027 could miss; trace each number found to a token, a setting or the contract (SC-015); record the result beneath this task
+- [ ] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
+- [ ] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker with five people; first use under 3 minutes) and record each result with its date beneath this task
+- [ ] T122 Re-run the Constitution Check of `specs/plan.md` against what was built; record any difference in `specs/plan.md` and confirm the full suite (toolbox, stand-in, frontend unit and component, end to end) passes offline
+
+---
+
+## Dependencies
+
+**Between phases**: 1 → 2 → the story phases → 11. Phase 2 blocks every story.
+
+**Between stories**:
+
+| Story | Needs | Why |
+|-------|-------|-----|
+| US1 | Phase 2 | |
+| US2 | US1 | A grid needs a map |
+| US3 | US2 | A trace needs a confirmed grid |
+| US4 | US3 | An export needs a trace |
+| US5 | US3; its export checks need US4 | |
+| US6 | US3 | The last model is written when a trace starts |
+| US7 | US4, US5, US6 | Its tests run every scenario through the whole flow |
+| US8 | US4 | The keyboard run covers the whole flow; T115 gains more states as US5 to US7 land |
+
+US5 and US6 can proceed in parallel once US4 is done.
+
+**Within Phase 2**:
+
+- T007 → T008, T044, T050. T009 → T010, T012, T016, T017.
+- T011 → T012. T013 (needs T005) → T014. T015 → T016. T018 → T019. T012, T019, T020, T021 → T022.
+- T024 → T025 → T026 → T028 to T040 → T041.
+- T042 (needs T005) → T043. T044 → T045. T046 → T047. T051 (needs T043, T045, T047) → T052.
+- T050, T052 → T053 → T054. T054 → T055 (the image is built from the shell). T022, T023, T055 → T056 → T057 → T058.
+
+**Within a story**: the stand-in's test task, then its route; component tasks in parallel;
+then the controller task; then the end-to-end task.
+
+## Parallel Examples
+
+```text
+# Phase 1, after T001:
+T003 stand-in project | T004 configuration | T005 grid cases | T006 ignore files
+
+# Phase 2, the thirteen components after T026:
+T028 Button | T029 Switch | T030 Checkbox | T031 RadioGroup | T032 NumberField |
+T033 AccordionStep | T034 StatusIndicator | T035 Badge | T036 Message |
+T037 ConfirmDialog | T038 Progress | T039 FeedLine | T040 Legend
+
+# Phase 2, the pure modules' tests, alongside the stand-in core:
+T042 grid tests | T044 machine tests | T046 preferences tests | T048 format | T049 messages
+T011 config tests | T013 grid tests | T015 scenario tests | T017 problems
+
+# US1, after T062:
+T063 DropZone | T064 MapView | T065 MapStep and header
+
+# US3, alongside T075 to T078:
+T079 GeometryLayer | T080 Feed | T081 StatusArea
+
+# US7:
+T107 three scenario tests | T108 three scenario tests
+```
+
+## Implementation Strategy
+
+**The smallest thing worth showing** is Phases 1 to 6: the four P1 stories. A game master
+can load a map, confirm a grid, watch a simulated trace and download the sample file. US1
+alone shows only a map on a screen; the stories are a chain, so the first demonstration is
+the end of Phase 6.
+
+**Order**:
+
+1. Phases 1 and 2. Stop at the checkpoint: the empty workspace opens from one command.
+2. US1 to US4 in order, stopping at each checkpoint to run that story's end-to-end test.
+3. US5 and US6, in either order or together.
+4. US7, which turns the scenarios into the regression suite for everything before it.
+5. US8, then Phase 11.
+
+**Two risks are tested early on purpose**: the stream through nginx in T085, the first task
+that can show it, and the long feed in T116. If T085 fails, fix `frontend/nginx.conf` before
+continuing with US4.
+
+## Notes
+
+- Out of this feature on purpose, and not to be added by any task: reconnecting to a
+  trace's stream, and showing a light source's range (`specs/plan.md` "Notes for Feature
+  3"); grid offsets (`specs/plan.md` "Complexity Tracking").
+- `specs/data-model.md` section 5 "Fixed on purpose" lists the values that are not settings;
+  T027 and T119 do not flag them.
+- Commit after each task or each test-and-implementation pair.

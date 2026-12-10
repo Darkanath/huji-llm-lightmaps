@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightmaps.invalid/contracts/workspace/v1/schemas/api.schema.json",
+  "title": "WorkspaceApi",
+  "description": "Every request and response body of the workspace contract, version 1. The requests that carry them are in ../openapi.json. Objects accept unknown properties, so a minor version can add a field without breaking an existing screen (CR-007).",
+  "$defs": {
+    "Theme": {
+      "title": "Theme",
+      "type": "string",
+      "enum": ["dark", "light"]
+    },
+    "ImageFormat": {
+      "title": "ImageFormat",
+      "description": "One accepted image format. The screen shows the label and builds the file picker's filter from the media type and the extensions.",
+      "type": "object",
+      "required": ["id", "label", "media_type", "extensions"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1, "description": "Name shown to the user, such as PNG." },
+        "media_type": { "type": "string", "minLength": 1 },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^\\.[a-z0-9]+$" }
+        }
+      }
+    },
+    "Model": {
+      "title": "Model",
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Sent back when a trace is started." },
+        "name": { "type": "string", "minLength": 1, "description": "Shown to the user." }
+      }
+    },
+    "Provider": {
+      "title": "Provider",
+      "type": "object",
+      "required": ["id", "name", "key_present", "models"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "key_present": {
+          "type": "boolean",
+          "description": "Whether the backend holds an API key for this provider. The key itself never appears in the contract (CR-008)."
+        },
+        "models": { "type": "array", "items": { "$ref": "#/$defs/Model" } }
+      }
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Everything the screen needs before it can show anything. Fetched once at startup.",
+      "type": "object",
+      "required": [
+        "contract_version",
+        "simulated",
+        "accepted_formats",
+        "max_image_dimension_px",
+        "max_file_size_bytes",
+        "max_columns",
+        "suggestion_count",
+        "max_zoom_percent",
+        "default_theme",
+        "default_show_tool_calls",
+        "providers"
+      ],
+      "properties": {
+        "contract_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "The version of this contract the backend implements."
+        },
+        "simulated": {
+          "type": "boolean",
+          "description": "True for a backend whose traces and export are not real. The screen then shows its Simulated marker."
+        },
+        "accepted_formats": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ImageFormat" } },
+        "max_image_dimension_px": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Largest accepted longer side of an image, inclusive."
+        },
+        "max_file_size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Largest accepted file, inclusive. The screen shows it in megabytes of 1,048,576 bytes."
+        },
+        "max_columns": { "type": "integer", "minimum": 1 },
+        "suggestion_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many exact-fit suggestions the Grid step offers at most."
+        },
+        "max_zoom_percent": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Largest zoom, where 100 shows one image pixel on one screen pixel."
+        },
+        "default_theme": { "$ref": "#/$defs/Theme" },
+        "default_show_tool_calls": { "type": "boolean" },
+        "providers": {
+          "type": "array",
+          "description": "In the order to show them.",
+          "items": { "$ref": "#/$defs/Provider" }
+        }
+      }
+    },
+    "Limit": {
+      "title": "Limit",
+      "description": "The configured limit a refusal is about. The name is the name of the same value in Settings, so the screen formats both the same way.",
+      "type": "object",
+      "required": ["name", "value"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Known names: max_file_size_bytes, max_image_dimension_px, max_columns, accepted_formats."
+        },
+        "value": {
+          "description": "The configured value: a number, or for accepted_formats the list of format labels.",
+          "oneOf": [
+            { "type": "number" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        }
+      }
+    },
+    "Problem": {
+      "title": "Problem",
+      "description": "The body of every refusal and rejection (FR-074). The screen tells refusals apart by kind and writes its own text for the kinds it knows; message is the fallback for a kind it does not know.",
+      "type": "object",
+      "required": ["kind", "message"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Known kinds, by request. Submit a map: format_not_accepted, file_too_large, dimension_too_large, not_an_image. Confirm a grid: columns_out_of_range, cell_too_small, no_complete_row, crop_too_large, crop_consent_required, trace_running. Start a trace: grid_not_confirmed, model_unknown, provider_key_missing, trace_running. Stream: stream_already_opened. Export: nothing_to_export, trace_running, export_unavailable. Any request: map_not_found, trace_not_found, invalid_request, internal_error."
+        },
+        "message": { "type": "string", "minLength": 1, "description": "Plain-language reason." },
+        "limit": { "$ref": "#/$defs/Limit" },
+        "nearest_columns": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "With crop_too_large: the nearest usable number of columns, the smaller when two are equally near (FR-024). Absent when no number of columns is usable."
+        }
+      }
+    },
+    "MapDetails": {
+      "title": "MapDetails",
+      "type": "object",
+      "required": ["map_id", "file_name", "width_px", "height_px", "format"],
+      "properties": {
+        "map_id": { "type": "string", "minLength": 1 },
+        "file_name": { "type": "string", "minLength": 1 },
+        "width_px": { "type": "integer", "minimum": 1, "description": "Width of the original image." },
+        "height_px": { "type": "integer", "minimum": 1, "description": "Height of the original image." },
+        "format": { "type": "string", "description": "The id of the accepted format the content was recognised as." }
+      }
+    },
+    "GridProposal": {
+      "title": "GridProposal",
+      "description": "A suggested grid, or the statement that none is available. A proposal is never a confirmed grid (FR-030).",
+      "oneOf": [
+        { "$ref": "#/$defs/GridProposalAvailable" },
+        { "$ref": "#/$defs/GridProposalUnavailable" }
+      ]
+    },
+    "GridProposalAvailable": {
+      "title": "GridProposalAvailable",
+      "type": "object",
+      "required": ["available", "source", "columns"],
+      "properties": {
+        "available": { "const": true },
+        "source": {
+          "type": "string",
+          "enum": ["detected", "estimated"],
+          "description": "detected: from visible grid lines. estimated: the image shows no grid."
+        },
+        "columns": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "GridProposalUnavailable": {
+      "title": "GridProposalUnavailable",
+      "type": "object",
+      "required": ["available", "reason"],
+      "properties": {
+        "available": { "const": false },
+        "reason": { "type": "string", "minLength": 1, "description": "Plain-language reason." }
+      }
+    },
+    "GridConfirmation": {
+      "title": "GridConfirmation",
+      "type": "object",
+      "required": ["columns", "crop_consent"],
+      "properties": {
+        "columns": { "type": "integer" },
+        "crop_consent": {
+          "type": "boolean",
+          "description": "The user's explicit consent to the crop this number of columns needs. Ignored when no crop is needed."
+        }
+      }
+    },
+    "ConfirmedGrid": {
+      "title": "ConfirmedGrid",
+      "description": "The backend's final answer for a confirmed grid, calculated by the grid rule from the original image (CR-002).",
+      "type": "object",
+      "required": [
+        "columns",
+        "rows",
+        "cell_size_px",
+        "crop_right_px",
+        "crop_bottom_px",
+        "working_width_px",
+        "working_height_px",
+        "working_image_url"
+      ],
+      "properties": {
+        "columns": { "type": "integer", "minimum": 1 },
+        "rows": { "type": "integer", "minimum": 1 },
+        "cell_size_px": { "type": "integer", "minimum": 1 },
+        "crop_right_px": { "type": "integer", "minimum": 0 },
+        "crop_bottom_px": { "type": "integer", "minimum": 0 },
+        "working_width_px": { "type": "integer", "minimum": 1, "description": "columns times cell_size_px." },
+        "working_height_px": { "type": "integer", "minimum": 1, "description": "rows times cell_size_px." },
+        "working_image_url": {
+          "type": ["string", "null"],
+          "description": "Where the cropped image can be fetched. Null when the grid needed no crop: the working image is then the original."
+        }
+      }
+    },
+    "TraceStart": {
+      "title": "TraceStart",
+      "type": "object",
+      "required": ["map_id", "model_id"],
+      "properties": {
+        "map_id": { "type": "string", "minLength": 1 },
+        "model_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "TraceStarted": {
+      "title": "TraceStarted",
+      "type": "object",
+      "required": ["trace_id", "events_url"],
+      "properties": {
+        "trace_id": { "type": "string", "minLength": 1 },
+        "events_url": { "type": "string", "minLength": 1, "description": "The address of this trace's event stream." }
+      }
+    },
+    "CancelAccepted": {
+      "title": "CancelAccepted",
+      "description": "The cancel request was received. The trace's end is reported on its stream, by whichever ending event the backend sends (CR-003).",
+      "type": "object",
+      "required": ["trace_id"],
+      "properties": {
+        "trace_id": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

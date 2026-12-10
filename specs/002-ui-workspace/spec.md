@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Planned
 
 **Input**: User description: "Build Feature 2 of VTT Lightmap Tracer: the UI workspace. This feature delivers the complete workspace screen, every state it can be in, the design system later features reuse, and the contract the screen expects from the backend. It does not deliver the real trace. The screen runs against a stand-in backend that follows the same contract; Feature 3 must be able to replace the stand-in without changes to the screen." The full description and the decisions behind it are in `docs/design/feature-2-ui-workspace.md`.
 
@@ -232,11 +232,11 @@ the result as downloaded.
 4. **Given** the stand-in backend is active, **When** the user opens the Export step, **Then**
    it states that the download is a fixed sample file that does not contain the geometry on
    the map.
+5. **Given** the download fails, **When** the failure is reported, **Then** the Export step
+   shows the reason, the result still counts as not downloaded, and the user can try again.
 6. **Given** the stand-in backend is active, **When** the downloaded file is checked with the
    validation a real export must pass, **Then** it is a valid Universal VTT file, whether the
    trace was complete or incomplete.
-5. **Given** the download fails, **When** the failure is reported, **Then** the Export step
-   shows the reason, the result still counts as not downloaded, and the user can try again.
 
 ---
 
@@ -304,11 +304,11 @@ bar, the model list and what can be selected; run a trace, reload, and check wha
    shown; the same holds for the tool-call checkbox.
 6. **Given** a map, grid and trace are on the screen, **When** the user reloads the page and
    confirms leaving, **Then** the workspace opens with no map loaded.
+7. **Given** the user looks anywhere on the screen, **Then** there is no control and no screen
+   for entering an API key or setting the budget cap.
 8. **Given** a trace is running or a result has not been downloaded, **When** the user tries
    to reload or close the page, **Then** they are asked to confirm leaving; **Given** neither
    holds, **Then** they are not asked.
-7. **Given** the user looks anywhere on the screen, **Then** there is no control and no screen
-   for entering an API key or setting the budget cap.
 
 ---
 
@@ -395,7 +395,7 @@ viewport widths, in each theme.
 - **The columns field is emptied**: the overlay is removed, the grid cannot be confirmed, and
   no error is shown until a value is entered.
 - **The user tries to load a map or change the grid while a trace is running**: both are
-  locked during a trace, with the reason shown; the user cancels first.
+  locked during a trace, with the reason shown; the user cancels first (FR-019, FR-034).
 - **The connection to the backend is lost during a trace**: the trace is treated as failed
   with the reason "connection lost"; placed geometry and the feed are kept. The backend stops
   the trace (CR-010), so Start trace begins a new one; the lost trace cannot be rejoined.
@@ -804,8 +804,10 @@ order can be checked and a gap detected.
   cases.
 - **SC-006**: The grid overlay reflects a changed number of columns within 200 milliseconds
   on a map of the maximum configured dimension.
-- **SC-007**: A placed item appears on the map within 1 second of being received, and the
-  screen stays responsive with at least 2,000 items on the map and 5,000 lines in the feed.
+- **SC-007**: A placed item appears on the map within 1 second of being received. With 2,000
+  items on the map and 5,000 lines in the feed, typing in the columns field and toggling a
+  layer each update the screen within 200 milliseconds, and during a scroll of the feed from
+  top to bottom no single frame takes longer than 100 milliseconds.
 - **SC-008**: After Cancel trace, the trace is shown as stopped within 2 seconds, and 100% of
   the geometry and feed lines received before the stop are still shown.
 - **SC-009**: After a failed or capped trace, the user can start again or download the partial

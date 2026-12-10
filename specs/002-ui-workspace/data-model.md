@@ -1,0 +1,266 @@
+# Data Model: UI Workspace
+
+**Date**: 2026-12-10 | **Plan**: [plan.md](plan.md)
+
+Four groups of data: what crosses the contract, what the screen holds, what the stand-in
+holds, and the configuration. Field-level shapes of the first group are in the contract's
+schema files and are not repeated here; this document gives the meaning, the rules and the
+state transitions.
+
+## 1. Contract entities
+
+Shapes: [api.schema.json](../../contracts/workspace/v1/schemas/api.schema.json) and
+[events.schema.json](../../contracts/workspace/v1/schemas/events.schema.json).
+
+| Entity | Schema name | Notes |
+|--------|-------------|-------|
+| Settings | `Settings` | Fetched once at startup. Carries the contract version, the simulated flag, every limit and default the screen shows, and the providers |
+| Provider | `Provider` | `id`, `name`, `key_present`, `models` in order |
+| Model | `Model` | `id` sent when a trace starts; `name` shown |
+| Accepted format | `ImageFormat` | `label` shown; `media_type` and `extensions` build the file picker's filter |
+| Map | `MapDetails` | `map_id`, file name, original width and height |
+| Grid proposal | `GridProposal` | Available with `source` (`detected`, `estimated`) and `columns`, or not available with a reason |
+| Grid | `ConfirmedGrid` | Columns, rows, cell size, crop right and bottom, working size, and where the working image is |
+| Trace | `TraceStarted`, `TraceEvent` | A reference, then its stream |
+| Feed entry | `Reasoning`, `ToolCall` | In `seq` order |
+| Wall, portal | `WallPlaced`, `PortalPlaced` | `id`, `a`, `b` in grid cells |
+| Light source | `LightPlaced` | `id`, `position` in grid cells; no range |
+| Ending | `Completed`, `Failed`, `Capped`, `Cancelled` | Counts, and elapsed time and cost where known |
+| Refusal | `Problem` | `kind`, `message`, optional `limit` and `nearest_columns` |
+| Export | Response headers of request 8 | File name; `complete` or `partial` |
+
+## 2. The grid calculation
+
+One rule, stated in the contract ("The grid rule"), implemented twice: in the screen for the
+overlay and the crop text while the user types, and in the backend, whose answer is final.
+Both implementations are pure functions and are tested against one shared file of cases,
+`contracts/workspace/v1/examples/grid-cases.json`, written by hand from the specification's
+worked examples before either implementation exists (SC-005: at least 30 cases).
+
+**Input**: image width `W`, height `H`, columns `c`, and the setting `max_columns`.
+
+**Result**, one of:
+
+| Result | Fields |
+|--------|--------|
+| Usable | `columns`, `rows`, `cell_size_px`, `crop_right_px`, `crop_bottom_px`, `exact` (both crops are zero) |
+| Refused | `kind`: `columns_out_of_range`, `cell_too_small`, `no_complete_row` or `crop_too_large`; with `crop_too_large`, `nearest_columns` |
+
+**Derived functions**, in the screen's module only:
+
+| Function | Returns |
+|----------|---------|
+| Nearest usable columns | The usable `c` nearest to a refused one; of two equally near, the smaller. None if no `c` from 1 to `max_columns` is usable |
+| Exact-fit suggestions | Pairs (columns, rows) with both crops zero and `c <= max_columns`, nearest the current value first, at most `suggestion_count` |
+
+**Decision the specification leaves open**: the edge case "no exact-fit suggestions other
+than trivial ones" does not define trivial. This plan defines it: a suggestion is trivial,
+and is not offered, when it has one column, one row, or a cell of one pixel.
+
+**Worked values** (the first cases of the shared file):
+
+| W × H | c | Result |
+|-------|---|--------|
+| 2800 × 2100 | 40 | cell 70, 30 rows, exact |
+| 2800 × 2100 | (suggestions, `max_columns` 60) | 4×3, 8×6, 16×12, 20×15, 28×21, 40×30, 56×42 are the exact fits; six are offered, nearest the current value first |
+| 2000 × 1500 | 30 | cell 66, 22 rows, crop 20 right and 48 bottom |
+| 1000 × 800 | 60 | cell 16, right crop 40: refused, `crop_too_large`, nearest 58 (cell 17, 47 rows, crop 14 and 1) |
+| any | 0, 61, 2.5, empty | `columns_out_of_range` for the first three with `max_columns` 60; an empty field is no value and no error |
+
+## 3. What the screen holds
+
+Nothing here survives a reload except Preferences (FR-090).
+
+### Workspace state
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `settings` | not loaded, loading, loaded, failed, unsupported version | Nothing else is available until loaded |
+| `map` | none, or file, object URL, `MapDetails` | The object URL is revoked when the map is replaced |
+| `upload` | idle, sending, rejected (file name, kind, limit) | A rejection changes nothing else (FR-015) |
+| `proposal` | waiting, available, not available, none | Never overwrites `columnsInput` once the user has typed (FR-031) |
+| `columnsInput` | text | What the field shows; the grid module parses it |
+| `cropConsent` | boolean | Cleared whenever `columnsInput` changes |
+| `grid` | none, or `ConfirmedGrid` | Set only from the backend's answer |
+| `selectedModelId` | none or id | From Preferences if still offered and its provider has a key (FR-037) |
+| `showToolCalls` | boolean | From Preferences, else the settings default |
+| `theme` | `dark`, `light` | From Preferences, else the settings default |
+| `openStep` | 1 to 4 | One step open at a time |
+| `drawerOpen` | boolean | Used only in the drawer layout |
+| `layers` | grid shown, geometry shown | The two switches of the map header |
+| `view` | zoom and centre | Reset to fit when the map or the working size changes |
+| `downloaded` | boolean | True after a download succeeded since the last trace ended |
+| `download` | idle, in progress, failed (reason) | |
+| `pendingConfirmation` | none, or the action awaiting an answer | Replace map, change grid, start trace |
+
+**Derived, never stored**:
+
+- *Result not downloaded* (FR-052): the trace holds at least one item, no trace is running,
+  and `downloaded` is false. The three confirmations and the leave confirmation all use this
+  one function.
+- *Leave confirmation* (FR-097): a trace is running, or a result is not downloaded.
+- *Start trace available* (FR-039): the grid is confirmed, a model is selected, and no start
+  request is in flight; otherwise the reason.
+- *Export state* (FR-054 to FR-056): nothing to export, running, complete, incomplete.
+
+### Trace state machine
+
+One reducer. Its inputs are the contract's answer to "start a trace", the contract's events,
+and two local signals the specification requires. Components render from its state and hold
+no trace logic.
+
+| State | Meaning |
+|-------|---------|
+| `idle` | No trace on this map and grid |
+| `running` | Started; events arriving |
+| `completed` | Ended with `completed` |
+| `cancelled` | Ended with `cancelled` |
+| `failed` | Ended with `failed`, or the stream was lost |
+| `capped` | Ended with `capped` |
+
+**Data carried in every state but `idle`**: `traceId`, `model`, `phase` (name, position,
+total) or none, `feed` (entries in order, each a reasoning line, a tool call or an "item
+ignored" note), `walls`, `portals`, `lights`, `lastSeq`, `cancelRequested`, and after an
+ending: `counts`, `elapsedSeconds`, `cost`, `reason`.
+
+| From | Input | To | Effect |
+|------|-------|----|--------|
+| `idle`, any ended state | Trace started (answer to request 5) | `running` | Previous feed and geometry replaced by empty ones |
+| `running` | `phase_started` | `running` | Phase replaced |
+| `running` | `reasoning`, `tool_call` | `running` | Appended to the feed |
+| `running` | `wall_placed`, `portal_placed`, `light_placed` inside the confirmed grid | `running` | Item added |
+| `running` | A placed item outside the confirmed grid | `running` | Not added; an "item ignored" note appended |
+| `running` | An event that does not validate | `running` | An "item ignored" note appended |
+| `running` | Cancel requested (local) | `running` | `cancelRequested` set; nothing else changes until an ending event arrives |
+| `running` | `completed` | `completed` | Summary stored |
+| `running` | `cancelled` | `cancelled` | Summary stored |
+| `running` | `failed` | `failed` | Reason and summary stored |
+| `running` | `capped` | `capped` | Reason and summary stored |
+| `running` | Stream lost, or `seq` not `lastSeq + 1` (local) | `failed` | Reason "connection lost"; counts taken from what was received |
+| Any ended state | Any event | Unchanged | Ignored: one outcome per trace (CR-003) |
+| Any | Reset (map replaced, grid changed) | `idle` | Everything cleared |
+| `running` | An event with another `traceId` | `running` | Ignored |
+
+Rules:
+
+- Tool calls are always stored in the feed. The checkbox filters what is shown, so turning
+  it on shows earlier tool calls in their original positions (FR-038).
+- "Inside the confirmed grid" means every coordinate `x` is from 0 to `columns` and every
+  `y` from 0 to `rows`, inclusive.
+- The counts shown after an ending are the backend's. A test checks they equal the number of
+  items drawn (SC-010) for every recorded sequence.
+
+### Preferences
+
+| Field | Type | Kept in |
+|-------|------|---------|
+| `lastModelId` | id or none | Browser storage, one key, one JSON value |
+| `showToolCalls` | boolean or none | The same value |
+| `theme` | `dark`, `light` or none | The same value |
+
+One module reads and writes them. Storage that is missing, full, blocked or holds something
+unreadable gives "none" for every field and never an error (the edge case "Remembered
+preferences are unavailable"). `lastModelId` is written when a trace starts.
+
+## 4. What the stand-in holds
+
+In memory, for one user. Nothing is written to disk and nothing leaves the container.
+
+| Entity | Fields | Lifetime |
+|--------|--------|----------|
+| Session | Current map, or none | The process |
+| Map | `map_id`, file name, bytes, format, width, height | Until another map is submitted (CR-004) |
+| Grid | The confirmed grid; cropped bytes if cropped | Until another grid is confirmed or the map is replaced |
+| Trace | `trace_id`, model, state (`waiting`, `running`, ended), counts placed, whether its stream was opened, how it ended | Until another trace starts, a grid is confirmed or the map is replaced |
+
+Rules beyond the contract's:
+
+- A trace starts `waiting` and plays its events when its stream is opened. A `waiting` trace
+  does not block the start of another; it is replaced.
+- Cancel, and the stream's reader going away (CR-010), both stop the playback at once. After
+  a cancel the stream sends `cancelled` and ends; after a dropped reader nothing is sent.
+- The export is refused with `nothing_to_export` when the trace placed nothing, and is
+  `partial` unless the trace ended with `completed` (FR-093).
+
+### Scenario
+
+One JSON file per scenario in `standin/scenarios/`, checked against a model at startup. All
+six are loaded and checked whichever is active, so a broken file stops the service.
+
+| Field | Meaning |
+|-------|---------|
+| `name` | The file's name without its extension. The folder shipped in the image holds exactly six: `success`, `failure`, `capped`, `no-key`, `estimated-grid`, `rejected-upload`. The end-to-end performance test mounts one more beside them, which is never shipped |
+| `description` | What the scenario is for |
+| `providers_without_key` | Provider ids reported with `key_present: false`. Every other provider is reported as present |
+| `upload.reject` | None, or the `kind` every upload that passes the real limits is rejected with |
+| `proposal` | `source`, and `cell_px`, the cell size the proposed columns aim at; or not available with a reason |
+| `trace.events` | The timed list (below), or `same_as` naming another scenario |
+| `trace.cost` | The amount and currency the ending event reports |
+
+Each entry of `trace.events` has `at`, a fraction from 0 to 1 of the configured duration, and
+`event`, a contract event without `trace_id`, `seq`, `counts`, `elapsed_seconds`, `cost` and
+`model`, which the player fills in. Positions are given as fractions `u` and `v` of the
+grid's width and height with a `snap` in divisions of a cell; the player multiplies by the
+confirmed columns and rows and rounds, so every item lies inside the grid of whatever map
+was loaded (FR-081).
+
+The limits of the shared configuration are applied before the scenario is consulted, in
+every scenario (FR-079).
+
+| Scenario | Differs from `success` by |
+|----------|---------------------------|
+| `success` | Nothing: at least three phases, reasoning, succeeded and failed tool calls, walls, portals, light sources, then `completed` |
+| `failure` | Ends partway with `failed` |
+| `capped` | Ends partway with `capped` |
+| `no-key` | One provider in `providers_without_key` |
+| `estimated-grid` | `proposal.source` is `estimated` |
+| `rejected-upload` | `upload.reject` is set |
+
+## 5. Configuration
+
+One file, `config/lightmaps.toml` (research R4). No value below exists in code.
+
+### `[workspace]`: read by the backend of the screen
+
+| Setting | Committed value | Rule | Reaches the screen as |
+|---------|-----------------|------|-----------------------|
+| `accepted_formats` | `["png", "jpeg", "webp"]` | A non-empty list of formats the backend can read | `accepted_formats` |
+| `max_file_size_mb` | `25` | Whole number above 0; megabytes of 1,048,576 bytes | `max_file_size_bytes` |
+| `max_columns` | `60` | Whole number above 0 | `max_columns` |
+| `exact_fit_suggestions` | `6` | Whole number, 0 or more | `suggestion_count` |
+| `max_zoom_percent` | `800` | Whole number, 100 or more | `max_zoom_percent` |
+| `default_theme` | `"dark"` | `dark` or `light` | `default_theme` |
+| `show_tool_calls` | `true` | Boolean | `default_show_tool_calls` |
+| `providers` | Three tables | Each with `id`, `name` and a list of models, each with `id` and `name`; ids unique | `providers` |
+
+Committed providers and models, as display data (the identifiers are verified in Feature 3):
+Anthropic Claude: Haiku, Sonnet, Opus. OpenAI: Luna, Terra, Sol. Google Gemini: Hydrogen,
+Neon.
+
+### `[toolbox]`: one setting shared
+
+| Setting | Committed value | Reaches the screen as |
+|---------|-----------------|-----------------------|
+| `max_input_image_px` | `8192`, now stated instead of commented out | `max_image_dimension_px` |
+
+### `[standin]`
+
+| Setting | Committed value | Rule |
+|---------|-----------------|------|
+| `scenario` | `"success"` | The name of a scenario file present in the scenario folder |
+| `duration_seconds` | `30` | Number above 0: how long the active scenario's events are spread over |
+
+### Startup checks
+
+The stand-in refuses to start, naming the file and the setting, when: the file named by
+`$LIGHTMAPS_CONFIG` is missing or not valid TOML; a setting above is missing; a setting has
+the wrong type or breaks its rule; `[workspace]` or `[standin]` holds a setting not listed
+here; `scenario` names no scenario file; a scenario file fails its check; a scenario's
+`providers_without_key` names a provider that is not configured.
+
+### Fixed on purpose
+
+Not limits of the product, and not settings: the contract version and the `/api/v1`
+addresses (the contract); the ports inside the containers and the host port in
+`compose.yaml`; nginx's read timeout on the event stream; the design tokens, including the
+width at which the panel becomes a drawer (FR-095 makes it a token).
