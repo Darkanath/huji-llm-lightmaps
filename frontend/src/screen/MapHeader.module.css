@@ -1,0 +1,46 @@
+/*
+ * The map header (research R16: the file name bold and the details faint at the left; the
+ * switches and the zoom buttons at the right). As tall as a zoom button whatever it holds,
+ * so the map beneath does not move. Tokens only.
+ */
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  min-height: var(--size-zoom-button);
+}
+
+.details {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The name gives way first: the size is always shown whole. */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+}
+
+.separator,
+.size {
+  flex: none;
+  color: var(--color-text-faint);
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+}
