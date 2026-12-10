@@ -328,26 +328,26 @@ equal the committed ones.
 **Independent Test**: `uv run pytest -m integration` builds and starts the container and
 passes.
 
-- [ ] T092 [US2] Create `toolbox/tests/integration/conftest.py`: build the image, start the service with Compose on a temporary volume, wait for `/health`, load the sample maps into the volume by following `specs/001-agent-toolbox/contracts/store-layout.md`, provide a FastMCP client over streamable HTTP, and tear down; mark the directory `integration`; the tests make no network call once the image is built, and the fixture fails with a clear message if the image cannot be built offline and is not already present
-- [ ] T093 [P] [US2] Write `toolbox/tests/integration/test_crop_region.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T094 [P] [US2] Write `toolbox/tests/integration/test_overlay_grid.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T095 [P] [US2] Write `toolbox/tests/integration/test_overlay_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T096 [P] [US2] Write `toolbox/tests/integration/test_propose_grids.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T097 [P] [US2] Write `toolbox/tests/integration/test_convert_points.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T098 [P] [US2] Write `toolbox/tests/integration/test_snap_points.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T099 [P] [US2] Write `toolbox/tests/integration/test_detect_segments.py`: advertised schema and description match the committed contract; one successful call; one error call (`cell_size_missing`)
-- [ ] T100 [P] [US2] Write `toolbox/tests/integration/test_merge_segments.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T101 [P] [US2] Write `toolbox/tests/integration/test_join_endpoints.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T102 [P] [US2] Write `toolbox/tests/integration/test_clip_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T103 [P] [US2] Write `toolbox/tests/integration/test_translate_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T104 [P] [US2] Write `toolbox/tests/integration/test_combine_areas.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T105 [P] [US2] Write `toolbox/tests/integration/test_assemble_uvtt.py`: advertised schema and description match the committed contract; one successful call; one error call (`grid_unconfirmed`)
-- [ ] T106 [P] [US2] Write `toolbox/tests/integration/test_validate_uvtt.py`: advertised schema and description match the committed contract; one successful call; one error call
-- [ ] T107 [P] [US2] Write `toolbox/tests/integration/test_server.py`: `/health` over HTTP; a request with an unknown `Host` is refused; the version in the MCP `initialize` response equals the contract version; a file written to the volume by the contract is readable through a tool, and an image a tool returns is readable from the volume
-- [ ] T108 [P] [US2] Write `toolbox/tests/integration/test_determinism.py`: for every registry entry's example request in `toolbox/samples/requests/`, 10 calls return identical output (SC-002)
-- [ ] T109 [P] [US2] Write `toolbox/tests/integration/test_offline.py`: with the container's network disabled, every registry entry's example request runs from the command line and succeeds (SC-001, FR-007)
-- [ ] T110 [P] [US2] Create `.mcp.json` at the repository root registering the server as `toolbox` at `http://localhost:8000/mcp`
-- [ ] T111 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run pytest -m integration`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
+- [X] T092 [US2] Create `toolbox/tests/integration/conftest.py`: build the image, start the service with Compose on a temporary volume, wait for `/health`, load the sample maps into the volume by following `specs/001-agent-toolbox/contracts/store-layout.md`, provide a FastMCP client over streamable HTTP, and tear down; mark the directory `integration`; the tests make no network call once the image is built, and the fixture fails with a clear message if the image cannot be built offline and is not already present
+- [X] T093 [P] [US2] Write `toolbox/tests/integration/test_crop_region.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T094 [P] [US2] Write `toolbox/tests/integration/test_overlay_grid.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T095 [P] [US2] Write `toolbox/tests/integration/test_overlay_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T096 [P] [US2] Write `toolbox/tests/integration/test_propose_grids.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T097 [P] [US2] Write `toolbox/tests/integration/test_convert_points.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T098 [P] [US2] Write `toolbox/tests/integration/test_snap_points.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T099 [P] [US2] Write `toolbox/tests/integration/test_detect_segments.py`: advertised schema and description match the committed contract; one successful call; one error call (`cell_size_missing`)
+- [X] T100 [P] [US2] Write `toolbox/tests/integration/test_merge_segments.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T101 [P] [US2] Write `toolbox/tests/integration/test_join_endpoints.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T102 [P] [US2] Write `toolbox/tests/integration/test_clip_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T103 [P] [US2] Write `toolbox/tests/integration/test_translate_geometry.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T104 [P] [US2] Write `toolbox/tests/integration/test_combine_areas.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T105 [P] [US2] Write `toolbox/tests/integration/test_assemble_uvtt.py`: advertised schema and description match the committed contract; one successful call; one error call (`grid_unconfirmed`)
+- [X] T106 [P] [US2] Write `toolbox/tests/integration/test_validate_uvtt.py`: advertised schema and description match the committed contract; one successful call; one error call
+- [X] T107 [P] [US2] Write `toolbox/tests/integration/test_server.py`: `/health` over HTTP; a request with an unknown `Host` is refused; the version in the MCP `initialize` response equals the contract version; a file written to the volume by the contract is readable through a tool, and an image a tool returns is readable from the volume
+- [X] T108 [P] [US2] Write `toolbox/tests/integration/test_determinism.py`: for every registry entry's example request in `toolbox/samples/requests/`, 10 calls return identical output (SC-002)
+- [X] T109 [P] [US2] Write `toolbox/tests/integration/test_offline.py`: with the container's network disabled, every registry entry's example request runs from the command line and succeeds (SC-001, FR-007)
+- [X] T110 [P] [US2] Create `.mcp.json` at the repository root registering the server as `toolbox` at `http://localhost:8000/mcp`
+- [X] T111 [US2] Checkpoint in `toolbox/`: `uv run pytest`, `uv run pytest -m integration`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pyright` all pass; commit
 
 ---
 
