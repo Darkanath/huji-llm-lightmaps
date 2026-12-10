@@ -394,6 +394,20 @@ that respect.
 `210840` also shows a "Trace again with another model" button in the Export step. The
 specification neither asks for it nor forbids it; it only opens the Model step. It is kept.
 
+**Decided departures from the screenshots** (accepted by the owner on 2026-12-11, after the
+components were built and seen in a browser). Each exists so that a state is never shown by
+colour alone (FR-067, SC-012), except the last, which follows FR-062:
+
+| Screenshots show | Built | Why |
+|------------------|-------|-----|
+| The current step's number as a filled circle like any other | The filled circle with a ring around it | "Current" is told from "done" by shape |
+| Radio buttons filled when selected | An outlined circle with a dot when selected | The native radio shape; selected is told by the dot |
+| Provider indicators as a name and words in a coloured pill | The same pill with a check mark (key set) or a dash (no key) before the text | The state has a mark as well as a colour and words |
+| An unavailable primary button as a dimmed fill | No fill, a dashed edge, and the reason beneath | "Unavailable" looks the same on every control and is not a paler "available" |
+| A "Light mode" button in the top bar | A switch labelled "Dark theme" | The theme is an on/off setting, and switches are the shared component for those |
+
+`docs/design-system.md` describes the components as built, not the screenshots.
+
 **What no screenshot shows**, and is therefore designed from the tokens, the component
 shapes above and the specification: the light theme; the drop zone; the 768 pixel layout
 with the drawer; a crop offer and a refused value in the Grid step; the confirmation dialog;
