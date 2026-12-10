@@ -1,0 +1,68 @@
+/*
+ * The map: a framed surface that fills the map frame, with the drawing fitted whole inside
+ * it. Tokens only (FR-061). The drawing has no size of its own: it takes the frame's, and
+ * its viewBox fits the image into it, so a tall map never makes the page taller and the
+ * frame holds at any width (FR-068).
+ */
+
+.map {
+  position: relative;
+  min-width: 0;
+  min-height: var(--size-map-area-min-height);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-map-surface);
+}
+
+.drawing {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Over the drawing, and never in the pointer's way: the drop lands on the map itself. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* A drag over the map is shown by the words and by the dashed edge, not by colour alone. */
+.map[data-dragging] .overlay {
+  border: var(--border-width-strong) dashed var(--color-accent);
+  background-color: var(--color-scrim);
+}
+
+.map[data-dragging][data-locked] .overlay {
+  border-color: var(--color-border-control);
+}
+
+.words {
+  display: block;
+  max-width: var(--size-map-notice-width);
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-base);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The words sit on a surface of their own, so they read over any map in either theme. An
+   empty one (the announced line, while it has nothing to say) draws nothing. */
+.words:not(:empty) {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-edge);
+  border-radius: var(--radius-md);
+  background-color: var(--color-panel);
+  color: var(--color-text);
+  box-shadow: var(--shadow-overlay);
+}
