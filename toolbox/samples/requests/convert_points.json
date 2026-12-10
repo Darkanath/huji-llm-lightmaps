@@ -1,0 +1,10 @@
+{
+  "grid": {
+    "cell_size_px": 70,
+    "origin_px": {"x_px": 0, "y_px": 0},
+    "source": "given",
+    "confirmed": true
+  },
+  "from_unit": "px",
+  "points": [[140, 70], [455.5, 1032.25]]
+}

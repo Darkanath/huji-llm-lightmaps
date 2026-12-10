@@ -1,0 +1,37 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "points": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Points",
+      "type": "array"
+    },
+    "unit": {
+      "description": "The unit of the returned points.",
+      "enum": [
+        "px",
+        "grid"
+      ],
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "unit",
+    "points"
+  ],
+  "title": "ConvertPointsOutput",
+  "type": "object"
+}

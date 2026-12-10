@@ -1,0 +1,69 @@
+[project]
+name = "toolbox"
+version = "0.1.0"
+description = "Deterministic tools that AI agents call while tracing walls and doors on a battlemap"
+requires-python = "==3.12.*"
+# Versions pinned in specs/001-agent-toolbox/research.md R1 (PyPI, 2026-12-09).
+dependencies = [
+    "fastmcp==4.2.8",
+    "pydantic==2.14.4",
+    "numpy==2.5.5",
+    "opencv-python-headless==5.1.0.95",
+    "pillow==13.0.0",
+    "shapely==2.2.0",
+    "jsonschema==4.26.0",
+]
+
+[project.scripts]
+toolbox = "toolbox.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "hypothesis==6.170.35",
+    "ruff==0.17.6",
+    "pyright==1.1.414",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = "==0.13.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "-m", "not integration and not performance"]
+markers = [
+    "integration: builds and starts the container; needs Docker (run with -m integration)",
+    "performance: times every tool on a large map in its own container; needs Docker (run alone with -m performance)",
+]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+xfail_strict = true

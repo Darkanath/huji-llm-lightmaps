@@ -1,0 +1,299 @@
+{
+  "$defs": {
+    "Door": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "b": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "id": {
+          "description": "Identifier of one geometry item. Unique within a request.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "state": {
+          "default": "closed",
+          "enum": [
+            "open",
+            "closed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b"
+      ],
+      "title": "Door",
+      "type": "object"
+    },
+    "GeometrySet": {
+      "additionalProperties": false,
+      "description": "Walls, doors and lights sharing one unit and one origin.",
+      "properties": {
+        "doors": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Door"
+          },
+          "title": "Doors",
+          "type": "array"
+        },
+        "lights": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Light"
+          },
+          "title": "Lights",
+          "type": "array"
+        },
+        "unit": {
+          "const": "grid",
+          "default": "grid",
+          "title": "Unit",
+          "type": "string"
+        },
+        "walls": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Wall"
+          },
+          "title": "Walls",
+          "type": "array"
+        }
+      },
+      "title": "GeometrySet",
+      "type": "object"
+    },
+    "Grid": {
+      "additionalProperties": false,
+      "description": "A square grid over the map. It does not need to be visible on the map.",
+      "properties": {
+        "cell_size_px": {
+          "description": "Side of one cell, in pixels. May be fractional.",
+          "exclusiveMinimum": 0,
+          "title": "Cell Size Px",
+          "type": "number"
+        },
+        "confirmed": {
+          "description": "Whether the user has confirmed this grid. Tools never change this.",
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "origin_px": {
+          "$ref": "#/$defs/PixelPoint",
+          "description": "Pixel position of a grid intersection: the offset of the grid from the top-left corner of the map."
+        },
+        "source": {
+          "description": "Where the cell size came from. Tools never change this.",
+          "enum": [
+            "given",
+            "detected",
+            "estimated"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cell_size_px",
+        "origin_px",
+        "source",
+        "confirmed"
+      ],
+      "title": "Grid",
+      "type": "object"
+    },
+    "GridPoint": {
+      "additionalProperties": false,
+      "description": "A position in grid units (cells) from the top-left of the map.",
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "GridPoint",
+      "type": "object"
+    },
+    "Light": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "default": "#ffffff",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifier of one geometry item. Unique within a request.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "intensity": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Intensity",
+          "type": "number"
+        },
+        "position": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "range": {
+          "description": "Reach of the light, in cells.",
+          "exclusiveMinimum": 0,
+          "title": "Range",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "position",
+        "range"
+      ],
+      "title": "Light",
+      "type": "object"
+    },
+    "PixelPoint": {
+      "additionalProperties": false,
+      "description": "A position on the map image, in pixels from the top-left corner.",
+      "properties": {
+        "x_px": {
+          "title": "X Px",
+          "type": "number"
+        },
+        "y_px": {
+          "title": "Y Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_px",
+        "y_px"
+      ],
+      "title": "PixelPoint",
+      "type": "object"
+    },
+    "PixelRect": {
+      "additionalProperties": false,
+      "description": "A rectangle on the map image, in pixels. Must lie inside the image.",
+      "properties": {
+        "height_px": {
+          "exclusiveMinimum": 0,
+          "title": "Height Px",
+          "type": "number"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "number"
+        },
+        "x_px": {
+          "minimum": 0,
+          "title": "X Px",
+          "type": "number"
+        },
+        "y_px": {
+          "minimum": 0,
+          "title": "Y Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_px",
+        "y_px",
+        "width_px",
+        "height_px"
+      ],
+      "title": "PixelRect",
+      "type": "object"
+    },
+    "Wall": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "b": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "id": {
+          "description": "Identifier of one geometry item. Unique within a request.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b"
+      ],
+      "title": "Wall",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "geometry": {
+      "$ref": "#/$defs/GeometrySet"
+    },
+    "grid": {
+      "$ref": "#/$defs/Grid"
+    },
+    "image_id": {
+      "description": "Identifier of an image in the store. Image bytes never travel in a tool call.",
+      "pattern": "^img-[0-9a-f]{16}$",
+      "title": "Image Id",
+      "type": "string"
+    },
+    "region": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PixelRect"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Omit for the whole map."
+    },
+    "scale": {
+      "default": 1.0,
+      "description": "Enlargement factor. 1 returns the region at map scale.",
+      "maximum": 8,
+      "minimum": 1,
+      "title": "Scale",
+      "type": "number"
+    }
+  },
+  "required": [
+    "image_id",
+    "grid",
+    "geometry"
+  ],
+  "title": "OverlayGeometryInput",
+  "type": "object"
+}

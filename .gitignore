@@ -43,6 +43,8 @@ pnpm-debug.log*
 
 # Docker
 docker-compose.override.yml
+# Development store bound by compose.dev.yaml
+/data/
 
 # Logs and temporary files
 *.log

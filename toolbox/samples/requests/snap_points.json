@@ -1,0 +1,10 @@
+{
+  "unit": "grid",
+  "points": [
+    {"x": 2.1, "y": 3.05},
+    {"x": 4.45, "y": 1.1},
+    {"x": 0.25, "y": 0.25}
+  ],
+  "targets": ["intersection", "edge", "centre"],
+  "tolerance": 0.25
+}
