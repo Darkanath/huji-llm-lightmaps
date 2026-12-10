@@ -123,6 +123,12 @@ total) or none, `feed` (entries in order, each a reasoning line, a tool call or 
 ignored" note), `walls`, `portals`, `lights`, `lastSeq`, `cancelRequested`, and after an
 ending: `counts`, `elapsedSeconds`, `cost`, `reason`.
 
+Three details fixed when the machine was built: it also holds the confirmed `grid` (columns
+and rows), given with "trace started", because an item outside the grid cannot be judged
+without it; `reason` is either the backend's text or the mark "connection lost", for which
+the screen chooses the sentence; and the "invalid event" input carries the event's `seq`
+when it could be read, so that the next valid event is not mistaken for a gap.
+
 | From | Input | To | Effect |
 |------|-------|----|--------|
 | `idle`, any ended state | Trace started (answer to request 5) | `running` | Previous feed and geometry replaced by empty ones |
