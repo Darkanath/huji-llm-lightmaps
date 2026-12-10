@@ -63,11 +63,11 @@ export function RadioGroup({ name, label, groups, value, onChange, locked = fals
       aria-label={label}
       aria-disabled={locked ? true : undefined}
       aria-describedby={lockedReasonId}
-      data-locked={locked ? "" : undefined}
+      data-locked={locked ? "true" : undefined}
       className={styles.list}
     >
       {lockedReasonId === undefined ? null : (
-        <p id={lockedReasonId} className={styles.lockedReason}>
+        <p id={lockedReasonId} className={`unavailable-reason ${styles.lockedReason}`}>
           <svg className={styles.lockIcon} viewBox="0 0 20 20" aria-hidden="true">
             <path
               d="M6 9V6.5a4 4 0 0 1 8 0V9m-9 0h10v8H5z"

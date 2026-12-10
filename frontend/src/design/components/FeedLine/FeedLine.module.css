@@ -7,14 +7,14 @@
 .line {
   display: grid;
   grid-template-columns: var(--size-feed-label-width) minmax(0, 1fr);
-  column-gap: var(--space-3);
+  column-gap: var(--size-feed-gap);
   align-items: baseline;
   padding-block: var(--space-0-5);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);
   color: var(--color-text);
   content-visibility: auto;
-  contain-intrinsic-block-size: auto var(--space-6);
+  contain-intrinsic-block-size: auto var(--size-feed-line-height);
 }
 
 .label {
@@ -49,6 +49,6 @@
 
 .mark {
   flex: none;
-  width: var(--font-size-sm);
-  height: var(--font-size-sm);
+  width: var(--size-feed-mark);
+  height: var(--size-feed-mark);
 }

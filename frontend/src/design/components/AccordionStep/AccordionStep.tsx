@@ -55,7 +55,7 @@ export function AccordionStep({
   const Heading = `h${headingLevel}` as const;
 
   return (
-    <div className={styles.step} data-open={expanded ? "true" : "false"}>
+    <div className={styles.step} data-open={expanded ? "true" : undefined}>
       <Heading className={styles.heading}>
         <button
           ref={ref}
@@ -73,12 +73,12 @@ export function AccordionStep({
           <span id={titleId} className={styles.title}>
             {title}
           </span>
-          <span className={styles.visuallyHidden}> ({STATE_WORDS[state]}) </span>
+          <span className="visually-hidden"> ({STATE_WORDS[state]}) </span>
           {summary === undefined ? null : <span className={styles.summary}>{summary}</span>}
         </button>
       </Heading>
       {reason === undefined ? null : (
-        <p id={reasonId} className={styles.reason}>
+        <p id={reasonId} className={`unavailable-reason ${styles.reason}`}>
           {reason}
         </p>
       )}

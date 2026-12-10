@@ -9,18 +9,17 @@
   gap: var(--space-4);
 }
 
+/* The words are styled by .unavailable-reason of base.css. */
 .lockedReason {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .lockIcon {
   flex: none;
-  width: var(--size-icon);
-  height: var(--size-icon);
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
 }
 
 .group {
@@ -131,6 +130,10 @@
 /* A locked list: the selection stays as it is, the other rows step back. */
 .list[data-locked] .row {
   cursor: not-allowed;
+}
+
+.list[data-locked] .input {
+  border-style: dashed;
 }
 
 .list[data-locked] .row:not(:has(.input:checked)) {

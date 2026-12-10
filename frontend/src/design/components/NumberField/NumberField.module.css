@@ -24,7 +24,7 @@
   padding-inline: var(--size-row-padding-inline);
   border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background-color: var(--color-bg);
+  background-color: var(--color-field-bg);
   color: var(--color-text);
   font-size: var(--font-size-base);
   font-variant-numeric: tabular-nums;
@@ -49,6 +49,7 @@
 .hint {
   color: var(--color-text-faint);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
 }
 
 .live:empty {
@@ -61,10 +62,12 @@
   gap: var(--space-2);
   color: var(--color-error-text);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
 }
 
 .errorIcon {
   flex: none;
-  width: var(--size-icon);
-  height: var(--size-icon);
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  margin-block-start: var(--space-0-5);
 }

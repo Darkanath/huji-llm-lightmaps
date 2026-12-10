@@ -84,21 +84,38 @@
 
 .label {
   font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
 }
 
-/* Disabled: still focusable. Faint text, a dashed edge, and the reason beside it. */
-.disabled {
+/* Disabled: still focusable. Faint text, a dashed edge and no fill, and the reason beside
+   it in the shared style (.unavailable-reason of base.css). */
+.root[data-disabled] .control {
   color: var(--color-text-faint);
   cursor: not-allowed;
 }
 
-.disabled .input {
+.root[data-disabled] .input,
+.root[data-disabled] .input:checked {
   border-style: dashed;
+  background-color: transparent;
 }
 
-.reason {
+.root[data-disabled] .input:checked ~ .thumb {
+  background-color: var(--color-border-control);
+}
+
+.root[data-disabled] .mark {
   color: var(--color-text-faint);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-tight);
+}
+
+@media (forced-colors: active) {
+  .input:checked {
+    background-color: Highlight;
+  }
+
+  .thumb,
+  .input:checked ~ .thumb {
+    background-color: CanvasText;
+  }
 }

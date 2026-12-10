@@ -88,7 +88,7 @@ export function NumberField({
         </p>
       ) : null}
       {hasReason ? (
-        <p id={reasonId} className={styles.hint}>
+        <p id={reasonId} className="unavailable-reason">
           {disabledReason}
         </p>
       ) : null}

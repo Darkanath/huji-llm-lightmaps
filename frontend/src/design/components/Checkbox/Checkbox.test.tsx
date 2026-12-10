@@ -128,6 +128,29 @@ describe("Checkbox", () => {
     expect(onChange.mock.calls).toEqual([]);
   });
 
+  it("shows the reason it is unavailable, tied to the input, only while disabled", () => {
+    const { rerender } = render(
+      <Checkbox
+        checked={false}
+        onChange={() => {}}
+        label="Show tool calls"
+        description="Each call is listed."
+        disabled
+        disabledReason="Unavailable while a trace runs."
+      />,
+    );
+    const ids = (box("Show tool calls").getAttribute("aria-describedby") ?? "").split(" ");
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      "Each call is listed.",
+      "Unavailable while a trace runs.",
+    ]);
+    rerender(
+      <Checkbox checked={false} onChange={() => {}} label="Show tool calls" disabledReason="Unavailable while a trace runs." />,
+    );
+    expect(screen.queryByText("Unavailable while a trace runs.")).toBeNull();
+    expect(box("Show tool calls").hasAttribute("aria-describedby")).toBe(false);
+  });
+
   it("is not marked disabled when enabled", () => {
     render(<Checkbox checked={false} onChange={() => {}} label="Show tool calls" />);
     expect(box("Show tool calls").hasAttribute("aria-disabled")).toBe(false);

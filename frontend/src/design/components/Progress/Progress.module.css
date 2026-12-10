@@ -65,7 +65,7 @@
 }
 
 .progress[data-active] .fill::after {
-  animation: sheen calc(var(--motion-duration-slow) * 5) linear infinite;
+  animation: sheen var(--motion-duration-loop) linear infinite;
 }
 
 /* Indeterminate: dashes, one fifth of the track per dash and gap. The band is one period
@@ -88,7 +88,7 @@
 }
 
 .progress[data-form="indeterminate"][data-active] .fill {
-  animation: travel calc(var(--motion-duration-slow) * 3) linear infinite;
+  animation: travel calc(var(--motion-duration-loop) / 2) linear infinite;
 }
 
 @keyframes sheen {

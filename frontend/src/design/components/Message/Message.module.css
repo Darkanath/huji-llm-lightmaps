@@ -50,16 +50,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* Read by assistive technology, not drawn: the icon says the same to the eye. */
-.toneWord {
-  position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .text {
   margin-top: var(--space-0-5);
 }

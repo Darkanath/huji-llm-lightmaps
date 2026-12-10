@@ -73,7 +73,7 @@ describe("Message", () => {
 
   it("is an alert when the caller asks for one", () => {
     render(
-      <Message tone="error" title="The file is too large" role="alert">
+      <Message tone="error" title="The file is too large" announce="assertive">
         Choose a smaller file.
       </Message>,
     );
@@ -86,8 +86,7 @@ describe("Message", () => {
     render(
       // The rule reads the prop of a component as the attribute of an element; the notice
       // has a title, text and a control, which the output element is not meant to hold.
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-      <Message tone="warning" title="The trace is incomplete" role="status">
+      <Message tone="warning" title="The trace is incomplete" announce="polite">
         Some items are missing.
       </Message>,
     );
@@ -120,7 +119,7 @@ describe("Message", () => {
       <Message
         tone="error"
         title="The settings could not be loaded"
-        role="alert"
+        announce="assertive"
         action={
           <button type="button" onClick={retry}>
             Retry

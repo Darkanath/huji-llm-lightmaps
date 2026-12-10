@@ -76,7 +76,7 @@ export function Button({
         {busy && iconOnly ? null : children}
       </button>
       {hasReason ? (
-        <span id={reasonId} className={styles.reason}>
+        <span id={reasonId} className={`unavailable-reason ${styles.reason}`}>
           {disabledReason}
         </span>
       ) : null}

@@ -28,13 +28,13 @@
 
 .icon {
   flex: none;
-  width: var(--size-light-marker);
-  height: var(--size-light-marker);
+  width: var(--size-badge-icon);
+  height: var(--size-badge-icon);
 }
 
 /* Neutral sits on rows of the raised colour too, so an edge draws the pill. */
 .neutral {
-  border-color: var(--color-border-control);
+  border-color: var(--color-edge);
   background-color: var(--color-raised);
   color: var(--color-text-muted);
 }
@@ -59,9 +59,9 @@
   color: var(--color-error-text);
 }
 
-/* The accent pill: accent text on the amber tint, with an edge that the warning tone lacks. */
+/* The accent pill: accent text on the accent tint, with an edge that the other tones lack. */
 .accent {
   border-color: currentColor;
-  background-color: var(--color-warning-bg);
+  background-color: var(--color-accent-bg);
   color: var(--color-accent-text);
 }

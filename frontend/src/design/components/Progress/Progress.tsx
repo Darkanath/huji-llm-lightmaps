@@ -32,7 +32,7 @@ export function Progress({ value, label, labelHidden = false, active }: Progress
     <div
       className={styles.progress}
       data-form={fraction === undefined ? "indeterminate" : "determinate"}
-      data-active={isActive ? "" : undefined}
+      data-active={isActive ? "true" : undefined}
       style={style}
     >
       {labelHidden ? null : (

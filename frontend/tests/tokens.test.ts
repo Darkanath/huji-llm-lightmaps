@@ -73,7 +73,12 @@ const textPairs: [string, string[], string][] = [
   ["text-muted", surfaces, "secondary text; the legend's labels"],
   ["text-faint", surfaces, "hints; step summaries; feed labels"],
   ["accent-text", surfaces, "links, selected marks, the focus ring"],
-  ["on-accent", ["accent"], "the primary button; the current step's number"],
+  ["text", ["field-bg"], "what is typed in a field"],
+  ["text-faint", ["field-bg"], "the value of a field that cannot be changed"],
+  ["text", ["info-bg", "warning-bg", "error-bg"], "the explanation in a message of each tone"],
+  ["text-muted", ["info-bg", "warning-bg", "error-bg"], "secondary text in a message of each tone"],
+  ["on-accent", ["accent", "accent-hover"], "the primary button, also under the pointer; the current step's number"],
+  ["accent-text", ["accent-bg"], "the accent badge"],
   ["on-step-done", ["step-done"], "the number of a finished step"],
   ["success-text", ["success-bg", ...surfaces], "badge and message; the key-set indicator in the bar"],
   ["info-text", ["info-bg", ...surfaces], "badge and message"],
@@ -87,7 +92,9 @@ const textPairs: [string, string[], string][] = [
 
 // Edges that mark a control's boundary, or a state, need 3 to 1 (WCAG 1.4.11).
 const edgePairs: [string, string[], string][] = [
-  ["border-control", ["bg", "panel", "raised"], "edges of inputs and outline buttons"],
+  ["border-control", ["bg", "panel", "raised", "field-bg"], "edges of inputs and outline buttons"],
+  ["error-text", ["field-bg", "panel"], "the edge of a refused field"],
+  ["accent-text", ["accent-bg"], "the edge of the accent badge"],
   ["accent-text", surfaces, "the focus ring"],
   ["accent", ["on-accent"], "the focus ring's gap on a primary button is the surface; its text"],
 ];

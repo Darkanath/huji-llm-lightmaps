@@ -21,8 +21,7 @@
   text-align: center;
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing),
-    border-color var(--motion-duration-fast) var(--motion-easing),
-    box-shadow var(--motion-duration-fast) var(--motion-easing);
+    border-color var(--motion-duration-fast) var(--motion-easing);
 }
 
 .button svg {
@@ -76,7 +75,7 @@
 }
 
 .primary:hover:not(:disabled, [aria-disabled="true"]) {
-  box-shadow: inset 0 0 0 var(--border-width-strong) var(--color-on-accent);
+  background-color: var(--color-accent-hover);
 }
 
 /* ---------- Busy ---------- */
@@ -86,7 +85,7 @@
 }
 
 .activity {
-  animation: turn calc(var(--motion-duration-slow) * 3) linear infinite;
+  animation: turn calc(var(--motion-duration-loop) / 2) linear infinite;
 }
 
 @keyframes turn {
@@ -106,9 +105,8 @@
   cursor: not-allowed;
 }
 
+/* The words are styled by .unavailable-reason of base.css; this only places them. */
 .reason {
   display: block;
   margin-block-start: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }

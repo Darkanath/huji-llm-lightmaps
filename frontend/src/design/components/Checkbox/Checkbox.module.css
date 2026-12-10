@@ -16,7 +16,8 @@
   min-height: var(--control-height);
   color: var(--color-text);
   font-size: var(--font-size-base);
-  line-height: var(--line-height-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
   cursor: pointer;
 }
 
@@ -70,9 +71,13 @@
   min-width: 0;
 }
 
-.description {
+.description,
+.reason {
   padding-inline-start: calc(var(--size-check) + var(--space-2));
   padding-block-end: var(--space-2);
+}
+
+.description {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);

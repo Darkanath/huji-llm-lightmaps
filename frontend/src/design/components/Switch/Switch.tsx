@@ -44,8 +44,8 @@ export function Switch({
   };
 
   return (
-    <span className={styles.root}>
-      <label className={disabled ? `${styles.control} ${styles.disabled}` : styles.control}>
+    <span className={styles.root} data-disabled={disabled ? "true" : undefined}>
+      <label className={styles.control}>
         <span className={styles.track}>
           <input
             ref={ref}
@@ -74,7 +74,7 @@ export function Switch({
         {labelHidden ? null : <span className={styles.label}>{label}</span>}
       </label>
       {reason ? (
-        <span id={reasonId} className={styles.reason}>
+        <span id={reasonId} className="unavailable-reason">
           {reason}
         </span>
       ) : null}

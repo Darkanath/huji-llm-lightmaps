@@ -12,17 +12,21 @@ export type MessageProps = {
   /** One control that recovers in place, such as a Retry button. */
   action?: ReactNode | undefined;
   /**
-   * Whether assistive technology announces the notice when it appears. None by default:
+   * Whether assistive technology announces the notice when it appears: "polite" waits for
+   * a pause (role status), "assertive" interrupts (role alert). Not announced by default:
    * the caller decides, since a notice inside a region that is already live would be
    * announced twice.
    */
-  role?: "status" | "alert" | undefined;
+  announce?: "polite" | "assertive" | undefined;
   id?: string | undefined;
   ref?: Ref<HTMLDivElement> | undefined;
 };
 
 /** The tone in words, read before the title: the icon itself is hidden from readers. */
 const TONE_WORD = { info: "Information", warning: "Warning", error: "Error" } as const;
+
+/** The role that makes a notice announced in each manner. */
+const ANNOUNCE_ROLE = { polite: "status", assertive: "alert" } as const;
 
 /** A circle for information, a triangle for a warning, an octagon for an error. */
 const TONE_SHAPE = { info: "circle", warning: "triangle", error: "octagon" } as const;
@@ -52,13 +56,14 @@ function ToneIcon({ tone }: { tone: MessageProps["tone"] }) {
  * An inline notice, shown where the thing it speaks of happened. It takes no focus; the
  * only stop inside it is the action the caller passes.
  */
-export function Message({ tone, title, children, action, role, id, ref }: MessageProps) {
+export function Message({ tone, title, children, action, announce, id, ref }: MessageProps) {
+  const role = announce === undefined ? undefined : ANNOUNCE_ROLE[announce];
   return (
     <div ref={ref} id={id} role={role} className={styles.message} data-tone={tone}>
       <ToneIcon tone={tone} />
       <div className={styles.content}>
         <p className={styles.title}>
-          <span className={styles.toneWord}>{TONE_WORD[tone]}: </span>
+          <span className="visually-hidden">{TONE_WORD[tone]}: </span>
           {title}
         </p>
         <div className={styles.text}>{children}</div>

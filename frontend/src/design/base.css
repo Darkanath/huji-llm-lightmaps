@@ -1,5 +1,6 @@
 /*
- * Reset, body type, headings and the focus ring. Tokens only (FR-061): every value here is
+ * Reset, body type, headings, the focus ring and the two shared utility classes. Tokens only
+ * (FR-061): every value here is
  * a var(--…) from tokens.css, a keyword, 0, 1 or 100%. <html> carries data-theme.
  */
 
@@ -131,6 +132,28 @@ dialog::backdrop {
 
 [hidden] {
   display: none !important;
+}
+
+/* Text for assistive technology only: read, never drawn. */
+.visually-hidden {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  margin: calc(var(--border-width) * -1);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Why a control is unavailable: the same words in the same style wherever it is said. The
+   control itself takes a dashed edge and faint text (each component's own style file). */
+.unavailable-reason {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-base);
 }
 
 /* The focus ring: shown for the keyboard, on every element that can take focus. */

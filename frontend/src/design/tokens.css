@@ -10,14 +10,19 @@
  *                       [data-theme="light"] with exactly the same names; <html> carries
  *                       data-theme. Nothing else depends on the theme.
  *       surfaces        --color-bg (page) · -bar (top bar) · -panel (panel, status area,
- *                       dialog) · -raised (rows, chips, value lines, tracks)
- *       edges           --color-line (dividers ONLY) · -border-control (edges of inputs,
- *                       outline buttons, unchecked marks: 3 to 1)
+ *                       dialog) · -raised (rows, chips, value lines, tracks) · -field-bg
+ *                       (inside a text field)
+ *       edges           --color-line (dividers ONLY) · -edge (the edge of a surface or of
+ *                       a pill that is not a control: dialog, neutral indicator, neutral
+ *                       badge) · -border-control (edges of inputs, outline buttons,
+ *                       unchecked marks: 3 to 1)
  *       text            --color-text · -text-muted · -text-faint (hints, summaries; also
  *                       disabled text) · -accent-text (links, selected marks, focus ring)
  *       fills           --color-accent + -on-accent (primary button, current step number,
- *                       progress fill) · -step-done + -on-step-done (finished step number;
- *                       border of a "key set" indicator)
+ *                       progress fill) · -accent-hover (primary button under the pointer)
+ *                       · -accent-bg (tint behind accent text: the accent badge)
+ *                       · -step-done + -on-step-done (finished step number; border of a
+ *                       "key set" indicator)
  *       status tones    --color-{success|info|warning|error}-text and -bg. The text colour
  *                       also passes on bg, bar, panel and raised, so it may stand alone.
  *       map             --color-map-surface (behind the map; the legend's sample chip)
@@ -40,13 +45,15 @@
  *                       · --control-height-primary 48 px
  *   --focus-ring-*      --focus-ring-width · -offset · -color; base.css applies them to
  *                       :focus-visible, so a component adds nothing unless it hides it.
- *   --motion-*          --motion-duration-{fast|base|slow} (0 ms under reduced motion)
- *                       · --motion-easing
+ *   --motion-*          --motion-duration-{fast|base|slow} for a change of state and
+ *                       --motion-duration-loop for one turn of a repeating motion (all
+ *                       0 ms under reduced motion) · --motion-easing
  *   --layout-*          --layout-switch-width (panel becomes a drawer below it; read from
  *                       script, since a media query cannot use a custom property)
  *                       · -panel-width · -map-max-width
  *   --size-*            A measured size of one named part (R16): --size-<part>-<what>.
- *   --stroke-*          Line widths of the legend's samples and the progress bar.
+ *   --stroke-*          Line widths of the legend's samples and the progress bar, and the
+ *                       dash and gap of a portal.
  *   --shadow-* --z-*    Elevation of the drawer and the dialog.
  */
 
@@ -57,8 +64,10 @@
   --color-bar: #171a20;
   --color-panel: #1a1e25;
   --color-raised: #20252e;
+  --color-field-bg: #12151a;
 
   --color-line: #2a303a;
+  --color-edge: #3a4250;
   --color-border-control: #7a8496;
 
   --color-text: #e6e8ec;
@@ -68,6 +77,8 @@
 
   --color-accent: #f0b429;
   --color-on-accent: #1a1405;
+  --color-accent-hover: #f7c85a;
+  --color-accent-bg: #3a2e0c;
   --color-step-done: #2f5f4a;
   --color-on-step-done: #d8f5e6;
 
@@ -97,8 +108,10 @@
   --color-bar: #ffffff;
   --color-panel: #ffffff;
   --color-raised: #eef0f3;
+  --color-field-bg: #ffffff;
 
   --color-line: #d9dde3;
+  --color-edge: #c4cad3;
   --color-border-control: #737c8b;
 
   --color-text: #1b1f26;
@@ -109,6 +122,8 @@
   /* The accent stays the fill of primary buttons in both themes (R10). */
   --color-accent: #f0b429;
   --color-on-accent: #1a1405;
+  --color-accent-hover: #e0a51f;
+  --color-accent-bg: #fbe9b5;
   --color-step-done: #2f5f4a;
   --color-on-step-done: #d8f5e6;
 
@@ -194,6 +209,7 @@
   --motion-duration-fast: 120ms;
   --motion-duration-base: 200ms;
   --motion-duration-slow: 320ms;
+  --motion-duration-loop: 1600ms; /* one turn of a repeating motion: progress, busy mark */
   --motion-easing: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layout. */
@@ -206,6 +222,7 @@
   --size-top-bar-padding-inline: 24px;
   --size-indicator-padding-block: 4px;
   --size-indicator-padding-inline: 10px;
+  --size-indicator-mark: 12px;
 
   /* Accordion step. */
   --size-step-header-height: 56px;
@@ -226,22 +243,30 @@
   --size-switch-height: 24px;
   --size-switch-thumb: 18px;
   --size-icon: 20px;
+  --size-icon-sm: 16px; /* an icon set in a line of small text */
   --size-badge-padding-block: 2px;
   --size-badge-padding-inline: 10px;
+  --size-badge-icon: 12px;
 
   /* Map header, map, legend. */
   --size-zoom-button: 44px;
   --size-legend-sample-width: 28px;
   --size-legend-sample-height: 16px;
+  --size-legend-chip-padding: 2px;
   --size-light-marker: 12px;
   --stroke-wall: 3px;
   --stroke-portal: 5px;
   --stroke-casing: 2px;
+  --stroke-portal-dash: 8px;
+  --stroke-portal-gap: 4px;
 
   /* Status area, summary, feed, progress. */
   --size-status-padding-block: 14px;
   --size-status-padding-inline: 16px;
   --size-feed-label-width: 64px;
+  --size-feed-gap: 12px;
+  --size-feed-mark: 13px;
+  --size-feed-line-height: 24px; /* the height of a one-line entry, before it is measured */
   --size-feed-height: 240px;
   --stroke-progress: 6px;
 
@@ -259,5 +284,6 @@
     --motion-duration-fast: 0ms;
     --motion-duration-base: 0ms;
     --motion-duration-slow: 0ms;
+    --motion-duration-loop: 0ms;
   }
 }

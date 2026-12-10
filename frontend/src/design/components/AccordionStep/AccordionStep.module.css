@@ -107,23 +107,13 @@
   white-space: nowrap;
 }
 
+/* The words are styled by .unavailable-reason of base.css; this only places them. */
 .reason {
   padding: 0 var(--size-step-padding-inline) var(--space-3) var(--size-step-indent);
-  color: var(--color-text-faint);
-  font-size: var(--font-size-sm);
 }
 
 .body {
   display: grid;
   gap: var(--size-step-block-gap);
   padding: 0 var(--size-step-padding-inline) var(--space-5) var(--size-step-indent);
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

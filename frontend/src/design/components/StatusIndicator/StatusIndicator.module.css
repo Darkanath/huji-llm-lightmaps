@@ -9,7 +9,7 @@
   gap: var(--space-1);
   max-width: 100%;
   padding: var(--size-indicator-padding-block) var(--size-indicator-padding-inline);
-  border: var(--border-width) solid var(--color-border-control);
+  border: var(--border-width) solid var(--color-edge);
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
@@ -24,15 +24,15 @@
 }
 
 .notOk {
-  border-color: var(--color-border-control);
+  border-color: var(--color-edge);
   color: var(--color-text-muted);
 }
 
 /* The mark is as tall as the text beside it, and never shrinks when the pill is narrow. */
 .mark {
   flex: none;
-  width: var(--font-size-xs);
-  height: var(--font-size-xs);
+  width: var(--size-indicator-mark);
+  height: var(--size-indicator-mark);
   stroke-width: var(--border-width-strong);
 }
 
