@@ -46,6 +46,7 @@ def run(request: AssembleUvttInput, root: Path) -> AssembleUvttOutput:
         uvtt_schema(),
         grid_confidence=request.grid_confidence,
         allow_unconfirmed_grid=request.allow_unconfirmed_grid,
+        checked_size=(image.width_px, image.height_px),
     )
     document_id = DocumentStore(root).put(assembled.data)
     return assembled.output(document_id)

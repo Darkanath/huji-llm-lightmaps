@@ -147,6 +147,39 @@ def test_temporary_files_are_never_read(store: ImageStore, tmp_path: Path) -> No
         store.get(identifier)
 
 
+def test_load_returns_what_get_returns_and_the_pixels_its_check_decoded(
+    store: ImageStore,
+) -> None:
+    buffer = io.BytesIO()
+    Image.new("RGB", (5, 4), (10, 20, 30)).save(buffer, format="PNG")
+    identifier = store.put(buffer.getvalue())
+
+    stored, pixels = store.load(identifier)
+
+    assert stored == store.get(identifier)
+    assert pixels.size == (5, 4)
+    assert pixels.convert("RGB").getpixel((4, 3)) == (10, 20, 30)
+
+
+def test_load_makes_every_check_get_makes(store: ImageStore, tmp_path: Path) -> None:
+    # Bytes that do not match the identifier, a damaged file, and a wrong extension.
+    identifier = store.put(encode("PNG"))
+    (path,) = files(tmp_path)
+    path.write_bytes(encode("PNG", (9, 9)))
+    with pytest.raises(ImageNotFound):
+        store.load(identifier)
+
+    damaged = encode("PNG", (40, 40))[:60]
+    (tmp_path / "images" / f"{ids.image_id(damaged)}.png").write_bytes(damaged)
+    with pytest.raises(ImageUnreadable):
+        store.load(ids.image_id(damaged))
+
+    jpeg = encode("JPEG")
+    (tmp_path / "images" / f"{ids.image_id(jpeg)}.png").write_bytes(jpeg)
+    with pytest.raises(ImageUnreadable):
+        store.load(ids.image_id(jpeg))
+
+
 # ------------------------------------------------------------------------- unreadable
 
 

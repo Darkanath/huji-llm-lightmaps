@@ -27,5 +27,5 @@ WRITES_TO_STORE: Final = False
 
 def run(request: ProposeGridsInput, root: Path) -> ProposeGridsOutput:
     """Load the map from the store under ``root`` and measure it for a grid."""
-    source = images.decode(ImageStore(root).get(request.image_id).data)
+    source = images.to_array(ImageStore(root).load(request.image_id)[1])
     return core.propose_grids(source, max_proposals=request.max_proposals)

@@ -36,9 +36,14 @@ _PNG_COMPRESS_LEVEL: Final = 1
 def decode(data: bytes) -> ImageArray:
     """Decode image bytes to RGB, or RGBA when the image has transparency."""
     with Image.open(io.BytesIO(data)) as image:
-        has_alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
-        converted = image.convert("RGBA" if has_alpha else "RGB")
-        return np.asarray(converted, dtype=np.uint8).copy()
+        return to_array(image)
+
+
+def to_array(image: Image.Image) -> ImageArray:
+    """A decoded image as RGB, or RGBA when it has transparency: what ``decode`` returns."""
+    has_alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+    converted = image.convert("RGBA" if has_alpha else "RGB")
+    return np.asarray(converted, dtype=np.uint8).copy()
 
 
 def encode_png(image: ImageArray) -> bytes:

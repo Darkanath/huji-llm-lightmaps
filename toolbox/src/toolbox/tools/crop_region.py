@@ -30,7 +30,7 @@ WRITES_TO_STORE: Final = True
 def run(request: CropRegionInput, root: Path) -> CropRegionOutput:
     """Load the map from the store under ``root``, crop it, store the crop."""
     store = ImageStore(root)
-    source = core.decode(store.get(request.image_id).data)
+    source = core.to_array(store.load(request.image_id)[1])
     cropped = core.crop(source, request.region, request.scale)
     height, width = cropped.shape[:2]
     return CropRegionOutput(

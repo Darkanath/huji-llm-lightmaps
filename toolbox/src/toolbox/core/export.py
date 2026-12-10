@@ -442,17 +442,22 @@ def assemble_uvtt(
     *,
     grid_confidence: float | None = None,
     allow_unconfirmed_grid: bool = False,
+    checked_size: tuple[int, int] | None = None,
 ) -> AssembledDocument:
     """Build a Universal VTT document from the original image's bytes, the grid and the
     agent's geometry (FR-039 to FR-042). The image is embedded unchanged; every wall, door and
-    light supplied appears once, and nothing else does (FR-065, FR-067)."""
+    light supplied appears once, and nothing else does (FR-065, FR-067).
+
+    ``checked_size`` is the image's width and height when the caller has already decoded it in
+    full, as the image store does; the image is then not decoded again before the document is
+    built. The finished document is still validated in full, its image included."""
     pixels_per_grid = _pixels_per_grid(grid)
     if not grid.confirmed and not allow_unconfirmed_grid:
         raise _unconfirmed(grid)
     _require_unique_identifiers(geometry)
     _require_finite_lights(geometry)
     try:
-        width, height = image_size(image)
+        width, height = checked_size or image_size(image)
     except ValueError as error:
         raise ImageUnreadable(
             str(error), field="image_id", accepted="a PNG, JPEG or WebP image"

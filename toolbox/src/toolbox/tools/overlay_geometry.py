@@ -31,7 +31,7 @@ WRITES_TO_STORE: Final = True
 def run(request: OverlayGeometryInput, root: Path) -> OverlayGeometryOutput:
     """Load the map from the store under ``root``, draw the geometry, store the result."""
     store = ImageStore(root)
-    source = core.decode(store.get(request.image_id).data)
+    source = core.to_array(store.load(request.image_id)[1])
     region = request.region or core.full_region(source)
     result = core.overlay_geometry(source, request.grid, request.geometry, region, request.scale)
     height, width = result.image.shape[:2]

@@ -34,7 +34,7 @@ WRITES_TO_STORE: Final = False
 
 def run(request: DetectSegmentsInput, root: Path) -> DetectSegmentsOutput:
     """Load the map from the store under ``root`` and detect candidates in it."""
-    source = images.decode(ImageStore(root).get(request.image_id).data)
+    source = images.to_array(ImageStore(root).load(request.image_id)[1])
     return core.detect_segments(
         source,
         request.grid,
