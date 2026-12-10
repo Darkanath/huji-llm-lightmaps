@@ -25,7 +25,5 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"],
     setupFiles: ["./tests/setup.ts"],
     css: { modules: { classNameStrategy: "non-scoped" } },
-    // Removed once the first test exists (T008).
-    passWithNoTests: true,
   },
 });
