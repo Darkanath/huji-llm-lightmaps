@@ -62,3 +62,8 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# End-to-end tests of the workspace (specs/002-ui-workspace): generated configuration and reports
+config/.e2e/
+frontend/playwright-report/
+frontend/test-results/

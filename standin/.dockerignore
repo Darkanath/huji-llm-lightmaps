@@ -1,0 +1,10 @@
+# Only pyproject.toml, uv.lock, src/, scenarios/ and fixtures/ are copied into the image.
+.venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+tests/
+scripts/
+Dockerfile
+.dockerignore
