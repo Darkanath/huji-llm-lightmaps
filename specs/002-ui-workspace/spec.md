@@ -63,6 +63,19 @@ column of steps on the right. The *status area* is the region beneath the map.
 - Q: Is one model per trace a deviation from Principle III of the constitution? → A: No. This
   feature has one agent role, so one model per trace satisfies the principle. The plan's
   Constitution Check says so.
+- Q: When the screen loses its connection to the backend during a trace, or the user reloads
+  or closes the page, should the backend stop the trace? → A: Yes. The backend stops the
+  trace as soon as the screen is gone, as if it were cancelled. A trace cannot be rejoined.
+- Q: At the tablet width of 768 pixels, where should the panel with the four steps go? → A:
+  It becomes a drawer that slides over the map from the right, opened and closed with a
+  button in the top bar, and it opens by itself when a step needs the user.
+- Q: When the user tries to reload or close the page while a trace is running or a result
+  has not been downloaded, should the browser ask them to confirm leaving? → A: Yes, in
+  those two cases, and in no other.
+- Q: How should a light source be drawn on the map: as a marker at its position only, or
+  with a circle showing how far its light reaches? → A: As a marker at its position only. The
+  contract carries a light source's position and no range; range is decided by the backend at
+  export and is not shown in the screen.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -289,8 +302,11 @@ bar, the model list and what can be selected; run a trace, reload, and check wha
    one is chosen.
 5. **Given** the user switches theme, **When** they reload the page, **Then** the same theme is
    shown; the same holds for the tool-call checkbox.
-6. **Given** a map, grid and trace are on the screen, **When** the user reloads the page,
-   **Then** the workspace opens with no map loaded.
+6. **Given** a map, grid and trace are on the screen, **When** the user reloads the page and
+   confirms leaving, **Then** the workspace opens with no map loaded.
+8. **Given** a trace is running or a result has not been downloaded, **When** the user tries
+   to reload or close the page, **Then** they are asked to confirm leaving; **Given** neither
+   holds, **Then** they are not asked.
 7. **Given** the user looks anywhere on the screen, **Then** there is no control and no screen
    for entering an API key or setting the budget cap.
 
@@ -345,14 +361,17 @@ viewport widths, in each theme.
    picker) to downloading the result, **Then** every step can be completed, the focused control
    is always visibly marked, and confirmations can be answered and dismissed.
 2. **Given** a viewport 768 pixels wide, **When** the workspace is used, **Then** every region
-   and control is reachable and no content is cut off or overlapped; the same holds at 1280
-   pixels.
+   and control is reachable and no content is cut off or overlapped, other than by the open
+   panel drawer; the same holds at 1280 pixels.
 3. **Given** either theme, **When** any state of the screen is shown, **Then** all text meets
    the contrast level stated in the Success Criteria and the geometry remains distinguishable
    over the map.
 4. **Given** the map is larger than the map area, **When** the user uses the zoom controls,
    **Then** they can zoom in, zoom out, return to a view that fits the whole map, and move
    around the map when it is larger than the area.
+5. **Given** a viewport 768 pixels wide, **When** the workspace is shown, **Then** the map
+   takes the full width, the panel is a drawer over the map opened and closed with a button in
+   the top bar, and the drawer opens by itself after a map is loaded and after a trace ends.
 
 ---
 
@@ -378,7 +397,13 @@ viewport widths, in each theme.
 - **The user tries to load a map or change the grid while a trace is running**: both are
   locked during a trace, with the reason shown; the user cancels first.
 - **The connection to the backend is lost during a trace**: the trace is treated as failed
-  with the reason "connection lost"; placed geometry and the feed are kept.
+  with the reason "connection lost"; placed geometry and the feed are kept. The backend stops
+  the trace (CR-010), so Start trace begins a new one; the lost trace cannot be rejoined.
+- **The page is reloaded or closed during a trace**: the user is asked to confirm leaving
+  (FR-097). If they leave, the backend stops the trace (CR-010) and the workspace reopens with
+  no map loaded. If they stay, the trace continues undisturbed.
+- **The page is reloaded or closed with a result that has not been downloaded**: the user is
+  asked to confirm leaving (FR-097).
 - **Cancel is chosen at the moment the trace completes**: whichever outcome the backend
   reports is shown; the screen never shows two outcomes for one trace.
 - **A completed trace that placed nothing**: the status area shows zero counts, the Export
@@ -517,6 +542,8 @@ viewport widths, in each theme.
   a new trace starts, the grid changes or the map is replaced.
 - **FR-045**: Walls, portals and light sources MUST be drawn on the map as each is received,
   at their positions on the confirmed grid, not only when the trace ends.
+- **FR-098**: A light source MUST be drawn as a marker at its position only. The screen MUST
+  NOT draw or state a light's range.
 - **FR-046**: On completion the status area MUST show the counts of wall segments, portals and
   light sources, the model, the elapsed time and the cost, as reported by the backend, and the
   panel MUST open the Export step.
@@ -575,6 +602,15 @@ viewport widths, in each theme.
 - **FR-067**: Every control and every state MUST be operable with the keyboard alone, with a
   visible focus marker. The file picker is the keyboard route for loading a map.
 - **FR-068**: The workspace MUST be fully usable at viewport widths of 768 and 1280 pixels.
+- **FR-095**: At a viewport width of 1280 pixels the panel MUST be fixed on the right beside
+  the map. At 768 pixels the panel MUST be a drawer that slides over the map from the right,
+  opened and closed with a button in the top bar; the map area and the status area then take
+  the full width. The width at which the layout switches is a token of the design system.
+- **FR-096**: The drawer MUST open by itself whenever the panel changes step on the user's
+  behalf (after a map is loaded, after a trace ends), MUST be closable with the keyboard, and
+  MUST return focus to its button when closed. Start trace MUST close it, so the map and the
+  status area are visible while the trace runs; Cancel trace MUST remain reachable by
+  reopening it.
 - **FR-069**: Changes in the status area (phase, outcome, failure reason) MUST be announced to
   assistive technology; individual feed lines need not be.
 
@@ -608,6 +644,8 @@ viewport widths, in each theme.
 - **FR-080**: The stand-in MUST pace its trace events over a configured duration, so that
   progress, the feed and cancelling can be observed, and MUST stop sending events promptly
   when a trace is cancelled.
+- **FR-094**: The stand-in MUST stop a trace when the screen stops receiving its events
+  (CR-010), so that this rule can be tested without a provider.
 - **FR-081**: The stand-in's sample trace MUST include at least three phases, reasoning lines,
   successful and failed tool calls, walls, portals and light sources, placed within the
   confirmed grid of whatever map was loaded.
@@ -645,6 +683,10 @@ viewport widths, in each theme.
 - **FR-089**: The screen MUST remember, on the same device and browser, exactly three things:
   the model of the most recent trace, the tool-call checkbox and the theme.
 - **FR-090**: Maps, grids, geometry, feeds and results MUST NOT be kept after a reload.
+- **FR-097**: When the user tries to reload or close the page while a trace is running or
+  there is a result that has not been downloaded (FR-052), the screen MUST ask the user to
+  confirm leaving, using the browser's own leave confirmation. In every other state it MUST
+  NOT ask.
 - **FR-091**: API keys MUST never be held, shown or stored by the screen. The contract carries
   only whether a provider's key is present.
 
@@ -677,7 +719,7 @@ order can be checked and a gap detected.
 | Tool call           | Tool name, a short summary of the request, outcome (succeeded or failed), outcome summary | No             |
 | Wall placed         | Identifier, start and end points                                                         | No             |
 | Portal placed       | Identifier, start and end points                                                         | No             |
-| Light source placed | Identifier, position, range                                                              | No             |
+| Light source placed | Identifier, position                                                                     | No             |
 | Completed           | Counts of walls, portals and light sources; elapsed time; cost; model                    | Yes            |
 | Failed              | Reason kind, plain-language reason; counts; elapsed time and cost if known               | Yes            |
 | Stopped at the cap  | Plain-language reason; counts; elapsed time and cost                                     | Yes            |
@@ -704,6 +746,9 @@ order can be checked and a gap detected.
   one. The stand-in's fixed sample (FR-092) is the one case where the file does not contain
   the geometry on the map, and it is allowed only for a backend that reports itself as
   simulated.
+- **CR-010**: When the screen stops receiving a trace's events, because the connection is
+  lost or the page is reloaded or closed, the backend stops that trace as it would on a
+  cancel: no further work is done for it. A trace cannot be rejoined afterwards.
 - **CR-006**: Cost is an amount with a currency. The contract does not say how it is
   calculated.
 - **CR-007**: A change that an existing screen cannot work with raises the contract's major
@@ -732,7 +777,8 @@ order can be checked and a gap detected.
 - **Feed entry**: A reasoning line or a tool call with its outcome, in the order received.
 - **Wall**: A straight segment between two points, in grid cells.
 - **Portal**: A straight segment between two points, in grid cells; one type only.
-- **Light source**: A point in grid cells with a range.
+- **Light source**: A point in grid cells. Its range and other light properties are not part
+  of this feature's contract; the backend decides them at export.
 - **Export**: The downloadable Universal VTT file for the geometry on the map, complete or
   partial, and whether it has been downloaded. From the stand-in it is a fixed sample file.
 - **Preferences**: The last model, the tool-call display setting and the theme, kept on the
