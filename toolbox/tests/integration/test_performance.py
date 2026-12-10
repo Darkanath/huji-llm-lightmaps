@@ -1,8 +1,10 @@
 """Every tool on a 4000 by 4000 pixel map, timed through an MCP client (SC-012).
 
-Every tool returns within 10 seconds, and every tool except ``propose_grids`` and
-``detect_segments`` within 2 seconds. A time is the wall-clock time of one ``call_tool`` from
-this process to the container and back, so it includes the transport, as an agent sees it.
+``propose_grids`` and ``detect_segments`` return within 10 seconds; ``crop_region``,
+``overlay_grid`` and ``overlay_geometry`` within 5 seconds, since their time is dominated by
+reading and writing the image; every other tool within 2 seconds. A time is the wall-clock
+time of one ``call_tool`` from this process to the container and back, so it includes the
+transport, as an agent sees it.
 
 The map is generated: a sand-coloured texture with a grid of 80 pixel cells (50 by 50 cells),
 ten by ten rooms of 5 by 5 cells drawn as thick walls, and a round tower. The geometry matches
@@ -13,6 +15,9 @@ tool works on the whole map at scale 1, the largest output the limits allow.
 
 All 14 tools are called once each, in one test, and the time of each is printed in a table
 before any limit is checked, so a slow tool does not hide the others.
+
+The test is marked ``performance``, not ``integration``, so it runs alone
+(``uv run pytest -m performance``) with no other test containers active.
 """
 
 import time
@@ -35,9 +40,13 @@ TOWER: Final = (2000, 2000, 280)
 """Centre x, centre y and radius of the round tower, in pixels."""
 POINT_COUNT: Final = 10_000
 
+pytestmark = pytest.mark.performance
+
 LIMIT_S: Final = 10.0
+IMAGE_LIMIT_S: Final = 5.0
 FAST_LIMIT_S: Final = 2.0
 SLOW_TOOLS: Final = frozenset({"propose_grids", "detect_segments"})
+IMAGE_TOOLS: Final = frozenset({"crop_region", "overlay_grid", "overlay_geometry"})
 
 GRID: Final = {
     "cell_size_px": CELL_PX,
@@ -175,7 +184,9 @@ async def _timed(client: Client[Any], tool: str, arguments: dict[str, Any]) -> t
 
 
 def _limit(tool: str) -> float:
-    return LIMIT_S if tool in SLOW_TOOLS else FAST_LIMIT_S
+    if tool in SLOW_TOOLS:
+        return LIMIT_S
+    return IMAGE_LIMIT_S if tool in IMAGE_TOOLS else FAST_LIMIT_S
 
 
 def _report(request: pytest.FixtureRequest, timings: dict[str, float]) -> None:

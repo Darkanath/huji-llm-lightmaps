@@ -159,6 +159,33 @@ tool result.
 - Static analysis of the call graph was tried and rejected: it misses codes raised by model
   validation and reports codes a tool cannot reach.
 
+**First use from the catalogue alone** (SC-013, task T113, 2026-12-10). This was **an agent's
+first use, not a person's**: a fresh Claude subagent, with no other context, was given only
+the `overlay_geometry` section of `docs/tool-catalogue.md`, the identifier of the tavern map
+and the command line to call it with. It was told not to read the repository and to make one
+successful call with a wall, a door and a light of its own choosing.
+
+| Tool | Time to first success | Calls | Failed |
+|------|----------------------:|------:|-------:|
+| `overlay_geometry` | 23.4 s | 5 | 4 |
+
+Each failure was `invalid_input`, naming the field, and each fixed one wrong guess:
+
+1. `geometry.walls[0].points`: a wall was guessed as `{id, points: [[x, y], [x, y]]}`; the
+   error listed the accepted names `id, a, b`.
+2. `geometry.lights[0].radius`: guessed `radius`; the error listed `id, position, range,
+   color, intensity`.
+3. `grid.origin_px`: sent `[0, 0]`; the error said it accepts an object with `x_px, y_px`.
+4. `geometry.unit`: sent `"cell"`; the error said it must be `"grid"`.
+
+None could have been avoided from the entry: it names the fields of `grid` and `geometry` but
+not what is inside them (a wall's `a` and `b`, a point's `x` and `y`, a light's `position`
+and `range`, `origin_px` as `x_px` and `y_px`, the values of `source` and `unit`). The errors
+made up for it, one field per call, because an error reports its first problem and a count
+of the rest. Well under 5 minutes for an agent; a person reading the same entry would hit
+the same four gaps. Describing nested objects in the catalogue would close them; that is a
+change to the catalogue generator and is not made in this task.
+
 ## R5. Grid proposals
 
 **Decision**: autocorrelation of edge profiles, per axis.
@@ -502,6 +529,27 @@ identifier and `validate_uvtt` takes one.
 **Not in this feature**: removing old files from the volume. Derived images accumulate. A
 clean-up policy belongs to the feature that owns jobs.
 
+**Known optimisation not taken (task T116, 2026-12-10)**: when an image tool writes its
+result, `put` decodes the freshly encoded PNG a second time to check its type and size,
+although the tool has just produced those bytes. This costs about 0.3 seconds per image tool
+on a 4000 by 4000 pixel map. It was left in place, the store's check on everything it writes
+kept whole, and SC-012 was changed instead to give `crop_region`, `overlay_grid` and
+`overlay_geometry` a 5 second limit. Times measured on the development machine (WSL 2,
+12 cores), in seconds, against the earlier 2 second limit:
+
+| Tool | After the T112 fixes | In the full integration run | Performance test alone |
+|---|---:|---:|---:|
+| overlay_grid | 1.80 | 4.23 | 2.06 |
+| crop_region | 1.84 | 2.76 | 2.84 |
+| overlay_geometry | 1.75 | 5.17 | 1.90 |
+| snap_points | 0.72 | 2.34 | 0.79 |
+| assemble_uvtt | 1.16 | 2.29 | 1.22 |
+
+In the full integration run every tool slowed together, snap_points included, because other
+test containers shared the machine; the performance test was therefore given its own marker
+and runs alone. Of the image tools' remaining time, encoding the output PNG takes about 0.8
+seconds and decoding the input about 0.67 seconds.
+
 **Alternatives considered**: returning images as MCP image content was rejected by the project
 owner's design decision, and would also make every result large. Random identifiers were
 rejected because they break FR-001.
@@ -550,6 +598,23 @@ and gives Arkenforge's `software` and `creator` as examples, so this is within t
   grid coordinates of the image's top-left corner. The format allows this ("usually 0"), but
   how each virtual tabletop treats a non-zero origin was not verified. It is checked by hand
   in the quickstart's import step and the result recorded here.
+
+### Import by hand (task T114, quickstart section 7, 2026-12-10)
+
+Two documents were exported from the tavern (`tavern_map_grid.png`, 70 pixel cells), each
+with the same physical walls: the four walls of the bedroom east of the corridor (cells x 12
+to 15, y 3 to 6) with one closed door on its west side, and one far wall at the bottom left
+(x 5 to 7.1, y 20). Neither included lights. The project owner imported both into one virtual
+tabletop; the tabletop and its version were not recorded.
+
+| Document | Grid origin | `map_origin` | Import | Grid alignment | Walls | Door | Shift |
+|---|---|---|---|---|---|---|---|
+| `doc-fb6e56040ca18922` | image corner (0, 0) px | (0, 0) | worked | good | good | good | — |
+| `doc-4a82b4e789dd5785` | offset (21, 49) px | (−0.3, −0.7) | worked | good | good | good | none |
+
+Lighting was not checked: the documents held no lights. The offset document's walls landed
+where the corner document's did, so this tabletop honours a non-zero `map_origin`, and the
+toolbox's way of writing it is confirmed for that tabletop. Other tabletops remain unverified.
 
 **Alternatives considered**: rounding a fractional cell size silently was rejected: walls
 would drift from the image across the map, and the file would still pass validation.

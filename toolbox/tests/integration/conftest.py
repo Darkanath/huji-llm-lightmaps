@@ -1,7 +1,8 @@
 """The container the integration tests run against, and helpers for talking to it.
 
 Every test in this directory is marked ``integration`` and so is deselected by default; run them
-with ``uv run pytest -m integration``. They need Docker and Docker Compose.
+with ``uv run pytest -m integration``. The exception is the timing test, marked ``performance``
+and run alone with ``uv run pytest -m performance``. They need Docker and Docker Compose.
 
 One container serves the whole session. It is started from the repository's ``compose.yaml``
 under a Compose project name of its own, with an override that gives the image a fixed tag and
@@ -53,9 +54,13 @@ INTEGRATION_DIR: Final = Path(__file__).resolve().parent
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Mark every test in this directory ``integration``. Runs before ``-m`` deselects."""
+    """Mark every test in this directory ``integration``. Runs before ``-m`` deselects.
+
+    A test marked ``performance`` is left out, so ``-m integration`` does not run it: it is
+    timed alone, with no other test containers competing for the machine.
+    """
     for item in items:
-        if INTEGRATION_DIR in item.path.parents:
+        if INTEGRATION_DIR in item.path.parents and not item.get_closest_marker("performance"):
             item.add_marker(pytest.mark.integration)
 
 

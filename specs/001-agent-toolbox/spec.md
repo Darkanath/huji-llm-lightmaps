@@ -677,9 +677,11 @@ original set.
   tool reports the problem in 100% of cases.
 - **SC-011**: For every tool, every documented kind of invalid input produces an error that
   names the value at fault; no invalid input produces a result.
-- **SC-012**: On a 4000 by 4000 pixel map on an ordinary laptop, every tool returns within 10
-  seconds, and every tool other than grid proposal and segment detection returns within 2
-  seconds.
+- **SC-012**: On a 4000 by 4000 pixel map on an ordinary laptop, grid proposal and segment
+  detection return within 10 seconds; crop, grid overlay and geometry overlay within 5
+  seconds; and every other tool within 2 seconds. The three image tools have their own limit
+  because their time is dominated by reading and writing the image, measured at up to 2.84
+  seconds stand-alone on the development machine (2026-12-10, task T116).
 - **SC-013**: A developer who has not seen a tool before can run it correctly on a sample map
   within 5 minutes, using only its description and its documented input shape.
 

@@ -59,9 +59,10 @@ venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers", "-m", "not integration"]
+addopts = ["--strict-markers", "-m", "not integration and not performance"]
 markers = [
     "integration: builds and starts the container; needs Docker (run with -m integration)",
+    "performance: times every tool on a large map in its own container; needs Docker (run alone with -m performance)",
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
