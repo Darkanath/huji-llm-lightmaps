@@ -50,6 +50,16 @@ refusals apart by `kind`, never by status code or by the text of `message`.
 | Export | `nothing_to_export`, `trace_running`, `export_unavailable` |
 | Any | `map_not_found`, `trace_not_found`, `invalid_request`, `internal_error` |
 
+The status code of each kind is in `openapi.json`. The two kinds of any request have these:
+
+| Kind | Status | When |
+|------|--------|------|
+| `invalid_request` | `422` | The request cannot be read as `openapi.json` describes it: a missing parameter, a body of the wrong shape |
+| `internal_error` | `500` | The backend failed while handling the request |
+
+A backend may also answer `invalid_request` with `404` or `405` for an address or a method
+this contract does not have.
+
 "More than one file" and "not a file" are decided by the screen before anything is sent, so
 they are not kinds of this contract.
 

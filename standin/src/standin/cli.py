@@ -1,29 +1,67 @@
 """The command-line adapter: ``standin serve`` and ``standin contract``.
 
-``serve`` exists and does nothing yet: T022 fills it. ``contract`` writes the contract's
-models, or with ``--check`` says whether the committed ones are current.
+``serve`` runs the application after every startup check has passed; a check that fails is
+printed and the command exits with status 1, serving nothing (FR-087). ``contract`` writes
+the contract's models, or with ``--check`` says whether the committed ones are current.
+
+``serve`` reads two environment variables: ``$LIGHTMAPS_CONFIG`` names the shared
+configuration file, and ``$STANDIN_SCENARIOS`` may name the folder of scenario files, in
+place of the ``scenarios`` folder of the project.
 """
 
 import argparse
 import json
+import logging
+import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from standin import __version__
+import uvicorn
+
+from standin import __version__, scenarios
+from standin.app import create_app
+from standin.config import ConfigError
 
 type Command = Callable[[argparse.Namespace], int]
 """Runs one sub-command and returns the exit status."""
 
 
-def serve(args: argparse.Namespace) -> int:
-    """Run the stand-in's application. Does nothing yet: task T022 fills it."""
-    return 0
-
-
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 """The stand-in's project folder, which holds ``pyproject.toml``."""
+
+SCENARIOS_VARIABLE = "STANDIN_SCENARIOS"
+"""May name the folder of scenario files: the tests and the end-to-end run use their own."""
+SCENARIOS_DIR = PROJECT_DIR / "scenarios"
+"""The scenario files, in a checkout and in the image: the package is installed editable, so
+it runs from ``src`` beside them."""
+
+SERVE_HOST = "0.0.0.0"
+SERVE_PORT = 8000
+"""The address inside the container. Fixed on purpose, not a setting (data-model.md,
+section 5): Compose and the screen's nginx name it."""
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def scenario_folder(environ: Mapping[str, str]) -> Path:
+    """The folder ``$STANDIN_SCENARIOS`` names, or the project's own."""
+    location = environ.get(SCENARIOS_VARIABLE, "").strip()
+    return Path(location) if location else SCENARIOS_DIR
+
+
+def serve(args: argparse.Namespace) -> int:
+    """Run the stand-in's application on port 8000, after every startup check."""
+    try:
+        startup = scenarios.startup(os.environ, scenario_folder(os.environ))
+    except ConfigError as exc:
+        print(f"standin: cannot start\n{exc}", file=sys.stderr)
+        return 1
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    # One worker: the session is in memory. The application logs its own line per request.
+    uvicorn.run(create_app(startup), host=SERVE_HOST, port=SERVE_PORT, workers=1, access_log=False)
+    return 0
+
 
 SCHEMAS_DIR = PROJECT_DIR.parent / "contracts" / "workspace" / "v1" / "schemas"
 """The contract's two schema files (specs/002-ui-workspace/research.md R5)."""

@@ -4,7 +4,7 @@
     "title": "VTT Lightmap Tracer: workspace contract",
     "version": "1.0.0",
     "summary": "Everything the workspace screen asks of the backend and everything it receives.",
-    "description": "The rules that go with these requests are in README.md beside this file. Body shapes are in schemas/api.schema.json and the events of a trace's stream in schemas/events.schema.json. Every refusal has a Problem body; the screen tells refusals apart by its kind, not by the status code."
+    "description": "The rules that go with these requests are in README.md beside this file. Body shapes are in schemas/api.schema.json and the events of a trace's stream in schemas/events.schema.json. Every refusal has a Problem body; the screen tells refusals apart by its kind, not by the status code. Any request may be refused with invalid_request (422) or internal_error (500)."
   },
   "servers": [
     {
@@ -24,6 +24,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "schemas/api.schema.json#/$defs/Settings"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
                 }
               }
             }
@@ -101,7 +111,17 @@
             }
           },
           "422": {
-            "description": "dimension_too_large (with the limit) or not_an_image.",
+            "description": "dimension_too_large (with the limit) or not_an_image; or invalid_request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -140,6 +160,26 @@
           },
           "404": {
             "description": "map_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_request: the request cannot be read as this document describes it, for example a missing parameter or a body of the wrong shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -208,7 +248,17 @@
             }
           },
           "422": {
-            "description": "columns_out_of_range (with the limit), cell_too_small, no_complete_row, crop_too_large (with nearest_columns) or crop_consent_required.",
+            "description": "columns_out_of_range (with the limit), cell_too_small, no_complete_row, crop_too_large (with nearest_columns) or crop_consent_required; or invalid_request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -259,6 +309,26 @@
           },
           "409": {
             "description": "grid_not_confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_request: the request cannot be read as this document describes it, for example a missing parameter or a body of the wrong shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -317,7 +387,17 @@
             }
           },
           "422": {
-            "description": "model_unknown.",
+            "description": "model_unknown; or invalid_request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -357,6 +437,26 @@
           },
           "404": {
             "description": "trace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_request: the request cannot be read as this document describes it, for example a missing parameter or a body of the wrong shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -406,6 +506,26 @@
           },
           "409": {
             "description": "stream_already_opened: a trace cannot be rejoined.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_request: the request cannot be read as this document describes it, for example a missing parameter or a body of the wrong shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -476,6 +596,26 @@
           },
           "409": {
             "description": "nothing_to_export or trace_running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_request: the request cannot be read as this document describes it, for example a missing parameter or a body of the wrong shape.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/api.schema.json#/$defs/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error: the backend failed while handling the request.",
             "content": {
               "application/json": {
                 "schema": {
