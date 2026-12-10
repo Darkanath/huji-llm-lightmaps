@@ -168,9 +168,16 @@ class Backend:
 
 class StartBackend(Protocol):
     def __call__(
-        self, scenario: str | None = None, duration_seconds: float | None = None
+        self,
+        scenario: str | None = None,
+        duration_seconds: float | None = None,
+        scenario_folder: Path | None = None,
     ) -> Backend:
-        """A backend running the scenario over the duration; the defaults when not given."""
+        """A backend running the scenario over the duration; the defaults when not given.
+
+        ``scenario_folder`` is where the scenario files are read from: the committed folder
+        when not given, or a folder a test wrote its own scenario files in.
+        """
         ...
 
 
@@ -217,9 +224,13 @@ def start_backend(tmp_path: Path) -> Iterator[StartBackend]:
     servers = list[_Server]()
     other = os.environ.get(BASE_URL_VARIABLE, "").strip()
 
-    def start(scenario: str | None = None, duration_seconds: float | None = None) -> Backend:
+    def start(
+        scenario: str | None = None,
+        duration_seconds: float | None = None,
+        scenario_folder: Path | None = None,
+    ) -> Backend:
         if other:
-            if scenario is not None or duration_seconds is not None:
+            if scenario is not None or duration_seconds is not None or scenario_folder is not None:
                 pytest.skip(f"${BASE_URL_VARIABLE} is set: the test cannot choose a scenario")
             location = os.environ.get(CONFIG_VARIABLE, "").strip()
             path = Path(location) if location else COMMITTED_CONFIG
@@ -234,7 +245,9 @@ def start_backend(tmp_path: Path) -> Iterator[StartBackend]:
         )
         path = tmp_path / f"lightmaps-{len(servers)}.toml"
         path.write_text(toml_text(configuration), encoding="utf-8")
-        application = create_app(scenarios.startup({CONFIG_VARIABLE: str(path)}, SCENARIO_FOLDER))
+        application = create_app(
+            scenarios.startup({CONFIG_VARIABLE: str(path)}, scenario_folder or SCENARIO_FOLDER)
+        )
         server = _Server(application)
         servers.append(server)
         server.start()

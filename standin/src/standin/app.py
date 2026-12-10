@@ -19,18 +19,27 @@ The query, the headers and the bodies are never logged.
 import logging
 import time
 from http import HTTPStatus
-from typing import Final
+from typing import Annotated, Final
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from standin import problems
-from standin.contract.models import Extension, ImageFormat, Model, Provider, Settings, Theme
+from standin import images, problems
+from standin.contract.models import (
+    Extension,
+    ImageFormat,
+    MapDetails,
+    Model,
+    Provider,
+    Settings,
+    Theme,
+)
 from standin.problems import Refusal
 from standin.scenarios import Startup
+from standin.session import Session
 
 CONTRACT_VERSION: Final = "1.0.0"
 """``info.version`` of the contract's ``openapi.json``, which a contract test compares."""
@@ -97,7 +106,9 @@ def create_app(startup: Startup) -> FastAPI:
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
     app.add_middleware(RequestLog)
     _add_error_handlers(app)
+    session = Session()  # The one session: what this application holds for its one user.
     _add_settings_route(app, startup)
+    _add_map_routes(app, startup, session)
     return app
 
 
@@ -108,6 +119,64 @@ def _add_settings_route(app: FastAPI, startup: Startup) -> None:
     @app.get(f"{API}/settings", response_model_exclude_none=True)
     async def get_settings() -> Settings:  # pyright: ignore[reportUnusedFunction]
         return settings
+
+
+def _add_map_routes(app: FastAPI, startup: Startup, session: Session) -> None:
+    config = startup.config
+    accepted_ids = frozenset(accepted.id for accepted in config.accepted_formats)
+
+    # The body is not declared: it is the file's bytes whatever type the request states, and
+    # it is read here piece by piece. A missing or empty file name is ``invalid_request``.
+    @app.post(f"{API}/maps", status_code=HTTPStatus.CREATED)
+    async def submit_map(  # pyright: ignore[reportUnusedFunction]
+        request: Request, filename: Annotated[str, Query(min_length=1)]
+    ) -> MapDetails:
+        # A refusal for the state of the session belongs here, before the body is read.
+        data = await _body_within(request, config.max_file_size_bytes)
+        if data is None:
+            raise Refused(problems.file_too_large(config))
+        # The real limits first, in every scenario (FR-079).
+        try:
+            recognised = images.recognise(data, accepted_ids, config.max_input_image_px)
+        except images.Rejected as rejected:
+            raise Refused(problems.upload_rejection(rejected.kind, config)) from rejected
+        # Then the scenario's rejection, of a file that passed them. Nothing is held.
+        if startup.active.upload_reject is not None:
+            raise Refused(problems.upload_rejection(startup.active.upload_reject, config))
+        held = session.submit_map(
+            file_name=filename,
+            data=data,
+            format=recognised.format,
+            width=recognised.width,
+            height=recognised.height,
+        )
+        return MapDetails(
+            map_id=held.map_id,
+            file_name=held.file_name,
+            width_px=held.width,
+            height_px=held.height,
+            format=held.format,
+        )
+
+
+async def _body_within(request: Request, limit: int) -> bytes | None:
+    """The request's body, or None as soon as it is known to be longer than ``limit`` bytes.
+
+    A body of exactly ``limit`` bytes is returned. A longer one is never held: when its
+    length is declared, nothing of it is read; otherwise reading stops at the piece that
+    passes the limit, so at most ``limit`` bytes are kept whatever is sent.
+    """
+    declared = request.headers.get("content-length", "")
+    if declared.isascii() and declared.isdecimal() and int(declared) > limit:
+        return None
+    pieces = list[bytes]()
+    received = 0
+    async for piece in request.stream():
+        received += len(piece)
+        if received > limit:
+            return None
+        pieces.append(piece)
+    return b"".join(pieces)
 
 
 def _add_error_handlers(app: FastAPI) -> None:
