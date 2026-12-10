@@ -112,15 +112,17 @@ The numbers are those of the specification.
 
 ### The grid rule
 
-Given the original image's width `W` and height `H` in pixels and a number of columns `c`:
+Given the original image's width `W` and height `H` in pixels and a number of columns `c`,
+the steps are applied in this order, and the first refusal that applies is the one given:
 
 1. `c` must be a whole number from 1 to `max_columns`. Otherwise: `columns_out_of_range`.
 2. `cell = floor(W / c)`. If `cell < 1`: `cell_too_small`.
 3. `rows = floor(H / cell)`. If `rows < 1`: `no_complete_row`.
 4. `crop_right = W - c * cell` and `crop_bottom = H - rows * cell`.
 5. If `crop_right >= cell` or `crop_bottom >= cell`: `crop_too_large`, with
-   `nearest_columns`, the usable number of columns nearest to `c`; of two equally near, the
-   smaller.
+   `nearest_columns`, the usable number of columns from 1 to `max_columns` nearest to `c`;
+   of two equally near, the smaller; left out when none is usable. (By step 3 the bottom
+   crop is always below one cell, so in practice only the right crop refuses.)
 6. If either crop is above zero, the grid can be confirmed only with `crop_consent: true`.
    Otherwise: `crop_consent_required`.
 7. The working image is the original with `crop_right` pixels removed from the right and

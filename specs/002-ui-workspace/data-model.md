@@ -51,7 +51,7 @@ worked examples before either implementation exists (SC-005: at least 30 cases).
 | Function | Returns |
 |----------|---------|
 | Nearest usable columns | The usable `c` nearest to a refused one; of two equally near, the smaller. None if no `c` from 1 to `max_columns` is usable |
-| Exact-fit suggestions | Pairs (columns, rows) with both crops zero and `c <= max_columns`, nearest the current value first, at most `suggestion_count` |
+| Exact-fit suggestions | Pairs (columns, rows) with both crops zero and `c <= max_columns`, nearest the current value first (of two equally near, the smaller first), at most `suggestion_count`. Trivial pairs are removed before the count is applied. The current value is included when it is itself an exact fit |
 
 **Decision the specification leaves open**: the edge case "no exact-fit suggestions other
 than trivial ones" does not define trivial. This plan defines it: a suggestion is trivial,
