@@ -1,0 +1,310 @@
+"""What the contract tests share: a running backend, the schemas, a reader of the stream.
+
+The tests address the backend only through HTTP (contract ``README.md``, "Contract tests").
+By default the stand-in's application runs under Uvicorn on a free loopback port inside the
+test process, because pacing, cancel and a dropped connection are only real on a socket
+(research.md R6). Its configuration is a temporary file derived from the committed
+``config/lightmaps.toml``, with the scenario and a short duration chosen per test.
+
+When ``$CONTRACT_BASE_URL`` is set, the same tests run against the backend at that address
+instead. A test that asks for a scenario or a duration is then skipped, since neither can be
+chosen through the contract; the values the tests compare with are those of the file
+``$LIGHTMAPS_CONFIG`` names, or of the committed file when it is unset.
+"""
+
+import json
+import os
+import socket
+import threading
+import tomllib
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx
+import pytest
+import uvicorn
+from fastapi import FastAPI
+from jsonschema import Draft202012Validator
+
+from standin import scenarios
+from standin.app import create_app
+from standin.config import CONFIG_VARIABLE
+
+REPOSITORY = Path(__file__).resolve().parents[3]
+CONTRACT_DIR = REPOSITORY / "contracts" / "workspace" / "v1"
+COMMITTED_CONFIG = REPOSITORY / "config" / "lightmaps.toml"
+SCENARIO_FOLDER = REPOSITORY / "standin" / "scenarios"
+
+BASE_URL_VARIABLE = "CONTRACT_BASE_URL"
+"""Names another backend to run the contract tests against."""
+API = "/api/v1"
+"""Where every address of the contract starts."""
+
+DEFAULT_SCENARIO = "success"
+DEFAULT_DURATION_SECONDS = 0.2
+"""How long a scenario's events are spread over in the tests: well under a second."""
+STARTUP_TIMEOUT_SECONDS = 10.0
+REQUEST_TIMEOUT_SECONDS = 10.0
+
+type Document = dict[str, Any]
+
+
+def read_json(path: Path) -> Document:
+    document: Document = json.loads(path.read_text(encoding="utf-8"))
+    return document
+
+
+OPENAPI = read_json(CONTRACT_DIR / "openapi.json")
+API_SCHEMA = read_json(CONTRACT_DIR / "schemas" / "api.schema.json")
+EVENTS_SCHEMA = read_json(CONTRACT_DIR / "schemas" / "events.schema.json")
+
+
+# The schemas
+
+
+def validate_body(definition: str, body: Any) -> None:
+    """Fail unless ``body`` is valid as the named definition of ``api.schema.json``."""
+    assert definition in API_SCHEMA["$defs"], f"api.schema.json defines no {definition}"
+    schema = {
+        "$schema": API_SCHEMA["$schema"],
+        "$defs": API_SCHEMA["$defs"],
+        "$ref": f"#/$defs/{definition}",
+    }
+    _validate(schema, body, f"api.schema.json#/$defs/{definition}")
+
+
+def validate_event(event: Any) -> None:
+    """Fail unless ``event`` is valid as an event of ``events.schema.json``."""
+    _validate(EVENTS_SCHEMA, event, "events.schema.json")
+
+
+def validate_problem(response: httpx.Response, status: int, kind: str) -> Document:
+    """Fail unless the response is this refusal; its ``Problem`` body is returned."""
+    assert response.status_code == status, response.text
+    assert response.headers["content-type"].split(";")[0] == "application/json"
+    body: Document = response.json()
+    validate_body("Problem", body)
+    assert body["kind"] == kind, body
+    return body
+
+
+def _validate(schema: Document, instance: Any, name: str) -> None:
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    faults = [
+        f"{'/'.join(str(part) for part in error.absolute_path) or '(whole)'}: {error.message}"
+        for error in validator.iter_errors(instance)  # pyright: ignore[reportUnknownMemberType]
+    ]
+    assert not faults, f"not valid against {name}:\n" + "\n".join(faults)
+
+
+# The configuration
+
+
+def toml_text(document: Document) -> str:
+    """``document``, a table of tables of plain values, written as TOML."""
+    lines = list[str]()
+    for table, values in document.items():
+        lines.append(f"[{table}]")
+        lines.extend(f"{key} = {_toml_value(value)}" for key, value in values.items())
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int | float):
+        return repr(value)
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        items: list[object] = list(value)  # pyright: ignore[reportUnknownArgumentType]
+        return "[" + ", ".join(_toml_value(item) for item in items) + "]"
+    if isinstance(value, dict):
+        table: dict[str, object] = dict(value)  # pyright: ignore[reportUnknownArgumentType]
+        return "{ " + ", ".join(f"{k} = {_toml_value(v)}" for k, v in table.items()) + " }"
+    raise TypeError(f"no TOML for {value!r}")
+
+
+def test_configuration(scenario: str, duration_seconds: float) -> Document:
+    """The committed configuration with the scenario and duration of one test.
+
+    The last model of the last provider loses its description, so that a model configured
+    without one is always served. Only the tables the stand-in reads are kept.
+    """
+    committed = tomllib.loads(COMMITTED_CONFIG.read_text(encoding="utf-8"))
+    document: Document = {
+        "toolbox": {"max_input_image_px": committed["toolbox"]["max_input_image_px"]},
+        "workspace": committed["workspace"],
+        "standin": {"scenario": scenario, "duration_seconds": duration_seconds},
+    }
+    document["workspace"]["providers"][-1]["models"][-1].pop("description", None)
+    return document
+
+
+test_configuration.__test__ = False  # pyright: ignore[reportFunctionMemberAccess]
+
+
+# The backend
+
+
+@dataclass(frozen=True, slots=True)
+class Backend:
+    """A backend the tests can call."""
+
+    base_url: str
+    configuration: Document
+    """The configuration file it runs with, as a document: ``[workspace]``, ``[toolbox]``,
+    ``[standin]``."""
+    application: FastAPI | None
+    """The stand-in's application, or None for a backend at ``$CONTRACT_BASE_URL``."""
+
+    def client(self) -> httpx.Client:
+        """A client of this backend. The caller closes it."""
+        return httpx.Client(base_url=self.base_url, timeout=REQUEST_TIMEOUT_SECONDS)
+
+
+class StartBackend(Protocol):
+    def __call__(
+        self, scenario: str | None = None, duration_seconds: float | None = None
+    ) -> Backend:
+        """A backend running the scenario over the duration; the defaults when not given."""
+        ...
+
+
+class _Server:
+    """The stand-in under Uvicorn on a free loopback port, in a thread of the test process."""
+
+    def __init__(self, application: FastAPI) -> None:
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._socket.bind(("127.0.0.1", 0))
+        self.port: int = self._socket.getsockname()[1]
+        self._server = uvicorn.Server(
+            uvicorn.Config(
+                application,
+                log_level="warning",
+                access_log=False,
+                lifespan="off",
+                # A test that leaves a stream open must not hold the server open.
+                timeout_graceful_shutdown=1,
+            )
+        )
+        self._thread = threading.Thread(
+            target=self._server.run, kwargs={"sockets": [self._socket]}, daemon=True
+        )
+
+    def start(self) -> None:
+        self._thread.start()
+        waited = threading.Event()
+        deadline = STARTUP_TIMEOUT_SECONDS
+        while not self._server.started:
+            assert self._thread.is_alive(), "the stand-in stopped while starting"
+            assert deadline > 0, "the stand-in did not start in time"
+            waited.wait(0.01)
+            deadline -= 0.01
+
+    def stop(self) -> None:
+        self._server.should_exit = True
+        self._thread.join(timeout=STARTUP_TIMEOUT_SECONDS)
+        self._socket.close()
+
+
+@pytest.fixture
+def start_backend(tmp_path: Path) -> Iterator[StartBackend]:
+    """Starts a backend with a scenario and a duration chosen by the test."""
+    servers = list[_Server]()
+    other = os.environ.get(BASE_URL_VARIABLE, "").strip()
+
+    def start(scenario: str | None = None, duration_seconds: float | None = None) -> Backend:
+        if other:
+            if scenario is not None or duration_seconds is not None:
+                pytest.skip(f"${BASE_URL_VARIABLE} is set: the test cannot choose a scenario")
+            location = os.environ.get(CONFIG_VARIABLE, "").strip()
+            path = Path(location) if location else COMMITTED_CONFIG
+            return Backend(
+                base_url=other.rstrip("/"),
+                configuration=tomllib.loads(path.read_text(encoding="utf-8")),
+                application=None,
+            )
+        configuration = test_configuration(
+            DEFAULT_SCENARIO if scenario is None else scenario,
+            DEFAULT_DURATION_SECONDS if duration_seconds is None else duration_seconds,
+        )
+        path = tmp_path / f"lightmaps-{len(servers)}.toml"
+        path.write_text(toml_text(configuration), encoding="utf-8")
+        application = create_app(scenarios.startup({CONFIG_VARIABLE: str(path)}, SCENARIO_FOLDER))
+        server = _Server(application)
+        servers.append(server)
+        server.start()
+        return Backend(
+            base_url=f"http://127.0.0.1:{server.port}",
+            configuration=configuration,
+            application=application,
+        )
+
+    yield start
+    for server in servers:
+        server.stop()
+
+
+@pytest.fixture
+def backend(start_backend: StartBackend) -> Backend:
+    """A backend with the default scenario; the only kind a test gets at another address."""
+    return start_backend()
+
+
+@pytest.fixture
+def client(backend: Backend) -> Iterator[httpx.Client]:
+    with backend.client() as http:
+        yield http
+
+
+# The stream
+
+
+@dataclass(frozen=True, slots=True)
+class StreamedEvent:
+    """One server-sent event as it arrived."""
+
+    event: str
+    """The ``event:`` line: the event's type."""
+    id: str
+    """The ``id:`` line: the event's ``seq``, as text."""
+    data: Document
+    """The ``data:`` line, parsed."""
+
+
+def iter_stream(response: httpx.Response) -> Iterator[StreamedEvent]:
+    """The events of a streamed response as they arrive. Comment lines carry nothing.
+
+    For a test that stops reading partway::
+
+        with client.stream("GET", address) as response:
+            for event in iter_stream(response): ...
+    """
+    assert response.status_code == 200, response.read().decode()
+    assert response.headers["content-type"].split(";")[0] == "text/event-stream"
+    fields = dict[str, str]()
+    for line in response.iter_lines():
+        if line == "":
+            if fields:
+                yield StreamedEvent(
+                    event=fields["event"], id=fields["id"], data=json.loads(fields["data"])
+                )
+            fields = {}
+        elif not line.startswith(":"):
+            name, _, value = line.partition(":")
+            assert name not in fields, f"two {name}: lines in one event"
+            fields[name] = value.removeprefix(" ")
+    assert not fields, "the stream ended inside an event"
+
+
+def read_stream(http: httpx.Client, address: str) -> list[StreamedEvent]:
+    """Every event of the stream at ``address``, read until the backend ends it."""
+    with http.stream("GET", address) as response:
+        return list(iter_stream(response))
+
+
+type ReadStream = Callable[[httpx.Client, str], list[StreamedEvent]]
