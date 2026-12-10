@@ -10,8 +10,9 @@
  *                       [data-theme="light"] with exactly the same names; <html> carries
  *                       data-theme. Nothing else depends on the theme.
  *       surfaces        --color-bg (page) · -bar (top bar) · -panel (panel, status area,
- *                       dialog) · -raised (rows, chips, value lines, tracks) · -field-bg
- *                       (inside a text field)
+ *                       dialog) · -raised (rows, chips, value lines, switch track) · -field-bg
+ *                       (inside a text field) · -track (the unfilled part of a progress
+ *                       bar, on any surface)
  *       edges           --color-line (dividers ONLY) · -edge (the edge of a surface or of
  *                       a pill that is not a control: dialog, neutral indicator, neutral
  *                       badge) · -border-control (edges of inputs, outline buttons,
@@ -65,6 +66,7 @@
   --color-panel: #1a1e25;
   --color-raised: #20252e;
   --color-field-bg: #12151a;
+  --color-track: #303744;
 
   --color-line: #2a303a;
   --color-edge: #3a4250;
@@ -109,6 +111,7 @@
   --color-panel: #ffffff;
   --color-raised: #eef0f3;
   --color-field-bg: #ffffff;
+  --color-track: #d3d8df;
 
   --color-line: #d9dde3;
   --color-edge: #c4cad3;
@@ -250,7 +253,7 @@
 
   /* Map header, map, legend. */
   --size-zoom-button: 44px;
-  --size-legend-sample-width: 28px;
+  --size-legend-sample-width: 40px;
   --size-legend-sample-height: 16px;
   --size-legend-chip-padding: 2px;
   --size-light-marker: 12px;

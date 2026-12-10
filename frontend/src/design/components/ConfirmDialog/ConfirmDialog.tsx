@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import type { ReactNode, SyntheticEvent } from "react";
+import type { KeyboardEvent, ReactNode, SyntheticEvent } from "react";
 
 import { Button } from "../Button/Button";
 import styles from "./ConfirmDialog.module.css";
@@ -20,7 +20,7 @@ export type ConfirmDialogProps = {
 
 /**
  * A question with two answers, on the native `dialog` opened with `showModal()`: the
- * browser keeps focus inside it and makes the rest of the page inert. Focus starts on the
+ * browser makes the rest of the page inert, and Tab is kept inside. Focus starts on the
  * cancel button, the answer that loses nothing, and goes back to the control that had it
  * before the dialog opened.
  */
@@ -75,6 +75,22 @@ export function ConfirmDialog({
     onCancel();
   }
 
+  // Tab stays between the two answers. The browser already makes the page inert, but lets
+  // Tab leave the last control for its own toolbar; this keeps it inside.
+  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const buttons = [...(actionsRef.current?.querySelectorAll("button") ?? [])];
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (first === undefined || last === undefined) return;
+    const active = document.activeElement;
+    const leavesEnd = !event.shiftKey && active === last;
+    const leavesStart = event.shiftKey && (active === first || active === event.currentTarget);
+    if (!leavesEnd && !leavesStart) return;
+    event.preventDefault();
+    (leavesEnd ? first : last).focus();
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -83,6 +99,7 @@ export function ConfirmDialog({
       aria-describedby={textId}
       onCancel={handleCancel}
       onClose={handleClose}
+      onKeyDown={handleKeyDown}
     >
       <div className={styles.content}>
         <h2 id={titleId} className={styles.title}>

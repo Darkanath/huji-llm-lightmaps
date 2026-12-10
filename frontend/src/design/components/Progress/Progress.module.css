@@ -1,5 +1,5 @@
 /*
- * Progress: a thin bar on a raised track. Tokens only (FR-061). The native progress element
+ * Progress: a thin bar on its track. Tokens only (FR-061). The native progress element
  * is the accessible one and lies unseen over the drawn bar.
  *
  * Shapes, so that the form never depends on colour or motion alone:
@@ -29,7 +29,7 @@
   inline-size: 100%;
   block-size: var(--stroke-progress);
   border-radius: var(--radius-pill);
-  background-color: var(--color-raised);
+  background-color: var(--color-track);
 }
 
 .native {

@@ -107,6 +107,20 @@ describe("ConfirmDialog", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep the map" }));
   });
 
+  it("keeps Tab and Shift+Tab between the two answers", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await openByKeyboard(user);
+    const cancel = screen.getByRole("button", { name: "Keep the map" });
+    const confirm = screen.getByRole("button", { name: "Replace" });
+    await user.tab();
+    expect(document.activeElement).toBe(confirm);
+    await user.tab();
+    expect(document.activeElement).toBe(cancel);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(confirm);
+  });
+
   it("is dismissed by Enter on the cancel button, and focus returns to the opener", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
