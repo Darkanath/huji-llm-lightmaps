@@ -30,7 +30,10 @@ def valid() -> Document:
     return {
         "toolbox": {"max_input_image_px": 4000},
         "workspace": {
-            "accepted_formats": ["png", "jpeg"],
+            "accepted_formats": [
+                {"id": "png", "label": "PNG", "extensions": [".png"]},
+                {"id": "jpeg", "label": "JPG", "extensions": [".jpg", ".jpeg"]},
+            ],
             "max_file_size_mb": 3,
             "max_columns": 40,
             "exact_fit_suggestions": 0,
@@ -166,11 +169,12 @@ def test_an_accepted_format_carries_what_the_contract_shows(
 ) -> None:
     png, jpeg = load(tmp_path, scenario_folder, valid()).accepted_formats
 
+    # The label and the extensions are the configured ones, in the configured order; only
+    # the media type comes from the image library.
     assert (png.id, png.label, png.media_type) == ("png", "PNG", "image/png")
-    assert ".png" in png.extensions
-    assert (jpeg.label, jpeg.media_type) == ("JPEG", "image/jpeg")
-    assert {".jpg", ".jpeg"} <= set(jpeg.extensions)
-    assert list(jpeg.extensions) == sorted(jpeg.extensions)
+    assert png.extensions == (".png",)
+    assert (jpeg.label, jpeg.media_type) == ("JPG", "image/jpeg")
+    assert jpeg.extensions == (".jpg", ".jpeg")
 
 
 def test_the_settings_cannot_be_changed(tmp_path: Path, scenario_folder: Path) -> None:
@@ -207,7 +211,11 @@ def test_the_committed_file_loads(tmp_path: Path) -> None:
 
     workspace = document["workspace"]
     megabytes = workspace["max_file_size_mb"]
-    assert [accepted.id for accepted in settings.accepted_formats] == workspace["accepted_formats"]
+    configured = workspace["accepted_formats"]
+    assert [
+        {"id": accepted.id, "label": accepted.label, "extensions": list(accepted.extensions)}
+        for accepted in settings.accepted_formats
+    ] == configured
     assert settings.max_file_size_bytes == megabytes * 1_048_576
     assert settings.max_columns == workspace["max_columns"]
     assert settings.exact_fit_suggestions == workspace["exact_fit_suggestions"]
@@ -310,6 +318,16 @@ def test_an_unknown_setting_is_named(tmp_path: Path, scenario_folder: Path, tabl
     [
         ("workspace", "accepted_formats", "png"),
         ("workspace", "accepted_formats", [1, 2]),
+        ("workspace", "accepted_formats", ["png", "jpeg"]),
+        ("workspace", "accepted_formats", [{"id": "png", "label": 1, "extensions": [".png"]}]),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "PNG", "extensions": ".png"}]),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "PNG"}]),
+        ("workspace", "accepted_formats", [{"id": "png", "extensions": [".png"]}]),
+        (
+            "workspace",
+            "accepted_formats",
+            [{"id": "png", "label": "PNG", "extensions": [".png"], "mime": "image/png"}],
+        ),
         ("workspace", "max_file_size_mb", "25"),
         ("workspace", "max_file_size_mb", 2.5),
         ("workspace", "max_file_size_mb", True),
@@ -349,9 +367,35 @@ def test_a_mistyped_setting_is_named(
 @pytest.mark.parametrize(
     ("table", "setting", "value"),
     [
-        ("workspace", "accepted_formats", []),
-        ("workspace", "accepted_formats", ["png", "not-a-format"]),
-        ("workspace", "accepted_formats", ["png", "png"]),
+        ("workspace", "accepted_formats", list[object]()),
+        (
+            "workspace",
+            "accepted_formats",
+            [{"id": "not-a-format", "label": "Other", "extensions": [".other"]}],
+        ),
+        ("workspace", "accepted_formats", [{"id": "PNG", "label": "PNG", "extensions": [".png"]}]),
+        (
+            "workspace",
+            "accepted_formats",
+            [
+                {"id": "png", "label": "PNG", "extensions": [".png"]},
+                {"id": "png", "label": "PNG", "extensions": [".png"]},
+            ],
+        ),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "", "extensions": [".png"]}]),
+        (
+            "workspace",
+            "accepted_formats",
+            [{"id": "png", "label": "PNG", "extensions": list[str]()}],
+        ),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "PNG", "extensions": ["png"]}]),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "PNG", "extensions": [".PNG"]}]),
+        ("workspace", "accepted_formats", [{"id": "png", "label": "PNG", "extensions": [".jpg"]}]),
+        (
+            "workspace",
+            "accepted_formats",
+            [{"id": "png", "label": "PNG", "extensions": [".png", ".png"]}],
+        ),
         ("workspace", "max_file_size_mb", 0),
         ("workspace", "max_file_size_mb", -1),
         ("workspace", "max_columns", 0),
@@ -467,3 +511,24 @@ def test_every_fault_is_reported_at_once(tmp_path: Path, scenario_folder: Path) 
 
     assert "[workspace].max_columns" in message
     assert "[standin].duration_seconds" in message
+
+
+def test_a_format_the_image_library_does_not_know_is_named_with_those_it_does(
+    tmp_path: Path, scenario_folder: Path
+) -> None:
+    unknown = [{"id": "tga2", "label": "Targa", "extensions": [".tga"]}]
+
+    message = refusal(tmp_path, scenario_folder, put("workspace", "accepted_formats", unknown))
+
+    assert "[workspace].accepted_formats[0].id" in message
+    assert "'tga2'" in message
+    assert "png" in message  # the formats that can be read are listed
+
+
+def test_an_extension_of_another_format_is_named(tmp_path: Path, scenario_folder: Path) -> None:
+    wrong = [{"id": "png", "label": "PNG", "extensions": [".png", ".jpg"]}]
+
+    message = refusal(tmp_path, scenario_folder, put("workspace", "accepted_formats", wrong))
+
+    assert "[workspace].accepted_formats[0].extensions[1]" in message
+    assert "'.jpg'" in message

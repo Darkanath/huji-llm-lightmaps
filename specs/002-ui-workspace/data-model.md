@@ -17,7 +17,7 @@ Shapes: [api.schema.json](../../contracts/workspace/v1/schemas/api.schema.json) 
 | Settings | `Settings` | Fetched once at startup. Carries the contract version, the simulated flag, every limit and default the screen shows, and the providers |
 | Provider | `Provider` | `id`, `name`, `key_present`, `models` in order |
 | Model | `Model` | `id` sent when a trace starts; `name` shown; `description` optional, a few words shown at the right of the model's row when present (FR-035) |
-| Accepted format | `ImageFormat` | `label` shown; `media_type` and `extensions` build the file picker's filter |
+| Accepted format | `ImageFormat` | `label` shown; `media_type` and `extensions` build the file picker's filter. `label` and `extensions` are configured; the backend verifies a file by its content, never by its extension |
 | Map | `MapDetails` | `map_id`, file name, original width and height |
 | Grid proposal | `GridProposal` | Available with `source` (`detected`, `estimated`) and `columns`, or not available with a reason |
 | Grid | `ConfirmedGrid` | Columns, rows, cell size, crop right and bottom, working size, and where the working image is |
@@ -230,7 +230,7 @@ One file, `config/lightmaps.toml` (research R4). No value below exists in code.
 
 | Setting | Committed value | Rule | Reaches the screen as |
 |---------|-----------------|------|-----------------------|
-| `accepted_formats` | `["png", "jpeg", "webp"]` | A non-empty list of formats the backend can read | `accepted_formats` |
+| `accepted_formats` | PNG (`.png`), JPG (`.jpg`, `.jpeg`), WebP (`.webp`) | A non-empty list of tables, each with `id` (the format as the backend's image library names it, in small letters, one it can read; unique), `label` (text shown to the user, not empty) and `extensions` (a non-empty list, each a dot then small letters or digits, each one of that format's, none twice). The media type is the image library's | `accepted_formats` |
 | `max_file_size_mb` | `25` | Whole number above 0; megabytes of 1,048,576 bytes | `max_file_size_bytes` |
 | `max_columns` | `60` | Whole number above 0 | `max_columns` |
 | `exact_fit_suggestions` | `6` | Whole number, 0 or more | `suggestion_count` |
@@ -260,7 +260,7 @@ Neon. Each committed model has a description of a few words; a model without one
 
 The stand-in refuses to start, naming the file and the setting, when: the file named by
 `$LIGHTMAPS_CONFIG` is missing or not valid TOML; a setting above is missing; a setting has
-the wrong type or breaks its rule; `[workspace]` or `[standin]` holds a setting not listed
+the wrong type or breaks its rule; an accepted format's `id` is unknown to the image library, in which case the message lists the formats it can read; `[workspace]` or `[standin]` holds a setting not listed
 here; `scenario` names no scenario file; a scenario file fails its check; a scenario's
 `providers_without_key` names a provider that is not configured.
 

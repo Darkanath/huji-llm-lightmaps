@@ -113,16 +113,22 @@ function styleViolations(css: string): string[] {
 function configuredNames(): { names: string[]; formats: string[] } {
   const toml = readFileSync(join(repository, "config", "lightmaps.toml"), "utf8");
   const workspace = /^\[workspace\]$([\s\S]*?)(?=^\[(?!\[workspace\.)[^\]]+\]$|(?![\s\S]))/m.exec(toml)?.[1] ?? "";
-  const uncommented = workspace.replace(/#.*$/gm, "");
+  const everything = workspace.replace(/#.*$/gm, "");
+  // The accepted formats are a list of tables, each with an id and a label; both are format
+  // names. They are taken out before the provider and model names are read.
+  const formatList = /^accepted_formats\s*=\s*\[[\s\S]*?^\]$/m.exec(everything)?.[0] ?? "";
+  const uncommented = everything.replace(formatList, "");
   const names = new Set<string>();
   for (const [, value = ""] of uncommented.matchAll(/\b(?:id|name)\s*=\s*"([^"]+)"/g)) {
     names.add(value);
     // Each word of a display name too: "Anthropic Claude" must not hide "Claude".
     for (const word of value.split(/[^A-Za-z0-9]+/)) if (word.length >= 3) names.add(word);
   }
-  const list = /accepted_formats\s*=\s*\[([^\]]*)\]/.exec(uncommented)?.[1] ?? "";
-  const formats = [...list.matchAll(/"([^"]+)"/g)].map(([, format = ""]) => format);
-  return { names: [...names], formats };
+  const formats = new Set<string>();
+  for (const [, value = ""] of formatList.matchAll(/\b(?:id|label)\s*=\s*"([^"]+)"/g)) {
+    formats.add(value);
+  }
+  return { names: [...names], formats: [...formats] };
 }
 
 /** Phase names: every `phase_started` name in the contract's examples and, once they

@@ -47,12 +47,13 @@ class AcceptedFormat:
     """One image format a map may be loaded in, as the contract's ``ImageFormat`` shows it."""
 
     id: str
-    """As written in ``accepted_formats``."""
+    """The image library's name of the format, in small letters."""
     label: str
-    """The name shown to the user: the image library's name of the format."""
+    """The name shown to the user, as configured."""
     media_type: str
+    """What the image library calls the format's content."""
     extensions: tuple[str, ...]
-    """Every file extension of the format, each with its dot, sorted."""
+    """The file extensions offered in the file picker, as configured, each with its dot."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +125,16 @@ class _ModelTable(BaseModel):
     description: _Text | None = None
 
 
+class _FormatTable(BaseModel):
+    model_config = _STRICT
+
+    id: _Text
+    label: _Text
+    extensions: Annotated[
+        list[Annotated[str, Field(pattern=r"^\.[a-z0-9]+$")]], Field(min_length=1)
+    ]
+
+
 class _ProviderTable(BaseModel):
     model_config = _STRICT
 
@@ -135,7 +146,7 @@ class _ProviderTable(BaseModel):
 class _Workspace(BaseModel):
     model_config = _STRICT
 
-    accepted_formats: Annotated[list[_Text], Field(min_length=1)]
+    accepted_formats: Annotated[list[_FormatTable], Field(min_length=1)]
     max_file_size_mb: Annotated[int, Field(gt=0)]
     max_columns: Annotated[int, Field(gt=0)]
     exact_fit_suggestions: Annotated[int, Field(ge=0)]
@@ -256,34 +267,49 @@ def _fault(location: tuple[int | str, ...], kind: str, message: str, given: obje
     return f"{name} {message.replace('Input should be', 'must be')}, got {given!r}"
 
 
-def _formats(ids: list[str], faults: list[str]) -> tuple[AcceptedFormat, ...]:
-    """Each accepted format with what the image library knows of it.
+def _formats(tables: list[_FormatTable], faults: list[str]) -> tuple[AcceptedFormat, ...]:
+    """Each accepted format as configured, with the media type the image library gives it.
 
-    A format is one the stand-in can read when the image library has a reader and a media
-    type for it under that name, in capitals.
+    The label and the extensions are the file's. The image library is asked only whether it
+    can read the format, which it can when it has a reader and a media type for it under
+    that name in capitals, and whether each extension is one of that format's.
     """
     Image.init()
-    extensions = Image.registered_extensions()
+    known_extensions = Image.registered_extensions()
     formats = list[AcceptedFormat]()
-    for index, format_id in enumerate(ids):
+    for index, table in enumerate(tables):
         name = f"[workspace].accepted_formats[{index}]"
-        label = format_id.upper()
-        if format_id != format_id.lower() or label not in Image.OPEN or label not in Image.MIME:
+        library_name = table.id.upper()
+        if (
+            table.id != table.id.lower()
+            or library_name not in Image.OPEN
+            or library_name not in Image.MIME
+        ):
             readable = ", ".join(sorted(key.lower() for key in Image.OPEN if key in Image.MIME))
             faults.append(
-                f"{name} is {format_id!r}, not a format the stand-in can read ({readable})"
+                f"{name}.id is {table.id!r}, a format unknown to the image library, "
+                f"which can read: {readable}"
             )
-        elif format_id in ids[:index]:
-            faults.append(f"{name} is {format_id!r}, which is listed twice")
-        else:
+            continue
+        if any(table.id == earlier.id for earlier in tables[:index]):
+            faults.append(f"{name}.id is {table.id!r}, which is listed twice")
+            continue
+        faulty = False
+        for position, extension in enumerate(table.extensions):
+            where = f"{name}.extensions[{position}]"
+            if extension in table.extensions[:position]:
+                faults.append(f"{where} is {extension!r}, which is listed twice")
+                faulty = True
+            elif known_extensions.get(extension) != library_name:
+                faults.append(f"{where} is {extension!r}, not an extension of {table.id} files")
+                faulty = True
+        if not faulty:
             formats.append(
                 AcceptedFormat(
-                    id=format_id,
-                    label=label,
-                    media_type=Image.MIME[label],
-                    extensions=tuple(
-                        sorted(e for e, known in extensions.items() if known == label)
-                    ),
+                    id=table.id,
+                    label=table.label,
+                    media_type=Image.MIME[library_name],
+                    extensions=tuple(table.extensions),
                 )
             )
     return tuple(formats)

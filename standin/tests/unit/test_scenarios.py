@@ -627,7 +627,7 @@ def configuration(tmp_path: Path, scenario: str) -> dict[str, str]:
 [toolbox]
 max_input_image_px = 4000
 [workspace]
-accepted_formats = ["png"]
+accepted_formats = [{{ id = "png", label = "PNG", extensions = [".png"] }}]
 max_file_size_mb = 3
 max_columns = 40
 exact_fit_suggestions = 0

@@ -63,21 +63,18 @@ def test_every_limit_is_the_configured_one(backend: Backend, client: httpx.Clien
 def test_the_accepted_formats_are_the_configured_ones_in_order(
     backend: Backend, client: httpx.Client
 ) -> None:
-    configured: list[str] = backend.configuration["workspace"]["accepted_formats"]
+    configured: list[dict[str, Any]] = backend.configuration["workspace"]["accepted_formats"]
     served = settings(client)["accepted_formats"]
 
-    assert [accepted["id"] for accepted in served] == configured
+    # The label and the extensions are the configured ones; nothing about a format is in code.
+    assert [
+        {"id": accepted["id"], "label": accepted["label"], "extensions": accepted["extensions"]}
+        for accepted in served
+    ] == configured
     Image.init()
     for accepted in served:
-        # What the image library says of the format: nothing about a format is in code.
-        label = accepted["id"].upper()
-        assert accepted["label"] == label
-        assert accepted["media_type"] == Image.MIME[label]
-        assert accepted["extensions"] == sorted(
-            extension
-            for extension, known in Image.registered_extensions().items()
-            if known == label
-        )
+        # Only the media type is the image library's.
+        assert accepted["media_type"] == Image.MIME[accepted["id"].upper()]
 
 
 def test_providers_and_models_are_in_configured_order(

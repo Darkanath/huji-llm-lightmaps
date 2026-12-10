@@ -53,8 +53,14 @@ max_input_image_px = 8192
 # default in code: every setting must be present, and an unknown one stops the service.
 [workspace]
 
-# The image formats a map may be loaded in. Each must be one the backend can read.
-accepted_formats = ["png", "jpeg", "webp"]
+# The image formats a map may be loaded in. id is the format as the backend's image library
+# names it, and startup fails if the library cannot read it; label is the name shown to the
+# user; extensions are those the file picker offers, each one of that format's.
+accepted_formats = [
+    { id = "png", label = "PNG", extensions = [".png"] },
+    { id = "jpeg", label = "JPG", extensions = [".jpg", ".jpeg"] },
+    { id = "webp", label = "WebP", extensions = [".webp"] },
+]
 
 # The largest map file, in megabytes of 1,048,576 bytes. A file of exactly this size is accepted.
 max_file_size_mb = 25
