@@ -65,7 +65,7 @@ describe("MapStep with no map", () => {
     render(<MapStep settings={settings()} map={null} upload={idle} onFile={vi.fn()} />);
 
     screen.getByText(/drop an image on the map area, or choose one there/i);
-    screen.getByText("PNG and JPG are accepted, up to 8,192 px on the longer side and 20 MB.");
+    screen.getByText("Use PNG or JPG. The longest side may be up to 8,192 px and the file up to 20 MB.");
     expect(screen.queryByRole("button", { name: "Replace image" })).toBeNull();
   });
 
@@ -87,7 +87,7 @@ describe("MapStep with no map", () => {
       />,
     );
 
-    screen.getByText("TIFF, BMP, and GIF are accepted, up to 1,000 px on the longer side and 1.5 MB.");
+    screen.getByText("Use TIFF, BMP, or GIF. The longest side may be up to 1,000 px and the file up to 1.5 MB.");
   });
 
   it("leaves a rejection to the drop zone", () => {
@@ -110,7 +110,7 @@ describe("MapStep with a map", () => {
 
     screen.getByText("cave.png");
     screen.getByText("PNG · 2,800 × 2,100 px · 2.1 MB");
-    screen.getByText("PNG and JPG are accepted, up to 8,192 px on the longer side and 20 MB.");
+    screen.getByText("Use PNG or JPG. The longest side may be up to 8,192 px and the file up to 20 MB.");
     screen.getByRole("button", { name: "Replace image" });
   });
 

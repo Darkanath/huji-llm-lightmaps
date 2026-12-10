@@ -48,6 +48,19 @@ describe("formatFileSize", () => {
     expect(formatFileSize(2048 * 1_048_576)).toBe("2,048 MB");
   });
 
+  it("writes a size too small to show in megabytes in kilobytes of 1,024 bytes, so a file is never 0 MB", () => {
+    expect(formatFileSize(14_901)).toBe("14.6 KB");
+    expect(formatFileSize(52_428)).toBe("51.2 KB");
+    // From here it shows in megabytes.
+    expect(formatFileSize(52_429)).toBe("0.1 MB");
+    expect(formatFileSize(1024)).toBe("1 KB");
+  });
+
+  it("and one too small for that in bytes", () => {
+    expect(formatFileSize(21)).toBe("21 bytes");
+    expect(formatFileSize(1)).toBe("1 byte");
+  });
+
   it("follows the value given: a different limit gives a different text", () => {
     expect(formatFileSize(10 * 1_048_576)).toBe("10 MB");
     expect(formatFileSize(50 * 1_048_576)).toBe("50 MB");

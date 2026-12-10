@@ -5,8 +5,8 @@ import type { Settings } from "../../contract/generated/api";
 import { Button } from "../../design/components/Button/Button";
 import { Message } from "../../design/components/Message/Message";
 import { Progress } from "../../design/components/Progress/Progress";
-import { formatFileSize, formatList, formatNumber, formatPixels } from "../../workspace/format";
-import { problemMessage } from "../../workspace/messages";
+import { formatFileSize, formatNumber, formatPixels } from "../../workspace/format";
+import { acceptedImagesMessage, problemMessage } from "../../workspace/messages";
 import type { LoadedMap, UploadState } from "../../workspace/state";
 import styles from "./MapStep.module.css";
 
@@ -42,15 +42,6 @@ export function mapStepSummary(map: LoadedMap | null): string | undefined {
   return `${file_name} · ${pixelSize(width_px, height_px)}`;
 }
 
-/** What is accepted: the same facts as the drop zone states (FR-012). */
-function limitsText(settings: Settings): string {
-  const labels = settings.accepted_formats.map((format) => format.label);
-  const verb = labels.length === 1 ? "is" : "are";
-  return `${formatList(labels, "and")} ${verb} accepted, up to ${formatPixels(
-    settings.max_image_dimension_px,
-  )} on the longer side and ${formatFileSize(settings.max_file_size_bytes)}.`;
-}
-
 /** The picker's filter: each format's media type, then its extensions. */
 function acceptedTypes(settings: Settings): string {
   return settings.accepted_formats.flatMap((format) => [format.media_type, ...format.extensions]).join(",");
@@ -68,7 +59,8 @@ function imageFacts(settings: Settings, map: LoadedMap): string {
 
 export function MapStep({ settings, map, upload, onFile, lockedReason }: MapStepProps) {
   const picker = useRef<HTMLInputElement>(null);
-  const limits = limitsText(settings);
+  // What is accepted, in the same sentence as the drop zone states it (FR-012).
+  const limits = acceptedImagesMessage(settings);
 
   if (map === null) {
     return (

@@ -39,6 +39,8 @@
 .mapArea {
   display: flex;
   flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-3);
   min-height: var(--size-map-area-min-height);
 }
 
@@ -50,14 +52,26 @@
 }
 
 .mapFrame,
+.mapNotice,
 .status {
   width: 100%;
   max-width: var(--layout-map-max-width);
   margin-inline: auto;
 }
 
+/* The frame takes the height of the area; what is said about a file sits beneath it. */
 .mapFrame {
   display: grid;
+  flex: 1 0 auto;
+}
+
+.mapNotice {
+  flex: none;
+}
+
+/* Nothing to say: no gap beneath the map. */
+.mapNotice:empty {
+  display: none;
 }
 
 /* Until the settings are loaded the frame is drawn, with the notice in its middle. */

@@ -6,7 +6,8 @@
 
 const LOCALE = "en";
 
-const BYTES_PER_MEGABYTE = 1024 * 1024;
+const BYTES_PER_KILOBYTE = 1024;
+const BYTES_PER_MEGABYTE = BYTES_PER_KILOBYTE * BYTES_PER_KILOBYTE;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 
@@ -26,9 +27,17 @@ export function formatPixels(pixels: number): string {
   return `${formatNumber(pixels)} px`;
 }
 
-/** A size in bytes, written in binary megabytes (BYTES_PER_MEGABYTE) with one decimal at most. */
+/**
+ * A size in bytes, written in binary megabytes (BYTES_PER_MEGABYTE) with one decimal at most.
+ * A size that would read as nothing in megabytes is written in kilobytes, and one that
+ * would read as nothing in those in bytes, so that a file is never shown as "0 MB".
+ */
 export function formatFileSize(bytes: number): string {
-  return `${oneDecimal.format(bytes / BYTES_PER_MEGABYTE)} MB`;
+  const megabytes = oneDecimal.format(bytes / BYTES_PER_MEGABYTE);
+  if (megabytes !== "0" || !(bytes > 0)) return `${megabytes} MB`;
+  const kilobytes = oneDecimal.format(bytes / BYTES_PER_KILOBYTE);
+  if (kilobytes !== "0") return `${kilobytes} KB`;
+  return `${formatNumber(bytes)} ${bytes === 1 ? "byte" : "bytes"}`;
 }
 
 /**

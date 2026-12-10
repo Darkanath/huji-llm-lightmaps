@@ -1,23 +1,36 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { AccordionStep, type AccordionStepState } from "../design/components/AccordionStep/AccordionStep";
 import { Button } from "../design/components/Button/Button";
+import { ConfirmDialog } from "../design/components/ConfirmDialog/ConfirmDialog";
 import { Legend } from "../design/components/Legend/Legend";
 import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
+import { isRunning } from "../trace/machine";
 import type { Controller } from "../workspace/controller";
-import type { SettingsState, Step, WorkspaceState } from "../workspace/state";
+import {
+  mapLockedMessage,
+  notAFileMessage,
+  problemMessage,
+  tooManyFilesMessage,
+} from "../workspace/messages";
+import type { PendingConfirmation, SettingsState, Step, WorkspaceState } from "../workspace/state";
+import { DropZone } from "./DropZone";
+import { MapHeader } from "./MapHeader";
+import { MapView } from "./map/MapView";
+import { MapStep, mapStepSummary } from "./steps/MapStep";
 import { TopBar } from "./TopBar";
 import styles from "./Workspace.module.css";
 
 /*
  * The one screen (FR-001): the top bar; the map column with the map header, the map area,
  * the legend and the status area; and the panel with the four steps at the right. It
- * renders from the controller's state and calls the controller's methods, and holds no
- * state of its own.
+ * renders from the controller's state and calls the controller's methods. The one thing it
+ * keeps itself is what was last dropped on the map that could not be a map at all (several
+ * files, or no file): nothing was sent, so the controller has nothing to know.
  *
- * This is the shell. What each region holds is mounted in the slots below, one element
- * each, by the tasks that build them.
+ * What each region holds is mounted by the tasks that build it; a region not built yet is a
+ * slot below.
  */
 
 // ---------------------------------------------------------------------------------------
@@ -25,22 +38,12 @@ import styles from "./Workspace.module.css";
 // slot with its component and passes it what it needs.
 // ---------------------------------------------------------------------------------------
 
-/** The map header (FR-008): file name, sizes, the two layer switches, the zoom controls. */
-function MapHeaderSlot() {
-  return null;
-}
-
-/** The drop zone, and the map once one is loaded. Rendered only with the settings loaded. */
-function DropZoneSlot() {
-  return null;
-}
-
 /** The status area's content: phase, progress, outcome, counts and the feed (FR-005). */
 function StatusSlot() {
   return null;
 }
 
-/** The body of one step of the panel. */
+/** The body of a step of the panel that is not built yet. */
 function StepBodySlot(_props: { step: Step }) {
   return null;
 }
@@ -58,9 +61,95 @@ const STEPS: readonly { readonly step: Step; readonly title: string }[] = [
 /** Why steps 2 to 4 cannot be opened while no map is loaded (FR-004). */
 const NO_MAP_REASON = "Load a map first.";
 
+/** Whether what the step is for has been done. Steps 3 and 4 say so with the trace. */
+function isDone(step: Step, workspace: WorkspaceState): boolean {
+  if (step === 1) return workspace.map !== null;
+  if (step === 2) return workspace.grid !== null;
+  return false;
+}
+
+/**
+ * The state the step's number shows. "Current" is the first step that is not done, whichever
+ * step is open: opening a step to look at it does not change how far the work has come.
+ */
 function stepState(step: Step, workspace: WorkspaceState): AccordionStepState {
   if (step !== 1 && workspace.map === null) return "unavailable";
-  return step === workspace.openStep ? "current" : "not_reached";
+  if (isDone(step, workspace)) return "done";
+  const current = STEPS.find((candidate) => !isDone(candidate.step, workspace))?.step;
+  return step === current ? "current" : "not_reached";
+}
+
+/** A drop on the map that cannot be a map: several files (with how many), or no file. */
+interface InvalidDrop {
+  readonly problem: "too_many_files" | "not_a_file";
+  readonly count: number;
+}
+
+/**
+ * What is said beside the map about a file given there (FR-066): a drop that cannot be a
+ * map; and, while the Map step is closed, that a file is being sent or why it was refused.
+ * With the step open the step says the last two itself, so they are said once.
+ */
+function MapNotice({ workspace, invalidDrop }: { workspace: WorkspaceState; invalidDrop: InvalidDrop | null }) {
+  const { map, upload } = workspace;
+  if (invalidDrop !== null) {
+    return (
+      <Message tone="error" title="Exactly one image is needed" announce="assertive">
+        {invalidDrop.problem === "too_many_files" ? tooManyFilesMessage(invalidDrop.count) : notAFileMessage()}
+      </Message>
+    );
+  }
+  if (map === null || workspace.openStep === 1) return null;
+  if (upload.status === "sending") return <Progress label={`Sending “${upload.fileName}”`} />;
+  if (upload.status === "rejected") {
+    return (
+      <Message tone="error" title="The image was not replaced" announce="assertive">
+        {problemMessage(upload.problem, { fileName: upload.fileName })} {map.details.file_name} is still loaded.
+      </Message>
+    );
+  }
+  return null;
+}
+
+/** The words of a confirmation (FR-018, FR-033, FR-052): what is asked, and the two answers. */
+interface ConfirmationWords {
+  readonly title: string;
+  readonly text: string;
+  readonly confirmLabel: string;
+  readonly cancelLabel: string;
+}
+
+/** What every confirmation is about: the one thing that would be lost (FR-052). */
+const NOT_DOWNLOADED = "The traced result has not been downloaded.";
+
+/** Nothing is asked: the dialog is closed, and says nothing. */
+const NO_QUESTION: ConfirmationWords = { title: "", text: "", confirmLabel: "", cancelLabel: "" };
+
+function confirmationWords(pending: PendingConfirmation | null): ConfirmationWords {
+  if (pending === null) return NO_QUESTION;
+  switch (pending.action) {
+    case "replace_map":
+      return {
+        title: "Replace the map?",
+        text: `${NOT_DOWNLOADED} Loading “${pending.file.name}” replaces the map and clears its grid, the traced walls, portals and light sources, and the thinking feed.`,
+        confirmLabel: "Replace the map",
+        cancelLabel: "Keep this map",
+      };
+    case "change_grid":
+      return {
+        title: "Change the grid?",
+        text: `${NOT_DOWNLOADED} Changing the grid clears the traced walls, portals and light sources, and the thinking feed.`,
+        confirmLabel: "Change the grid",
+        cancelLabel: "Keep this grid",
+      };
+    case "start_trace":
+      return {
+        title: "Start a new trace?",
+        text: `${NOT_DOWNLOADED} A new trace replaces the traced walls, portals and light sources, and the thinking feed.`,
+        confirmLabel: "Start a new trace",
+        cancelLabel: "Keep this result",
+      };
+  }
 }
 
 /** What stands in place of the drop zone until the settings are loaded (FR-066, FR-072). */
@@ -105,15 +194,37 @@ export type WorkspaceProps = {
 };
 
 export function Workspace({ controller }: WorkspaceProps) {
-  const { workspace } = useSyncExternalStore(controller.subscribe, controller.getState);
-  const { settings } = workspace;
+  const { workspace, trace } = useSyncExternalStore(controller.subscribe, controller.getState);
+  const { settings, map } = workspace;
   const mapArea = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [invalidDrop, setInvalidDrop] = useState<InvalidDrop | null>(null);
+
+  // A new map takes away the control the file was chosen with (the drop zone's button, or
+  // Replace image as its step closes). Focus is then put on the header of the step that
+  // opened; focus that is on something still in the page stays there.
+  useEffect(() => {
+    if (map === null) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    panel.current?.querySelector<HTMLElement>('button[aria-expanded="true"]')?.focus();
+  }, [map]);
 
   const retry = () => {
     // The button is about to leave the page; focus stays where it was, on the map area.
     mapArea.current?.focus();
     void controller.retrySettings();
   };
+
+  /** A file from any of the three places. What was said about the last drop is over. */
+  const loadMap = (file: File) => {
+    setInvalidDrop(null);
+    void controller.loadMap(file);
+  };
+
+  // The one sentence the Map step and the map area both give (FR-019).
+  const lockedReason = isRunning(trace) ? mapLockedMessage() : undefined;
+  const question = confirmationWords(workspace.pendingConfirmation);
 
   return (
     <div className={styles.page}>
@@ -128,7 +239,13 @@ export function Workspace({ controller }: WorkspaceProps) {
             <h2 id="map-header-heading" className="visually-hidden">
               Map details
             </h2>
-            <MapHeaderSlot />
+            {map === null ? null : (
+              <MapHeader
+                fileName={map.details.file_name}
+                width={map.details.width_px}
+                height={map.details.height_px}
+              />
+            )}
           </section>
 
           <section ref={mapArea} className={styles.mapArea} aria-labelledby="map-area-heading" tabIndex={-1}>
@@ -136,11 +253,24 @@ export function Workspace({ controller }: WorkspaceProps) {
               Map
             </h2>
             <div className={styles.mapFrame} data-settings={settings.status}>
-              {settings.status === "loaded" ? (
-                <DropZoneSlot />
-              ) : (
+              {settings.status !== "loaded" ? (
                 <SettingsNotice settings={settings} onRetry={retry} />
+              ) : map === null ? (
+                <DropZone settings={settings.settings} upload={workspace.upload} onFile={loadMap} />
+              ) : (
+                <MapView
+                  imageUrl={map.objectUrl}
+                  width={map.details.width_px}
+                  height={map.details.height_px}
+                  label={map.details.file_name}
+                  onFile={loadMap}
+                  onInvalidDrop={(problem, count) => setInvalidDrop({ problem, count })}
+                  lockedReason={lockedReason}
+                />
               )}
+            </div>
+            <div className={styles.mapNotice}>
+              <MapNotice workspace={workspace} invalidDrop={map === null ? null : invalidDrop} />
             </div>
           </section>
 
@@ -161,7 +291,7 @@ export function Workspace({ controller }: WorkspaceProps) {
           </section>
         </main>
 
-        <aside className={styles.panel} aria-labelledby="panel-heading">
+        <aside ref={panel} className={styles.panel} aria-labelledby="panel-heading">
           <h2 id="panel-heading" className="visually-hidden">
             Steps
           </h2>
@@ -172,18 +302,40 @@ export function Workspace({ controller }: WorkspaceProps) {
                 key={step}
                 number={step}
                 title={title}
+                summary={step === 1 ? mapStepSummary(map) : undefined}
                 state={state}
                 unavailableReason={state === "unavailable" ? NO_MAP_REASON : undefined}
                 open={step === workspace.openStep}
-                // The controller has no way to open a step yet: the open step is the state's.
-                onToggle={() => undefined}
+                // One step is open at a time: opening one closes the others (FR-002).
+                onToggle={() => controller.openStep(step)}
               >
-                <StepBodySlot step={step} />
+                {step === 1 && settings.status === "loaded" ? (
+                  <MapStep
+                    settings={settings.settings}
+                    map={map}
+                    upload={workspace.upload}
+                    onFile={loadMap}
+                    lockedReason={lockedReason}
+                  />
+                ) : (
+                  <StepBodySlot step={step} />
+                )}
               </AccordionStep>
             );
           })}
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={workspace.pendingConfirmation !== null}
+        title={question.title}
+        confirmLabel={question.confirmLabel}
+        cancelLabel={question.cancelLabel}
+        onConfirm={() => void controller.answerConfirmation(true)}
+        onCancel={() => void controller.answerConfirmation(false)}
+      >
+        {question.text}
+      </ConfirmDialog>
     </div>
   );
 }

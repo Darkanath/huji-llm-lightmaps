@@ -4,8 +4,12 @@ import type { Settings } from "../contract/generated/api";
 import { Button } from "../design/components/Button/Button";
 import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
-import { formatFileSize, formatList, formatPixels } from "../workspace/format";
-import { notAFileMessage, problemMessage, tooManyFilesMessage } from "../workspace/messages";
+import {
+  acceptedImagesMessage,
+  notAFileMessage,
+  problemMessage,
+  tooManyFilesMessage,
+} from "../workspace/messages";
 import type { UploadState } from "../workspace/state";
 import styles from "./DropZone.module.css";
 
@@ -138,10 +142,9 @@ export function DropZone({ settings, upload, onFile }: DropZoneProps) {
       </svg>
 
       <p className={styles.title}>{dragging ? "Release to load this image" : "Drop a map image here, or choose one"}</p>
+      {/* The same sentence as the Map step states. */}
       <p className={styles.limits} data-testid="drop-zone-limits">
-        Use {formatList(settings.accepted_formats.map((format) => format.label))}. The longest side may be up to{" "}
-        {formatPixels(settings.max_image_dimension_px)} and the file up to{" "}
-        {formatFileSize(settings.max_file_size_bytes)}.
+        {acceptedImagesMessage(settings)}
       </p>
 
       <div className={styles.picker}>
