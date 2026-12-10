@@ -65,6 +65,9 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     start: vi.fn<Controller["start"]>(() => Promise.resolve()),
     retrySettings: vi.fn<Controller["retrySettings"]>(() => Promise.resolve()),
     setTheme: vi.fn<Controller["setTheme"]>(),
+    loadMap: () => Promise.resolve(),
+    answerConfirmation: () => Promise.resolve(),
+    openStep: () => undefined,
   };
 }
 

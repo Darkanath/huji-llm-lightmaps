@@ -1,15 +1,25 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import type { Result, WorkspaceClient } from "../contract/client";
-import type { Problem, Settings } from "../contract/generated/api";
+import type { MapDetails, Problem, Settings } from "../contract/generated/api";
+import type { TraceEvent } from "../contract/generated/events";
 import { CONTRACT_VERSION } from "../contract/generated/version";
 import {
   PREFERENCES_KEY,
   type Preferences,
   type PreferenceStorage,
 } from "../preferences/preferences";
-import { idleTrace } from "../trace/machine";
-import { createController, isSupportedVersion, type ControllerDependencies } from "./controller";
+import { idleTrace, type TraceInput } from "../trace/machine";
+import {
+  createController,
+  isSupportedVersion,
+  type ControllerDependencies,
+  type ObjectUrls,
+} from "./controller";
+import { mapNotSentProblem } from "./messages";
 
 // ---------------------------------------------------------------------------------------
 // Values the tests work with. Every name and number here is the test's own.
@@ -53,19 +63,36 @@ interface FakeClient {
   answer(result: Result<Settings>, request?: number): void;
   /** Makes the request's promise reject, which the real client never does. */
   fail(request?: number): void;
+  /** Every file sent as a map, in order. */
+  sent(): File[];
+  /** Answers the latest submission of a map. */
+  answerMap(result: Result<MapDetails>): void;
+  /** Makes the latest submission's promise reject. */
+  failMap(): void;
 }
 
 function fakeClient(): FakeClient {
   const pending: { resolve(result: Result<Settings>): void; reject(error: Error): void }[] = [];
+  const sent: File[] = [];
+  const maps: { resolve(result: Result<MapDetails>): void; reject(error: Error): void }[] = [];
   const unused = (): never => {
     throw new Error("not used by these tests");
+  };
+  const latestMap = () => {
+    const found = maps.at(-1);
+    if (found === undefined) throw new Error("no map was sent");
+    return found;
   };
   const client: WorkspaceClient = {
     getSettings: () =>
       new Promise<Result<Settings>>((resolve, reject) => {
         pending.push({ resolve, reject });
       }),
-    submitMap: unused,
+    submitMap: (file) =>
+      new Promise<Result<MapDetails>>((resolve, reject) => {
+        sent.push(file);
+        maps.push({ resolve, reject });
+      }),
     getGridProposal: unused,
     confirmGrid: unused,
     startTrace: unused,
@@ -83,6 +110,33 @@ function fakeClient(): FakeClient {
     requests: () => pending.length,
     answer: (result, request) => at(request).resolve(result),
     fail: (request) => at(request).reject(new Error("rejected")),
+    sent: () => sent,
+    answerMap: (result) => latestMap().resolve(result),
+    failMap: () => latestMap().reject(new Error("rejected")),
+  };
+}
+
+interface FakeObjectUrls extends ObjectUrls {
+  /** Every address made, in order. */
+  made(): string[];
+  /** Every address revoked, in order. */
+  revoked(): string[];
+}
+
+function fakeObjectUrls(): FakeObjectUrls {
+  const made: string[] = [];
+  const revoked: string[] = [];
+  return {
+    createObjectURL: () => {
+      const address = `blob:test-${made.length + 1}`;
+      made.push(address);
+      return address;
+    },
+    revokeObjectURL: (address) => {
+      revoked.push(address);
+    },
+    made: () => made,
+    revoked: () => revoked,
   };
 }
 
@@ -132,14 +186,23 @@ function setUp(options: { remembered?: Partial<Preferences>; initialTheme?: stri
   const backend = fakeClient();
   const storage = fakeStorage(options.remembered);
   const page = fakeDocument(options.initialTheme ?? null);
+  const urls = fakeObjectUrls();
+  /** The seam: puts inputs into the trace machine, as the trace wiring will. */
+  let trace: (inputs: readonly TraceInput[]) => void = () => {
+    throw new Error("the controller gave no trace seam");
+  };
   const dependencies: ControllerDependencies = {
     client: backend.client,
     storage,
     document: page,
     contractVersion: options.builtFor ?? BUILT_FOR,
+    objectUrls: urls,
+    traceSeam: (apply) => {
+      trace = apply;
+    },
   };
   const controller = createController(dependencies);
-  return { backend, storage, page, controller };
+  return { backend, storage, page, urls, controller, trace: (inputs: readonly TraceInput[]) => trace(inputs) };
 }
 
 /** Starts, answers the one request and waits until the controller has taken the answer. */
@@ -523,5 +586,384 @@ describe("subscribers", () => {
     controller.setTheme("light");
     expect(controller.getState()).not.toBe(before);
     expect(before.workspace.theme).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// Loading and replacing a map (T066)
+// ---------------------------------------------------------------------------------------
+
+// The recorded sequence of the contract, so that no event is written here.
+const recordedEvents = readFileSync(
+  join(import.meta.dirname, "../../../contracts/workspace/v1/examples/completed.jsonl"),
+  "utf8",
+)
+  .split("\n")
+  .filter((line) => line.trim() !== "")
+  .map((line) => JSON.parse(line) as TraceEvent);
+
+function recordedEvent(type: TraceEvent["type"]): TraceEvent {
+  const found = recordedEvents.find((candidate) => candidate.type === type);
+  if (found === undefined) throw new Error(`completed.jsonl holds no ${type}`);
+  return found;
+}
+
+const traceStarted: TraceInput = {
+  kind: "started",
+  traceId: recordedEvents[0]?.trace_id ?? "",
+  model: { id: "m-1", name: "Model one" },
+  columns: 8,
+  rows: 6,
+};
+/** One wall, then the end: a result. */
+const traceResult: readonly TraceInput[] = [
+  { kind: "event", event: { ...recordedEvent("wall_placed"), seq: 1 } },
+  { kind: "event", event: { ...recordedEvent("completed"), seq: 2 } },
+];
+
+const fileNamed = (name: string): File => new File(["bytes"], name, { type: "image/f1" });
+
+const detailsOf = (file: File, mapId = `map-of-${file.name}`): MapDetails => ({
+  map_id: mapId,
+  file_name: file.name,
+  width_px: 400,
+  height_px: 300,
+  format: "f-1",
+});
+
+const accepted = (file: File): Result<MapDetails> => ({ outcome: "ok", body: detailsOf(file) });
+
+const rejection = (kind: string): Result<MapDetails> => ({
+  outcome: "problem",
+  problem: { kind, message: "Written by the backend." },
+});
+
+type Context = Awaited<ReturnType<typeof startWith>>;
+
+/** Sends the file and answers with its acceptance. */
+async function load(context: Context, file: File): Promise<void> {
+  const done = context.controller.loadMap(file);
+  context.backend.answerMap(accepted(file));
+  await done;
+}
+
+/** A context with the settings loaded and one map loaded. */
+async function withMap(): Promise<Context & { first: File }> {
+  const context = await startWith(ok(settingsWith()));
+  const first = fileNamed("first.f1");
+  await load(context, first);
+  return { ...context, first };
+}
+
+/** A context whose map has a traced result that was not downloaded. */
+async function withResult(): Promise<Context & { first: File }> {
+  const context = await withMap();
+  context.trace([traceStarted, ...traceResult]);
+  return context;
+}
+
+describe("loading a map", () => {
+  it("sent: says the file is being sent, and sends that very file", async () => {
+    const { controller, backend } = await startWith(ok(settingsWith()));
+    const file = fileNamed("cellar.f1");
+    void controller.loadMap(file);
+    expect(controller.getState().workspace.upload).toEqual({ status: "sending", fileName: "cellar.f1" });
+    expect(backend.sent()).toEqual([file]);
+    expect(backend.sent()[0]).toBe(file);
+    expect(controller.getState().workspace.map).toBeNull();
+  });
+
+  it("accepted: holds the map with an object URL of the file, and moves to step 2", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const file = fileNamed("cellar.f1");
+    await load(context, file);
+    const { workspace, trace } = context.controller.getState();
+    expect(workspace.map).toEqual({ file, objectUrl: "blob:test-1", details: detailsOf(file) });
+    expect(workspace.map?.file).toBe(file);
+    expect(workspace.upload).toEqual({ status: "idle" });
+    expect(workspace.openStep).toBe(2);
+    expect(workspace.drawerOpen).toBe(true);
+    expect(trace).toEqual(idleTrace);
+    expect(context.urls.made()).toEqual(["blob:test-1"]);
+    expect(context.urls.revoked()).toEqual([]);
+  });
+
+  it("accepted: the subscribers are told once, of the map and the reset trace together", async () => {
+    const context = await withResult();
+    context.controller.getState();
+    // Downloaded or not is not the point here: answer the confirmation, then count.
+    void context.controller.loadMap(fileNamed("second.f1"));
+    const done = context.controller.answerConfirmation(true);
+    let told = 0;
+    context.controller.subscribe(() => {
+      told += 1;
+      const { workspace, trace } = context.controller.getState();
+      expect(workspace.map?.details.file_name).toBe("second.f1");
+      expect(trace).toEqual(idleTrace);
+    });
+    context.backend.answerMap(accepted(fileNamed("second.f1")));
+    await done;
+    expect(told).toBe(1);
+  });
+
+  it("does nothing until the settings are loaded", async () => {
+    const { controller, backend } = setUp();
+    await controller.loadMap(fileNamed("cellar.f1"));
+    expect(backend.sent()).toEqual([]);
+    expect(controller.getState().workspace.upload).toEqual({ status: "idle" });
+  });
+
+  it("a second file while one is being sent is ignored", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const first = fileNamed("first.f1");
+    const done = context.controller.loadMap(first);
+    await context.controller.loadMap(fileNamed("second.f1"));
+    expect(context.backend.sent()).toEqual([first]);
+    expect(context.controller.getState().workspace.upload).toEqual({ status: "sending", fileName: "first.f1" });
+    context.backend.answerMap(accepted(first));
+    await done;
+    expect(context.controller.getState().workspace.map?.file).toBe(first);
+  });
+});
+
+describe("a rejected map (FR-015)", () => {
+  const kinds = ["format_not_accepted", "file_too_large", "dimension_too_large", "not_an_image", "trace_running"];
+
+  it.each(kinds)("rejected with %s: named with the file, and no map is loaded", async (kind) => {
+    const context = await startWith(ok(settingsWith()));
+    const done = context.controller.loadMap(fileNamed("huge.f1"));
+    context.backend.answerMap(rejection(kind));
+    await done;
+    const { workspace } = context.controller.getState();
+    expect(workspace.upload).toEqual({
+      status: "rejected",
+      fileName: "huge.f1",
+      problem: { kind, message: "Written by the backend." },
+    });
+    expect(workspace.map).toBeNull();
+    expect(workspace.openStep).toBe(1);
+    expect(context.urls.made()).toEqual([]);
+  });
+
+  it.each(kinds)("rejected with %s: the map, the grid and the trace are untouched", async (kind) => {
+    const context = await withResult();
+    const before = context.controller.getState();
+    // A result not downloaded: the replacement is confirmed first, and then refused.
+    void context.controller.loadMap(fileNamed("huge.f1"));
+    const done = context.controller.answerConfirmation(true);
+    context.backend.answerMap(rejection(kind));
+    await done;
+    const after = context.controller.getState();
+    expect(after.trace).toBe(before.trace);
+    expect(after.workspace).toEqual({
+      ...before.workspace,
+      upload: { status: "rejected", fileName: "huge.f1", problem: { kind, message: "Written by the backend." } },
+    });
+    expect(after.workspace.map).toBe(before.workspace.map);
+    expect(context.urls.made()).toEqual(["blob:test-1"]);
+    expect(context.urls.revoked()).toEqual([]);
+  });
+
+  it("the next file can be sent after a rejection, and its acceptance clears the rejection", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const done = context.controller.loadMap(fileNamed("huge.f1"));
+    context.backend.answerMap(rejection("file_too_large"));
+    await done;
+    const file = fileNamed("small.f1");
+    await load(context, file);
+    expect(context.controller.getState().workspace.upload).toEqual({ status: "idle" });
+    expect(context.controller.getState().workspace.map?.file).toBe(file);
+  });
+});
+
+describe("a map that could not be sent (FR-066)", () => {
+  it("network failure: shown as a rejection of that file that says so, and nothing else changes", async () => {
+    const context = await withMap();
+    const before = context.controller.getState();
+    const done = context.controller.loadMap(fileNamed("second.f1"));
+    context.backend.answerMap({ outcome: "network_failure" });
+    await done;
+    const after = context.controller.getState();
+    expect(after.workspace).toEqual({
+      ...before.workspace,
+      upload: { status: "rejected", fileName: "second.f1", problem: mapNotSentProblem("second.f1") },
+    });
+    expect(after.trace).toBe(before.trace);
+    expect(context.urls.revoked()).toEqual([]);
+  });
+
+  it("a request that rejects is the same failure", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const done = context.controller.loadMap(fileNamed("cellar.f1"));
+    context.backend.failMap();
+    await done;
+    expect(context.controller.getState().workspace.upload).toEqual({
+      status: "rejected",
+      fileName: "cellar.f1",
+      problem: mapNotSentProblem("cellar.f1"),
+    });
+  });
+
+  it("an answer that is not a map is the same failure", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const done = context.controller.loadMap(fileNamed("cellar.f1"));
+    context.backend.answerMap({ outcome: "ok", body: null as unknown as MapDetails });
+    await done;
+    expect(context.controller.getState().workspace.upload.status).toBe("rejected");
+    expect(context.controller.getState().workspace.map).toBeNull();
+    expect(context.urls.made()).toEqual([]);
+  });
+
+  it("needs no reload: the same file can be sent again and is loaded", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const file = fileNamed("cellar.f1");
+    const done = context.controller.loadMap(file);
+    context.backend.answerMap({ outcome: "network_failure" });
+    await done;
+    await load(context, file);
+    expect(context.backend.sent()).toEqual([file, file]);
+    expect(context.controller.getState().workspace.map?.file).toBe(file);
+  });
+});
+
+describe("replacing a map (FR-017)", () => {
+  it("replaced: the new map is held and the old object URL is revoked exactly once, never the new one", async () => {
+    const context = await withMap();
+    const second = fileNamed("second.f1");
+    await load(context, second);
+    expect(context.controller.getState().workspace.map).toEqual({
+      file: second,
+      objectUrl: "blob:test-2",
+      details: detailsOf(second),
+    });
+    expect(context.urls.revoked()).toEqual(["blob:test-1"]);
+
+    await load(context, fileNamed("third.f1"));
+    expect(context.urls.revoked()).toEqual(["blob:test-1", "blob:test-2"]);
+    expect(context.controller.getState().workspace.map?.objectUrl).toBe("blob:test-3");
+  });
+
+  it("replaced: the old URL is not revoked before the new map is accepted", async () => {
+    const context = await withMap();
+    void context.controller.loadMap(fileNamed("second.f1"));
+    expect(context.urls.revoked()).toEqual([]);
+    expect(context.controller.getState().workspace.map?.objectUrl).toBe("blob:test-1");
+  });
+
+  it("replaced: the trace is reset, so geometry and feed go with the old map", async () => {
+    const context = await withResult();
+    expect(context.controller.getState().trace.status).toBe("completed");
+    void context.controller.loadMap(fileNamed("second.f1"));
+    const done = context.controller.answerConfirmation(true);
+    context.backend.answerMap(accepted(fileNamed("second.f1")));
+    await done;
+    expect(context.controller.getState().trace).toEqual(idleTrace);
+    expect(context.controller.getState().workspace.grid).toBeNull();
+  });
+});
+
+describe("the confirmation before replacing (FR-018)", () => {
+  it("not asked with no result: the file is sent at once", async () => {
+    const context = await withMap();
+    void context.controller.loadMap(fileNamed("second.f1"));
+    expect(context.controller.getState().workspace.pendingConfirmation).toBeNull();
+    expect(context.backend.sent()).toHaveLength(2);
+  });
+
+  it("asked with a result not downloaded: nothing is sent, and the file waits", async () => {
+    const context = await withResult();
+    const second = fileNamed("second.f1");
+    await context.controller.loadMap(second);
+    const { workspace } = context.controller.getState();
+    expect(workspace.pendingConfirmation).toEqual({ action: "replace_map", file: second });
+    expect(workspace.upload).toEqual({ status: "idle" });
+    expect(context.backend.sent()).toHaveLength(1);
+  });
+
+  it("refused: nothing changes, and nothing is sent", async () => {
+    const context = await withResult();
+    const before = context.controller.getState();
+    await context.controller.loadMap(fileNamed("second.f1"));
+    await context.controller.answerConfirmation(false);
+    const after = context.controller.getState();
+    expect(after.workspace).toEqual(before.workspace);
+    expect(after.trace).toBe(before.trace);
+    expect(context.backend.sent()).toHaveLength(1);
+    expect(context.urls.revoked()).toEqual([]);
+  });
+
+  it("confirmed: the waiting file is sent, and loaded", async () => {
+    const context = await withResult();
+    const second = fileNamed("second.f1");
+    await context.controller.loadMap(second);
+    const done = context.controller.answerConfirmation(true);
+    expect(context.controller.getState().workspace.pendingConfirmation).toBeNull();
+    expect(context.controller.getState().workspace.upload).toEqual({ status: "sending", fileName: "second.f1" });
+    expect(context.backend.sent()).toEqual([context.first, second]);
+    context.backend.answerMap(accepted(second));
+    await done;
+    expect(context.controller.getState().workspace.map?.file).toBe(second);
+    expect(context.urls.revoked()).toEqual(["blob:test-1"]);
+  });
+
+  it("an answer when nothing is asked does nothing", async () => {
+    const context = await withMap();
+    const before = context.controller.getState();
+    await context.controller.answerConfirmation(true);
+    expect(context.controller.getState()).toBe(before);
+    expect(context.backend.sent()).toHaveLength(1);
+  });
+});
+
+describe("while a trace is running (FR-019)", () => {
+  it("running: nothing is sent and nothing changes; the state says a trace runs, which is the reason shown", async () => {
+    const context = await withMap();
+    context.trace([traceStarted]);
+    const before = context.controller.getState();
+    await context.controller.loadMap(fileNamed("second.f1"));
+    expect(context.backend.sent()).toHaveLength(1);
+    expect(context.controller.getState()).toBe(before);
+    expect(before.trace.status).toBe("running");
+  });
+
+  it("running: a confirmation asked before the trace started sends nothing when answered", async () => {
+    const context = await withResult();
+    await context.controller.loadMap(fileNamed("second.f1"));
+    context.trace([traceStarted]);
+    await context.controller.answerConfirmation(true);
+    expect(context.backend.sent()).toHaveLength(1);
+    expect(context.controller.getState().workspace.pendingConfirmation).toBeNull();
+    expect(context.controller.getState().workspace.map?.file).toBe(context.first);
+  });
+});
+
+describe("the trace seam", () => {
+  it("puts inputs into the trace machine and tells the subscribers", async () => {
+    const context = await withMap();
+    let told = 0;
+    context.controller.subscribe(() => {
+      told += 1;
+    });
+    context.trace([traceStarted, ...traceResult]);
+    expect(told).toBe(1);
+    expect(context.controller.getState().trace.status).toBe("completed");
+  });
+});
+
+describe("opening a step", () => {
+  it("opens an available step, and only one is open", async () => {
+    const context = await withMap();
+    expect(context.controller.getState().workspace.openStep).toBe(2);
+    context.controller.openStep(1);
+    expect(context.controller.getState().workspace.openStep).toBe(1);
+    context.controller.openStep(4);
+    expect(context.controller.getState().workspace.openStep).toBe(4);
+  });
+
+  it("does nothing for a step that is unavailable (FR-004)", async () => {
+    const { controller } = await startWith(ok(settingsWith()));
+    const before = controller.getState();
+    controller.openStep(2);
+    expect(controller.getState()).toBe(before);
   });
 });

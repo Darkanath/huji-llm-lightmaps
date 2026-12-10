@@ -3,10 +3,13 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { Problem } from "../contract/generated/api";
+import type { Problem, Settings } from "../contract/generated/api";
 import {
   KNOWN_KINDS,
+  acceptedImagesMessage,
   connectionLostMessage,
+  mapLockedMessage,
+  mapNotSentProblem,
   notAFileMessage,
   problemMessage,
   tooManyFilesMessage,
@@ -239,5 +242,53 @@ describe("the kinds decided by the screen", () => {
     expect(connectionLostMessage()).toBe(
       "The connection was lost. Everything received until then is kept.",
     );
+  });
+});
+
+describe("what is accepted as a map (FR-012)", () => {
+  const limits: Pick<Settings, "accepted_formats" | "max_image_dimension_px" | "max_file_size_bytes"> = {
+    accepted_formats: [
+      { id: "png", label: "PNG", media_type: "image/png", extensions: [".png"] },
+      { id: "jpeg", label: "JPG", media_type: "image/jpeg", extensions: [".jpg", ".jpeg"] },
+      { id: "webp", label: "WebP", media_type: "image/webp", extensions: [".webp"] },
+    ],
+    max_image_dimension_px: 8192,
+    max_file_size_bytes: 26214400,
+  };
+
+  it("names the formats by their labels, the longest side and the largest file", () => {
+    expect(acceptedImagesMessage(limits)).toBe(
+      "Use PNG, JPG, or WebP. The longest side may be up to 8,192 px and the file up to 25 MB.",
+    );
+  });
+
+  it("follows the settings (SC-004)", () => {
+    expect(
+      acceptedImagesMessage({
+        accepted_formats: [{ id: "tiff", label: "TIFF", media_type: "image/tiff", extensions: [".tif"] }],
+        max_image_dimension_px: 1000,
+        max_file_size_bytes: 1572864,
+      }),
+    ).toBe("Use TIFF. The longest side may be up to 1,000 px and the file up to 1.5 MB.");
+  });
+});
+
+describe("a map while a trace is running (FR-019)", () => {
+  it("says why the map cannot be loaded or replaced, and what to do", () => {
+    expect(mapLockedMessage()).toBe(
+      "The map cannot be replaced while a trace is running. Cancel the trace first, or wait for it to end.",
+    );
+  });
+});
+
+describe("a map that could not be sent (FR-066)", () => {
+  it("is a problem of a kind of the screen's own, whose message names the file and the way on", () => {
+    const notSent = mapNotSentProblem("cellar.png");
+    expect(KNOWN_KINDS).not.toContain(notSent.kind);
+    expect(notSent.message).toBe(
+      "“cellar.png” could not be sent: the backend did not answer. Check that it is running, then choose the file again.",
+    );
+    // Shown through the same function as a refusal, it reads as written.
+    expect(problemMessage(notSent, { fileName: "cellar.png" })).toBe(notSent.message);
   });
 });

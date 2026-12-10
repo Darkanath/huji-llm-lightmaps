@@ -1,13 +1,14 @@
 // What the screen says when something is refused: one sentence builder per refusal kind of
-// contracts/workspace/v1/README.md "Refusals", the two kinds the screen decides itself, and
-// "connection lost".
+// contracts/workspace/v1/README.md "Refusals", the two kinds the screen decides itself,
+// "connection lost", a map that could not be sent, and why a map cannot be replaced while a
+// trace runs. With them, the one sentence that states what is accepted as a map.
 //
 // Refusals are told apart by `kind` only. Every value in a sentence comes from the Problem
 // (its `limit`, its `nearest_columns`) or from an argument; none is written here, so a
 // changed configuration changes the sentence with no rebuild (SC-004, SC-015). A kind this
 // file does not know is answered with the backend's own `message`.
 
-import type { Limit, Problem } from "../contract/generated/api";
+import type { Limit, Problem, Settings } from "../contract/generated/api";
 import { formatFileSize, formatList, formatNumber, formatPixels } from "./format";
 
 /** What the screen knows about the refused action and the backend does not repeat. */
@@ -136,4 +137,42 @@ export function notAFileMessage(): string {
 /** The stream of a running trace was lost. */
 export function connectionLostMessage(): string {
   return "The connection was lost. Everything received until then is kept.";
+}
+
+// The map.
+
+/**
+ * What is accepted as a map, in the words and numbers of the settings (FR-012). The one
+ * sentence for it: the drop zone and the Map step both show this.
+ */
+export function acceptedImagesMessage(
+  settings: Pick<Settings, "accepted_formats" | "max_image_dimension_px" | "max_file_size_bytes">,
+): string {
+  const labels = settings.accepted_formats.map((format) => format.label);
+  return `Use ${formatList(labels)}. The longest side may be up to ${formatPixels(
+    settings.max_image_dimension_px,
+  )} and the file up to ${formatFileSize(settings.max_file_size_bytes)}.`;
+}
+
+/**
+ * Why a map cannot be loaded or replaced while a trace is running (FR-019). The one
+ * sentence for it: the Map step and the map area both show this.
+ */
+export function mapLockedMessage(): string {
+  return "The map cannot be replaced while a trace is running. Cancel the trace first, or wait for it to end.";
+}
+
+/** The kind of `mapNotSentProblem`. Not a kind of the contract: the screen's own. */
+const MAP_NOT_SENT = "map_not_sent";
+
+/**
+ * A file that got no answer from the backend (FR-066), in the shape of a refusal, so that
+ * it is shown where refusals of a file are shown. Its kind is not one of the contract's, so
+ * `problemMessage` gives its message as written here.
+ */
+export function mapNotSentProblem(fileName: string): Problem {
+  return {
+    kind: MAP_NOT_SENT,
+    message: `${theFile({ fileName })} could not be sent: the backend did not answer. Check that it is running, then choose the file again.`,
+  };
 }
