@@ -20,6 +20,7 @@ from typing import Final, Literal
 
 import cv2
 import numpy as np
+import shapely
 from numpy.typing import NDArray
 
 from toolbox import config
@@ -927,6 +928,58 @@ def _output(units: list[_Unit], total_found: int) -> DetectSegmentsOutput:
 # could see differently from the first.
 
 
+type _Extent = tuple[float, float, float, float]
+"""A bounding box: least x, least y, greatest x, greatest y, in cells."""
+
+_NEAR_MARGIN: Final = 1e-6
+"""Added to every distance asked of ``_Near``, in cells, so that rounding in the bounding
+boxes can only add a candidate, never lose one."""
+
+
+def _extent(a: _Point, b: _Point) -> _Extent:
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+
+
+class _Near:
+    """Which of a fixed list of segments or points may lie within a distance of a box, found
+    with Shapely's STRtree over their bounding boxes.
+
+    The answer is a superset: everything within the distance is in it, and so may a few
+    things that are not. It only spares the exact test from looking at everything else: every
+    decision is still made by that test, on the coordinates themselves, and so is the same as
+    when every pair is tested. Indices are returned in increasing order.
+    """
+
+    def __init__(self, extents: Sequence[_Extent]) -> None:
+        self._tree = shapely.STRtree(
+            [
+                shapely.Point(x0, y0)
+                if (x0, y0) == (x1, y1)
+                else shapely.LineString([(x0, y0), (x1, y1)])
+                for x0, y0, x1, y1 in extents
+            ]
+        )
+        self._extents = extents
+
+    def around(self, extent: _Extent, distance: float) -> list[int]:
+        """The indices of the items whose bounding box is within ``distance`` of ``extent``."""
+        d = distance + _NEAR_MARGIN
+        x0, y0, x1, y1 = extent
+        found = self._tree.query(shapely.box(x0 - d, y0 - d, x1 + d, y1 + d))
+        return sorted(int(index) for index in found)
+
+    def pairs(self, distance: float) -> list[tuple[int, int]]:
+        """Every pair ``(i, j)``, ``i < j``, of items whose bounding boxes are within
+        ``distance`` of each other, in increasing order."""
+        if not self._extents:
+            return []
+        d = distance + _NEAR_MARGIN
+        bounds = np.asarray(self._extents, dtype=np.float64)
+        boxes = shapely.box(bounds[:, 0] - d, bounds[:, 1] - d, bounds[:, 2] + d, bounds[:, 3] + d)
+        queried, found = self._tree.query(boxes)
+        return sorted({(int(i), int(j)) for i, j in zip(queried, found, strict=True) if i < j})
+
+
 @dataclass
 class _Piece:
     """A wall while it is being merged."""
@@ -968,26 +1021,45 @@ def merge_segments(
         _Piece(wall.id, (wall.a.x, wall.a.y), (wall.b.x, wall.b.y), [wall.id])
         for wall in sorted(geometry.walls, key=lambda wall: wall.id)
     ]
+    # Two walls on one line that overlap or nearly touch are within this distance of each
+    # other: a point of the shorter lies within the gap along, and the offset across, the
+    # longer.
+    reach = max(gap_tolerance, 0.0) + offset_tolerance + _EPSILON
     merged_any = True
     while merged_any:
         merged_any = False
-        first = 0
-        while first < len(pieces):
+        # Only a keeper changes during a pass, and a keeper only looks at later pieces, so
+        # the index, built from the pieces as the pass begins, holds every later piece as it
+        # is.
+        near = _Near([_extent(piece.a, piece.b) for piece in pieces])
+        alive = [True] * len(pieces)
+        for first, keeper in enumerate(pieces):
+            if not alive[first]:
+                continue
             # `pieces` is in identifier order, so `keeper` has the smallest identifier of
-            # any pair it forms with a later piece.
-            keeper = pieces[first]
-            index = first + 1
-            while index < len(pieces):
-                other = pieces[index]
-                if _on_one_line(keeper, other, gap_tolerance, offset_tolerance, sine):
-                    keeper.a, keeper.b = _span(keeper, other)
-                    keeper.sources.extend(other.sources)
-                    del pieces[index]
-                    merged_any = True
-                    index = first + 1
-                else:
-                    index += 1
-            first += 1
+            # any pair it forms with a later piece. It merges with the first later piece on
+            # its line, then looks again from the start, as it has grown.
+            while True:
+                partner = next(
+                    (
+                        index
+                        for index in near.around(_extent(keeper.a, keeper.b), reach)
+                        if index > first
+                        and alive[index]
+                        and _on_one_line(
+                            keeper, pieces[index], gap_tolerance, offset_tolerance, sine
+                        )
+                    ),
+                    None,
+                )
+                if partner is None:
+                    break
+                other = pieces[partner]
+                keeper.a, keeper.b = _span(keeper, other)
+                keeper.sources.extend(other.sources)
+                alive[partner] = False
+                merged_any = True
+        pieces = [piece for piece, live in zip(pieces, alive, strict=True) if live]
 
     given = {wall.id: wall for wall in geometry.walls}
     walls = [
@@ -1172,7 +1244,9 @@ def _join_groups(ends: dict[str, list[_Point]], reach: float) -> bool:
             i = group[i]
         return i
 
-    for i, j in itertools.combinations(range(len(keys)), 2):
+    # The groups do not depend on the order the pairs are taken in: each is every end
+    # connected to the others, and its root its smallest index.
+    for i, j in _Near([(x, y, x, y) for x, y in at]).pairs(reach):
         if at[i] == at[j] or math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]) <= reach:
             # The smaller index becomes the root, so members are found in identifier order.
             low, high = sorted((root(i), root(j)))
@@ -1269,11 +1343,25 @@ def _move_onto_segments(
         for index, point in enumerate(pair):
             sharing.setdefault(point, []).append((item_id, index))
 
+    # The items as they are now. An item that a move changes is looked at whatever the
+    # index says. Which items are looked at, and in what order, does not change a decision:
+    # an end rests if any item is close enough, and moves to the nearest by distance, then
+    # identifier.
+    item_ids = list(ends)
+    near = _Near([_extent(*ends[item_id]) for item_id in item_ids])
+    search: Final = max(reach, _ON_SEGMENT)
+    changed: set[str] = set()
+
+    def nearby(point: _Point) -> list[str]:
+        found = {item_ids[k] for k in near.around((*point, *point), search)}
+        return sorted(found | changed)
+
     # What rests on what before anything moves, so that no move depends on which of two
     # items comes first.
     for point, group in sharing.items():
         own = {item_id for item_id, _ in group}
-        for other_id, (a, b) in ends.items():
+        for other_id in nearby(point):
+            a, b = ends[other_id]
             if other_id not in own and _nearest_on_segment(point, a, b)[0] <= _ON_SEGMENT:
                 for item_id in own:
                     rests_on.setdefault(item_id, set()).add(other_id)
@@ -1283,7 +1371,8 @@ def _move_onto_segments(
         own = {item_id for item_id, _ in group}
         within: list[tuple[float, str, _Point]] = []
         resting = False
-        for other_id, (a, b) in ends.items():
+        for other_id in nearby(point):
+            a, b = ends[other_id]
             if other_id in own or a == b:
                 # Its own item, or one an earlier move in this pass left with no length.
                 continue
@@ -1301,6 +1390,7 @@ def _move_onto_segments(
             for item_id, index in group:
                 ends[item_id][index] = nearest
                 rests_on.setdefault(item_id, set()).add(other_id)
+                changed.add(item_id)
             moved = True
             break
     _drop_zero_length(ends)
@@ -1772,11 +1862,27 @@ def _keep_once[T: (Wall, Door, Light)](
             _adds_nothing(kept, item) or not _merging_joins(kept, item, gap)
         )
 
-    kept: list[T] = []
+    ordered = sorted(items, key=lambda item: item.id)
+    # Every kept item has the ends of one input item: its own, or those of a later item it
+    # took them from. The index holds every input item as given, and `holder` says which
+    # kept item now has the shape of each, so it finds every kept item near a new one. Each
+    # test that keeps or drops an item needs it within `reach` of the other.
+    near = _Near([_item_extent(item) for item in ordered])
+    holder: dict[int, str] = {}
+    shape_of: dict[str, int] = {}
+    # The kept items by identifier, and the order they were kept in: the order of the list
+    # the test runs through, and of the result.
+    kept: dict[str, T] = {}
+    rank: dict[str, int] = {}
     seen_in: dict[str, set[int]] = {}
-    for item in sorted(items, key=lambda item: item.id):
+    for position, item in enumerate(ordered):
         area = area_of[item.id]
-        elsewhere = [other for other in kept if area not in seen_in[other.id]]
+        found = [holder[k] for k in near.around(_item_extent(item), reach) if k in holder]
+        elsewhere = [
+            kept[kept_id]
+            for kept_id in sorted(found, key=rank.__getitem__)
+            if area not in seen_in[kept_id]
+        ]
         whole = next((other for other in elsewhere if same(other, item)), None)
         if whole is not None:
             trail.absorb(whole, item.id, "duplicate")
@@ -1787,22 +1893,33 @@ def _keep_once[T: (Wall, Door, Light)](
             if _lies_along(other, item, on) and not _merging_joins(other, item, gap)
         ]
         if not parts or isinstance(item, Light):
-            kept.append(item)
+            kept[item.id] = item
+            rank[item.id] = position
+            holder[position] = item.id
+            shape_of[item.id] = position
             seen_in[item.id] = {area}
             continue
         survivor = parts[0]
         gone = {other.id for other in parts[1:]}
-        kept = [
-            other.model_copy(update={"a": item.a, "b": item.b}) if other is survivor else other
-            for other in kept
-            if other.id not in gone
-        ]
+        for gone_id in gone:
+            del kept[gone_id]
+            del holder[shape_of.pop(gone_id)]
+        kept[survivor.id] = survivor.model_copy(update={"a": item.a, "b": item.b})
+        del holder[shape_of[survivor.id]]
+        holder[position] = survivor.id
+        shape_of[survivor.id] = position
         seen_in[survivor.id].add(area)
         for gone_id in sorted(gone):
             seen_in[survivor.id] |= seen_in.pop(gone_id)
             trail.absorb(survivor, gone_id, "merged_into")
         trail.absorb(survivor, item.id, "merged_into")
-    return kept
+    return [kept[kept_id] for kept_id in sorted(kept, key=rank.__getitem__)]
+
+
+def _item_extent(item: _Item) -> _Extent:
+    if isinstance(item, Light):
+        return (item.position.x, item.position.y, item.position.x, item.position.y)
+    return _extent((item.a.x, item.a.y), (item.b.x, item.b.y))
 
 
 def _as_piece(item: Wall | Door) -> _Piece:

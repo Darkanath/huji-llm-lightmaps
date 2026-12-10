@@ -272,6 +272,14 @@ def test_an_end_moves_onto_a_diagonal_wall() -> None:
     assert off_line(moved, (0, 0), (6, 6)) <= ROUNDING
 
 
+def test_each_end_moves_onto_a_wall_however_close_the_end_before_it_was() -> None:
+    # Both ends of w2 lie within the tolerance of w1, the first much closer than the second.
+    # How far the first had to move must not limit how far the search looks for the second.
+    result = joined(wall("w1", (0, 0), (10, 0)), wall("w2", (2, 0.02), (8, 0.07)))
+    assert item(result, "w2").a == GridPoint(x=2, y=0)
+    assert item(result, "w2").b == GridPoint(x=8, y=0)
+
+
 def test_an_end_already_on_a_wall_stays_where_it_is() -> None:
     through, stub = wall("w1", (0, 0), (6, 0)), wall("w2", (3, 0), (3, 3))
     result = joined(through, stub)
