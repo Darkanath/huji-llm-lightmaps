@@ -128,7 +128,7 @@ These apply throughout and are not restated.
 - [X] T038 [P] Progress in `frontend/src/design/components/Progress/`: a bar that shows a fraction and, by motion that stops under reduced motion, that the work is active; an indeterminate form for short waits; test first
 - [X] T039 [P] FeedLine in `frontend/src/design/components/FeedLine/`: a faint label column and monospace text; kinds reasoning, tool call succeeded, tool call failed (a mark and the word "failed"), item ignored; `content-visibility: auto`; test first
 - [X] T040 [P] Legend in `frontend/src/design/components/Legend/`: three entries drawn on a chip of the map surface colour with the same marks the map uses (solid line; dashed line with end bars; diamond), each carrying a `data-shape`; and export those three marks as SVG pieces for the map from `frontend/src/design/components/Legend/marks.tsx`; test first: the three shapes differ
-- [ ] T041 Build the gallery in `frontend/src/gallery.tsx`: every component of T028 to T040 in every state, with a theme switch; and write `docs/design-system.md`: every token with its use and both values, every component with its states and keyboard behaviour (FR-063)
+- [X] T041 Build the gallery in `frontend/src/gallery.tsx`: every component of T028 to T040 in every state, with a theme switch; and write `docs/design-system.md`: every token with its use and both values, every component with its states and keyboard behaviour (FR-063)
 
 ### Pure modules of the screen
 
