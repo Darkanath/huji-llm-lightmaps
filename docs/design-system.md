@@ -36,7 +36,9 @@ token and every component in every state, with a theme switch.
   a RadioGroup group that cannot be selected states its reason in the group's legend, in
   the legend's style, and its radios leave the tab order (native `fieldset disabled`).
 - **Motion.** Only the `--motion-duration-*` tokens; all are `0ms` under
-  `prefers-reduced-motion: reduce`, and every state has a resting shape.
+  `prefers-reduced-motion: reduce`, and every state has a resting shape. A change of theme
+  is instant: while `<html>` carries `data-theme-changing`, which the controller sets for
+  the length of the change, `base.css` runs no transition, so no frame mixes the two themes.
 - **Flags in the markup.** A boolean `data-*` attribute is `"true"` or absent.
 
 ## Global classes (`base.css`)

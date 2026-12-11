@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 // read as text, so a changed token cannot silently fail: this test names every pair of a
 // text token and a background it is used on.
 
+const basePath = fileURLToPath(new URL("../src/design/base.css", import.meta.url));
 const tokensPath = fileURLToPath(new URL("../src/design/tokens.css", import.meta.url));
 
 type TokenSet = Map<string, string>;
@@ -162,5 +163,25 @@ describe("the tokens that do not depend on the theme", () => {
     for (const name of durations) {
       expect(block).toMatch(new RegExp(`${name}\\s*:\\s*0(ms|s)\\s*;`));
     }
+  });
+});
+
+describe("a change of theme", () => {
+  // The controller marks <html> while it changes the theme (controller.ts). With the mark,
+  // nothing may run a transition, or one frame would show colours of both themes.
+  it("runs no transition anywhere while the page is marked as changing theme", () => {
+    const css = withoutComments(readFileSync(basePath, "utf8"));
+    const rule = /([^{}]*\[data-theme-changing\][^{}]*)\{([^{}]*)\}/.exec(css);
+    expect(rule, "base.css has a rule for [data-theme-changing]").not.toBeNull();
+    const selectors = (rule?.[1] ?? "").split(",").map((selector) => selector.trim());
+    expect(selectors.toSorted()).toEqual(
+      [
+        "html[data-theme-changing]",
+        "html[data-theme-changing] *",
+        "html[data-theme-changing] *::after",
+        "html[data-theme-changing] *::before",
+      ].toSorted(),
+    );
+    expect((rule?.[2] ?? "").replace(/\s+/g, " ").trim()).toBe("transition: none !important;");
   });
 });

@@ -461,7 +461,7 @@ async function openWorkspace(): Promise<Story> {
   const controller = createController({
     client,
     storage: null,
-    document: { documentElement: { setAttribute: () => undefined } },
+    document: { documentElement: { setAttribute: () => undefined, removeAttribute: () => undefined, offsetWidth: 0 } },
     contractVersion: storySettings.contract_version,
     objectUrls: {
       createObjectURL: () => `blob:story-${(made += 1)}`,

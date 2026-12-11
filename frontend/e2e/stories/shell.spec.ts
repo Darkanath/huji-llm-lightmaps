@@ -44,6 +44,46 @@ test("the workspace opens with the drop zone's area, the Simulated marker and th
   await expectNoAxeViolations(page);
 });
 
+test("changing the theme is instant: no frame mixes the two themes", async ({ page }) => {
+  await openWorkspace(page);
+
+  for (let turn = 0; turn < 2; turn += 1) {
+    // Clicked and read in the same task, before the browser can draw a frame.
+    const atOnce = await page.evaluate(() => {
+      const paint = () =>
+        Array.from(document.querySelectorAll<HTMLElement>("body, body *"), (element) => {
+          const style = getComputedStyle(element);
+          return [style.backgroundColor, style.color, style.borderTopColor, style.transform].join(" ");
+        });
+      const control = document.querySelector<HTMLElement>('[role="switch"]');
+      const before = document.documentElement.getAttribute("data-theme");
+      control?.click();
+      return {
+        changed: document.documentElement.getAttribute("data-theme") !== before,
+        marked: document.documentElement.hasAttribute("data-theme-changing"),
+        transitions: document.getAnimations().length,
+        paint: paint(),
+      };
+    });
+    expect(atOnce.changed, "the theme changed with the click").toBe(true);
+    expect(atOnce.marked, "the mark is gone once the theme is applied").toBe(false);
+    expect(atOnce.transitions, "transitions running after the click").toBe(0);
+
+    // Long after any transition would have ended, every colour is what it was at once.
+    await page.waitForTimeout(700);
+    const settled = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>("body, body *"), (element) => {
+        const style = getComputedStyle(element);
+        return [style.backgroundColor, style.color, style.borderTopColor, style.transform].join(" ");
+      }),
+    );
+    expect(atOnce.paint).toEqual(settled);
+  }
+  // Other changes of state keep their transitions: only the change of theme is instant.
+  const button = page.getByRole("button", { name: /choose/i });
+  expect(await button.evaluate((element) => getComputedStyle(element).transitionDuration)).not.toMatch(/^0s(, 0s)*$/);
+});
+
 test("with the backend stopped the settings error and Retry appear, and Retry loads the workspace in place", async ({
   page,
 }) => {

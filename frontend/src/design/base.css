@@ -21,6 +21,15 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
+/* A change of theme is instant: the controller sets this mark while it changes data-theme,
+   so that no frame shows colours of both themes. Every other change keeps its transition. */
+html[data-theme-changing],
+html[data-theme-changing] *,
+html[data-theme-changing] *::before,
+html[data-theme-changing] *::after {
+  transition: none !important;
+}
+
 body {
   min-height: 100%;
   margin: 0;

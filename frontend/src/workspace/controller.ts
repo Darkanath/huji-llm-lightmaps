@@ -47,7 +47,12 @@ export interface ControllerState {
 
 /** The part of a document the controller uses: the element the theme is set on. */
 export interface ThemedDocument {
-  readonly documentElement: { setAttribute(name: string, value: string): void };
+  readonly documentElement: {
+    setAttribute(name: string, value: string): void;
+    removeAttribute(name: string): void;
+    /** Read only to make the browser work the styles out. */
+    readonly offsetWidth: number;
+  };
 }
 
 /** The part of the browser's `URL` the controller shows the user's own file with. */
@@ -107,6 +112,8 @@ export interface Controller {
 
 /** The attribute of the document's root element that the tokens are chosen by. */
 const THEME_ATTRIBUTE = "data-theme";
+/** On <html> while the theme changes: base.css runs no transition under it. */
+const THEME_CHANGING_ATTRIBUTE = "data-theme-changing";
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -152,12 +159,21 @@ export function createController(dependencies: ControllerDependencies = {}): Con
   /**
    * The document follows the state's theme whenever it is known. Until then the attribute
    * stays as the page was served, so the page is readable from the first paint.
+   *
+   * The change is instant. Transitions are off while the styles of the new theme are worked
+   * out, which reading a measurement forces before the mark is removed; otherwise colours
+   * that have a transition would lag behind those that have none, and a frame would mix the
+   * two themes.
    */
   function applyTheme(): void {
     const { theme } = state.workspace;
     if (theme === null || theme === appliedTheme) return;
     appliedTheme = theme;
-    page().documentElement.setAttribute(THEME_ATTRIBUTE, theme);
+    const root = page().documentElement;
+    root.setAttribute(THEME_CHANGING_ATTRIBUTE, "");
+    root.setAttribute(THEME_ATTRIBUTE, theme);
+    void root.offsetWidth;
+    root.removeAttribute(THEME_CHANGING_ATTRIBUTE);
   }
 
   /** The one place the snapshot is replaced: effects first, then the subscribers. */

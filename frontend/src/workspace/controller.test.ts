@@ -159,7 +159,13 @@ function fakeStorage(remembered?: Partial<Preferences>): FakeStorage {
 }
 
 interface FakeDocument {
-  documentElement: { setAttribute(name: string, value: string): void };
+  documentElement: {
+    setAttribute(name: string, value: string): void;
+    removeAttribute(name: string): void;
+    readonly offsetWidth: number;
+  };
+  /** Everything the controller did to the element, in order. */
+  steps(): string[];
   /** The attribute as it is now; `initial` until the controller sets it. */
   theme(): string | null;
   /** Every value the controller set, in order. */
@@ -169,14 +175,26 @@ interface FakeDocument {
 function fakeDocument(initial: string | null = null): FakeDocument {
   let current = initial;
   const applied: string[] = [];
+  const steps: string[] = [];
   return {
     documentElement: {
       setAttribute(name, value) {
+        steps.push(`set ${name}=${value}`);
+        if (name === "data-theme-changing") return;
         if (name !== "data-theme") throw new Error(`unexpected attribute ${name}`);
         current = value;
         applied.push(value);
       },
+      removeAttribute(name) {
+        steps.push(`remove ${name}`);
+      },
+      // Reading a measurement is what makes the browser work the new styles out.
+      get offsetWidth() {
+        steps.push("styles worked out");
+        return 0;
+      },
     },
+    steps: () => steps,
     theme: () => current,
     applied: () => applied,
   };
@@ -460,6 +478,20 @@ describe("the theme", () => {
     expect(controller.getState().workspace.theme).toBe("light");
     expect(page.theme()).toBe("light");
     expect(page.applied()).toEqual(["dark", "light"]);
+  });
+
+  it("is applied in one step: transitions are off while the styles of the new theme are worked out", async () => {
+    const { controller, page } = await startWith(ok(settingsWith({ default_theme: "dark" })));
+    const change = (theme: string) => [
+      "set data-theme-changing=",
+      `set data-theme=${theme}`,
+      "styles worked out",
+      "remove data-theme-changing",
+    ];
+    // The first theme, which may differ from the one the page was served with.
+    expect(page.steps()).toEqual(change("dark"));
+    controller.setTheme("light");
+    expect(page.steps()).toEqual([...change("dark"), ...change("light")]);
   });
 
   it("is not applied again when it does not change", async () => {
