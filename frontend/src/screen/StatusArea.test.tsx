@@ -113,6 +113,57 @@ describe("StatusArea", () => {
     });
   });
 
+  // What assistive technology is given is the region's text, not its layout: the parts must
+  // be separate phrases in the text itself (FR-069). Each text is written out whole here.
+  describe("the text of the live region, as it is read out", () => {
+    const text = (trace: TraceState): string => {
+      const view = show(trace);
+      const read = status().textContent ?? "";
+      view.unmount();
+      return read;
+    };
+
+    it("before the first phase", () => {
+      expect(text(after(COMPLETED, 0))).toBe("Starting the trace. The Chosen Model");
+    });
+
+    it("while running", () => {
+      expect(text(after(COMPLETED, 4))).toBe("Tracing walls. Step 2 of 3 · The Chosen Model");
+    });
+
+    it("completed", () => {
+      expect(text(after(COMPLETED))).toBe(
+        "Trace complete. 2 wall segments, 1 portal, 1 light source. Example Model · 28.4 s · $0.42",
+      );
+    });
+
+    it("failed, with the backend's reason", () => {
+      expect(text(after(recorded("failed")))).toBe(
+        "Trace failed. 1 wall segment, 0 portals, 0 light sources. The Chosen Model · 11.2 s · $0.17. " +
+          "The model provider stopped answering.",
+      );
+    });
+
+    it("failed, the connection lost", () => {
+      expect(text(after(COMPLETED, 7, { kind: "stream_lost" }))).toBe(
+        `Trace failed. 2 wall segments, 0 portals, 0 light sources. The Chosen Model. ${connectionLostMessage()}`,
+      );
+    });
+
+    it("capped", () => {
+      expect(text(after(recorded("capped")))).toBe(
+        "Stopped at the budget cap. 2 wall segments, 0 portals, 0 light sources. The Chosen Model · 19 s · $2.00. " +
+          "The budget for one trace was reached.",
+      );
+    });
+
+    it("cancelled", () => {
+      expect(text(after(recorded("cancelled")))).toBe(
+        "Trace cancelled. 1 wall segment, 0 portals, 0 light sources. The Chosen Model",
+      );
+    });
+  });
+
   describe("on completion (FR-046)", () => {
     it("shows the outcome, the three counts, the model, the elapsed time and the cost", () => {
       show(after(COMPLETED));

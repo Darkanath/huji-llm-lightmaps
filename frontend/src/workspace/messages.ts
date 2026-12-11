@@ -357,6 +357,20 @@ export function phasePositionMessage(phase: { readonly position: number; readonl
   return `Step ${formatNumber(phase.position)} of ${formatNumber(phase.total)}`;
 }
 
+/**
+ * What stands between two parts of the status area in its text, where the screen shows only
+ * space: the end of a phrase. It is not seen; it is there so that the text reads as phrases
+ * when it is read out (FR-069).
+ */
+export function statusPhraseBreak(): string {
+  return ". ";
+}
+
+/** The same between the items of a list in the status area: the three counts. */
+export function statusListBreak(): string {
+  return ", ";
+}
+
 /** The outcome of a trace, as its badge says it. */
 export function traceOutcomeLabel(status: EndedStatus): string {
   switch (status) {

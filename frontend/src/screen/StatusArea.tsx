@@ -5,6 +5,8 @@ import { formatDuration, formatMoney, formatNumber } from "../workspace/format";
 import {
   itemCountLabel,
   phasePositionMessage,
+  statusListBreak,
+  statusPhraseBreak,
   traceIdleMessage,
   traceOutcomeLabel,
   traceReasonMessage,
@@ -39,12 +41,21 @@ function progressOf(trace: RunningTrace): number | undefined {
   return (phase.position - 1 / 2) / phase.total;
 }
 
+/**
+ * The break between two parts, in the text and not on the screen: the layout separates the
+ * parts for the eye, and this separates them for whoever has the region read out.
+ */
+function Break({ list = false }: { list?: boolean }) {
+  return <span className="visually-hidden">{list ? statusListBreak() : statusPhraseBreak()}</span>;
+}
+
 /** The phase by name, its position among the phases, and the model in use (FR-041). */
 function Running({ trace }: { trace: RunningTrace }) {
   const { phase } = trace;
   return (
     <span className={styles.phase}>
       <strong className={styles.phaseName}>{phase === null ? traceStartingMessage() : phase.name}</strong>
+      <Break />
       <span className={styles.detail}>
         {[phase === null ? null : phasePositionMessage(phase), trace.model.name]
           .filter((part) => part !== null)
@@ -68,16 +79,24 @@ function Ended({ trace }: { trace: EndedTrace }) {
         <Badge tone={OUTCOME_TONE[trace.status]} icon>
           {traceOutcomeLabel(trace.status)}
         </Badge>
+        <Break />
         <span className={styles.counts}>
-          {(["walls", "portals", "lights"] as const).map((kind) => (
+          {(["walls", "portals", "lights"] as const).map((kind, index) => (
             <span key={kind} className={styles.count}>
+              {index === 0 ? null : <Break list />}
               <span className={styles.number}>{formatNumber(counts[kind])}</span> {itemCountLabel(kind, counts[kind])}
             </span>
           ))}
         </span>
+        <Break />
         <span className={styles.facts}>{facts.join(" · ")}</span>
       </span>
-      {trace.reason === null ? null : <span className={styles.reason}>{traceReasonMessage(trace.reason)}</span>}
+      {trace.reason === null ? null : (
+        <>
+          <Break />
+          <span className={styles.reason}>{traceReasonMessage(trace.reason)}</span>
+        </>
+      )}
     </>
   );
 }
