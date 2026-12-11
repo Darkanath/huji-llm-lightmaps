@@ -127,6 +127,34 @@ export async function choose(page: Page, button: Locator, file: GivenFile): Prom
   await (await chooser).setFiles(file);
 }
 
+/**
+ * Drops files on the target: a real drop, with a `DataTransfer` made in the page from the
+ * files' own bytes, entered, held over and released. `whileOver` runs while it is held.
+ */
+export async function drop(
+  page: Page,
+  target: Locator,
+  files: readonly GivenFile[],
+  whileOver?: () => Promise<void>,
+): Promise<void> {
+  const dataTransfer = await page.evaluateHandle(
+    (given) => {
+      const transfer = new DataTransfer();
+      for (const { name, mimeType, base64 } of given) {
+        const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { type: mimeType }));
+      }
+      return transfer;
+    },
+    files.map(({ name, mimeType, buffer }) => ({ name, mimeType, base64: buffer.toString("base64") })),
+  );
+  await target.dispatchEvent("dragenter", { dataTransfer });
+  await target.dispatchEvent("dragover", { dataTransfer });
+  await whileOver?.();
+  await target.dispatchEvent("drop", { dataTransfer });
+  await dataTransfer.dispose();
+}
+
 /** Loads a map through the drop zone's picker and waits until it is on the screen. */
 export async function loadByPicker(page: Page, map: GivenMap): Promise<void> {
   await choose(page, chooseButton(page), map);
@@ -138,4 +166,25 @@ export async function shownAddress(page: Page, name: string): Promise<string> {
   const address = await drawing(page, name).locator("image").getAttribute("href");
   expect(address, "the address of the image drawn").toMatch(/^blob:/);
   return address ?? "";
+}
+
+// ---------------------------------------------------------------------------------------
+// The Simulated marker
+// ---------------------------------------------------------------------------------------
+
+/** The marker of the top bar that says the backend is simulated (FR-011). */
+export const simulatedMarker = (page: Page) => page.getByRole("banner").getByText("Simulated", { exact: true });
+
+/**
+ * The marker is on the screen in the page's present state, in view without scrolling, and
+ * nothing in it dismisses it (FR-011, SC-016). The scenario tests call this in every state
+ * they pass through.
+ */
+export async function expectSimulatedMarker(page: Page): Promise<void> {
+  const marker = simulatedMarker(page);
+  await expect(marker).toBeVisible();
+  await expect(marker).toBeInViewport({ ratio: 1 });
+  // A marker, not a control: it holds nothing to press, and is inside nothing that is pressed.
+  await expect(marker.locator("button, a, [role=button]")).toHaveCount(0);
+  await expect(marker.locator("xpath=ancestor::*[self::button or self::a or @role='button']")).toHaveCount(0);
 }

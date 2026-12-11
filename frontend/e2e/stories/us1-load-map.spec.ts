@@ -18,6 +18,7 @@ import {
   choose,
   chooseButton,
   drawing,
+  drop,
   dropZone,
   fileAt,
   loadByPicker,
@@ -43,34 +44,6 @@ const pixelSize = (width: number, height: number) => `${formatNumber(width)} × 
 // ---------------------------------------------------------------------------------------
 // Giving a file
 // ---------------------------------------------------------------------------------------
-
-/**
- * Drops files on the target: a real drop, with a `DataTransfer` made in the page from the
- * files' own bytes, entered, held over and released. `whileOver` runs while it is held.
- */
-async function drop(
-  page: Page,
-  target: Locator,
-  files: readonly GivenFile[],
-  whileOver?: () => Promise<void>,
-): Promise<void> {
-  const dataTransfer = await page.evaluateHandle(
-    (given) => {
-      const transfer = new DataTransfer();
-      for (const { name, mimeType, base64 } of given) {
-        const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-        transfer.items.add(new File([bytes], name, { type: mimeType }));
-      }
-      return transfer;
-    },
-    files.map(({ name, mimeType, buffer }) => ({ name, mimeType, base64: buffer.toString("base64") })),
-  );
-  await target.dispatchEvent("dragenter", { dataTransfer });
-  await target.dispatchEvent("dragover", { dataTransfer });
-  await whileOver?.();
-  await target.dispatchEvent("drop", { dataTransfer });
-  await dataTransfer.dispose();
-}
 
 /** Drops something that is no file: a piece of text dragged from elsewhere. */
 async function dropText(page: Page, target: Locator): Promise<void> {
