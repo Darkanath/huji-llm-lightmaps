@@ -448,7 +448,10 @@ Keyboard: the message takes no focus; the only stop is the `action`.
 
 Reads as one phrase, "name · words". States: ok (check mark, green edge and text), not ok
 (dash mark, neutral); each also compact, where the mark alone shows the state in view. The
-top bar uses compact below `--layout-switch-width`, so that it stays on one line. Not a
+top bar uses compact below `--layout-switch-width`, so that it stays on one line. The
+compact top bar as a whole (the product name one size smaller, `--font-size-md`; indicators
+without their words; the theme switch with its icon) belongs to the screen, in
+`frontend/src/screen/TopBar.module.css` (`data-compact`), not to any component. Not a
 control. Keyboard: none.
 
 ### Progress
@@ -484,7 +487,11 @@ confirm).
 
 Keyboard: focus starts on the cancel button, the answer that loses nothing. Tab and
 Shift+Tab move between the two answers and stay inside. Enter or Space answers. Escape
-cancels. When the dialog closes, focus returns to the control that had it before.
+cancels. When the dialog closes, focus returns to the control that had it before. If that
+control is a text field (`text`, `search`, `url`, `tel` or `password`), the caret is put
+after the text of the field: the answer may have replaced the text while the field was out
+of reach, and a browser then leaves the caret before it, so what is typed next would come
+first.
 
 ### FeedLine
 
