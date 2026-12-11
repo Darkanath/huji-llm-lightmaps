@@ -175,6 +175,35 @@ describe("ConfirmDialog", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("returned to a text field, puts the caret after its text, so that typing goes on from there", () => {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.value = "20";
+    document.body.append(field);
+    field.focus();
+    const props = { title: "Change the grid?", confirmLabel: "Change", cancelLabel: "Keep", onConfirm: () => {}, onCancel: () => {} };
+    const { rerender } = render(<ConfirmDialog {...props} open>Text</ConfirmDialog>);
+    // As a browser leaves a field whose text was replaced while the question was open.
+    field.value = "2";
+    field.setSelectionRange(0, 0);
+    rerender(<ConfirmDialog {...props} open={false}>Text</ConfirmDialog>);
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([1, 1]);
+    field.remove();
+  });
+
+  it("returned to a control that holds no text, leaves it as it is", () => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    document.body.append(box);
+    box.focus();
+    const props = { title: "Sure?", confirmLabel: "Yes", cancelLabel: "No", onConfirm: () => {}, onCancel: () => {} };
+    const { rerender } = render(<ConfirmDialog {...props} open>Text</ConfirmDialog>);
+    expect(() => rerender(<ConfirmDialog {...props} open={false}>Text</ConfirmDialog>)).not.toThrow();
+    expect(document.activeElement).toBe(box);
+    box.remove();
+  });
+
   it("stays open after Escape while the caller keeps open true", async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();

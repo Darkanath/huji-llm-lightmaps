@@ -18,6 +18,9 @@ export type ConfirmDialogProps = {
   onCancel: () => void;
 };
 
+/** The kinds of `input` that hold text with a caret in it. */
+const TEXT_TYPES = new Set(["text", "search", "url", "tel", "password"]);
+
 /**
  * A question with two answers, on the native `dialog` opened with `showModal()`: the
  * browser makes the rest of the page inert, and Tab is kept inside. Focus starts on the
@@ -58,6 +61,13 @@ export function ConfirmDialog({
       const active = document.activeElement;
       const lost = active === null || active === document.body || dialog.contains(active);
       if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // Back in a text field, the caret goes after its text: the answer may have replaced
+      // the text while the field was out of reach, and a browser then leaves the caret
+      // before it, so that what is typed next would come first.
+      const back = document.activeElement;
+      if (back instanceof HTMLInputElement && TEXT_TYPES.has(back.type)) {
+        back.setSelectionRange(back.value.length, back.value.length);
+      }
     };
   }, [open]);
 

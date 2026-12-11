@@ -9,11 +9,12 @@
   min-width: 0;
 }
 
+/* The whole name, on as many lines as it takes: this is where a name the step's header and
+   the map header shorten is read in full, with the keyboard as with a pointer (FR-067). */
 .name {
-  overflow: hidden;
   font-weight: var(--font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
 }
 
 .text,
