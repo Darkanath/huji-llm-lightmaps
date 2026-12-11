@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FeedEntry } from "../trace/machine";
 import { Feed } from "./Feed";
@@ -208,6 +208,102 @@ describe("Feed", () => {
       rerender(<Feed entries={reasoning(20, 100)} showToolCalls />);
 
       expect(box.scrollTop).toBe(500);
+    });
+  });
+
+  // A line that is not in view yet is sized by an estimate (FeedLine: content-visibility),
+  // and takes its real height, which is greater when its text wraps, only once the feed
+  // has scrolled to it. The box then grows under a feed that had just reached its end.
+  describe("lines that grow once they are drawn", () => {
+    it("stays at the end when its own scroll is reported after the lines it reached grew", () => {
+      const { rerender } = render(<Feed entries={reasoning(3)} showToolCalls />);
+      const box = scroller({ scrollHeight: 300, clientHeight: 240, scrollTop: 60 });
+      fireEvent.scroll(box);
+      scroller({ scrollHeight: 400, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(4)} showToolCalls />);
+      expect(box.scrollTop).toBe(400);
+
+      // The new line is drawn, taller than estimated; then the feed's own scroll is reported.
+      scroller({ scrollHeight: 900, clientHeight: 240 });
+      fireEvent.scroll(box);
+      expect(box.scrollTop).toBe(900);
+
+      // And it is still following.
+      scroller({ scrollHeight: 1000, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(5)} showToolCalls />);
+      expect(box.scrollTop).toBe(1000);
+    });
+
+    it("still takes a scroll to anywhere else as the user's, and stops following", () => {
+      const { rerender } = render(<Feed entries={reasoning(3)} showToolCalls />);
+      const box = scroller({ scrollHeight: 300, clientHeight: 240, scrollTop: 60 });
+      fireEvent.scroll(box);
+      scroller({ scrollHeight: 400, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(4)} showToolCalls />);
+
+      scroller({ scrollHeight: 900, clientHeight: 240, scrollTop: 100 });
+      fireEvent.scroll(box);
+      scroller({ scrollHeight: 1000, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(5)} showToolCalls />);
+
+      expect(box.scrollTop).toBe(100);
+    });
+
+    describe("where the browser reports sizes", () => {
+      let resized: (() => void) | null = null;
+      let observed: Element[] = [];
+
+      beforeEach(() => {
+        resized = null;
+        observed = [];
+        vi.stubGlobal(
+          "ResizeObserver",
+          class {
+            constructor(callback: () => void) {
+              resized = callback;
+            }
+            observe(element: Element): void {
+              observed.push(element);
+            }
+            disconnect(): void {
+              observed = [];
+            }
+          },
+        );
+      });
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("watches the list of lines, and stops when the feed goes", () => {
+        const { unmount } = render(<Feed entries={reasoning(3)} showToolCalls />);
+        expect(observed).toEqual([screen.getByRole("list")]);
+
+        unmount();
+        expect(observed).toEqual([]);
+      });
+
+      it("returns to the end when the lines grow under a feed that is at its end", () => {
+        render(<Feed entries={reasoning(3)} showToolCalls />);
+        const box = scroller({ scrollHeight: 300, clientHeight: 240, scrollTop: 60 });
+        fireEvent.scroll(box);
+
+        scroller({ scrollHeight: 520, clientHeight: 240 });
+        resized?.();
+
+        expect(box.scrollTop).toBe(520);
+      });
+
+      it("leaves the feed where it is when the lines grow while the user reads further up", () => {
+        render(<Feed entries={reasoning(30)} showToolCalls />);
+        const box = scroller({ scrollHeight: 900, clientHeight: 240, scrollTop: 100 });
+        fireEvent.scroll(box);
+
+        scroller({ scrollHeight: 1200, clientHeight: 240 });
+        resized?.();
+
+        expect(box.scrollTop).toBe(100);
+      });
     });
   });
 

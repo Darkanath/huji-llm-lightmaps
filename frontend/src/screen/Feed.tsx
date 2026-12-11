@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { FeedLine } from "../design/components/FeedLine/FeedLine";
 import type { FeedEntry } from "../trace/machine";
@@ -52,11 +52,20 @@ function line(entry: FeedEntry) {
  * It follows new lines only while the user is at the end: someone reading further up is
  * left where they are. It announces nothing (FR-069): the status area above it does.
  */
+/** Scrolls to the end and notes where that was: the browser stops at the last place it can. */
+function goToEnd(element: HTMLElement, pinnedTop: { current: number | null }): void {
+  element.scrollTop = element.scrollHeight;
+  pinnedTop.current = element.scrollTop;
+}
+
 export function Feed({ entries, showToolCalls }: FeedProps) {
   const headingId = useId();
   const box = useRef<HTMLElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   /** Whether the user is at the end of the feed. True until they scroll away from it. */
   const atEnd = useRef(true);
+  // Where the feed last put itself, until the user scrolls elsewhere.
+  const pinnedTop = useRef<number | null>(null);
 
   // The stored list itself with tool calls; without, a copy kept until either changes.
   const shown = useMemo(
@@ -70,13 +79,37 @@ export function Feed({ entries, showToolCalls }: FeedProps) {
     if (element === null) return;
     // An emptied feed is a new trace: it is followed from its first line.
     if (shown.length === 0) atEnd.current = true;
-    if (atEnd.current) element.scrollTop = element.scrollHeight;
+    if (atEnd.current) goToEnd(element, pinnedTop);
   }, [shown]);
+
+  // A line out of view is sized by an estimate and takes its real height once the feed has
+  // scrolled to it (FeedLine: content-visibility). A feed at its end then follows the growth.
+  useEffect(() => {
+    const lines = list.current;
+    if (lines === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const element = box.current;
+      if (element !== null && atEnd.current) goToEnd(element, pinnedTop);
+    });
+    observer.observe(lines);
+    return () => observer.disconnect();
+  }, []);
 
   const onScroll = () => {
     const element = box.current;
     if (element === null) return;
-    atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= END_TOLERANCE;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight <= END_TOLERANCE) {
+      atEnd.current = true;
+      return;
+    }
+    // Not at the end, but where the feed put itself: its own scroll, reported after the
+    // lines it reached grew. The user has not moved, so it goes on to the end.
+    if (atEnd.current && element.scrollTop === pinnedTop.current) {
+      goToEnd(element, pinnedTop);
+      return;
+    }
+    atEnd.current = false;
+    pinnedTop.current = null;
   };
 
   return (
@@ -86,7 +119,9 @@ export function Feed({ entries, showToolCalls }: FeedProps) {
       </h3>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a named region that scrolls must be a keyboard stop, or its lines cannot be reached without a pointer (FR-067) */}
       <section ref={box} className={styles.box} aria-labelledby={headingId} tabIndex={0} onScroll={onScroll}>
-        <ul className={styles.lines}>{shown.map(line)}</ul>
+        <ul ref={list} className={styles.lines}>
+          {shown.map(line)}
+        </ul>
       </section>
     </div>
   );
