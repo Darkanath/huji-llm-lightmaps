@@ -79,6 +79,55 @@ Complexity Tracking).
 | XII. Simplicity | Pass | Two containers, both required by the specification. No router, no state library, no component library, no CSS framework, no database. Every dependency beyond the owner's list is justified below. |
 | XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and both widths are requirements here and are tested. No style exists outside the tokens. |
 
+### Re-check against what was built (T122, 2026-12-12)
+
+Run again against the code of the last commit of feature 002, principle by principle, with
+the plan's own claims as the questions. Result: **pass, with the one recorded deviation
+(Principle V, grid origin; Complexity Tracking)**. Nothing else is a deviation. Four
+differences between the plan's text and what was built are recorded here; none changes a
+status.
+
+| Principle | Re-check | Result |
+|-----------|----------|--------|
+| I | `compose.yaml` has the stand-in and the frontend added to the toolbox; one `docker compose up` starts them; they meet only on the network alias `backend` and the `/api/v1` contract; each generates its types from the contract; the stand-in mounts no volume. `config/` is mounted read-only into every service: the shared configuration the specification asks for (FR-085), not shared state | Pass |
+| II | No model is called or shipped | Pass |
+| III | No provider, model or phase name in `frontend/src` or `standin/src`, by `no-fixed-values.test.ts` and the hand audit of T119; names come from `config/lightmaps.toml` and the scenario files | Satisfied |
+| IV | The grid rule is written in both languages and both suites read the one file of cases; no agent exists | Pass |
+| V | Grid size is never overwritten by the proposal; the overlay, the feed and the geometry are visible as they are made; the grid origin cannot be corrected | Deviation, as recorded |
+| VI, VIII | Not applicable | Not applicable |
+| VII | The export is a fixed sample; the toolbox's own validation passes on it (`toolbox/tests/contract/test_standin_sample.py`, in the toolbox suite); the screen builds no file; a trace cannot start before the grid is confirmed | Satisfied |
+| IX | The contract carries cost on every ending event and a distinct ending for the cap | Not applicable to LLM tracing |
+| X | The contract carries only whether a key is present; no field for a key; no key in either container; the content security policy of `frontend/nginx.conf` and the end-to-end test that blocks every other address (T110) | Pass, see difference 3 |
+| XI | Tests were written first for the grid module, the machine, preferences, the stand-in's configuration, grid and player; after the Phase 6 checkpoint also for every error branch. The suite runs offline with no key | Pass |
+| XII | Two containers. Dependencies compared with `package.json` and `pyproject.toml` | Pass, see difference 1 |
+| XIII | The design system is documented and its documentation is tested against the code (`design-system-doc.test.ts`); no style outside the tokens (`no-fixed-values.test.ts`); every value without a unit is named in `data-model.md` section 5 (`fixed-values-listed.test.ts`); the keyboard-only run, the axe checks and both widths are end-to-end tests. The by-hand checks are T121 | Pass; T121 is the owner's |
+
+**Differences between this plan's text and what was built.**
+
+1. *Development tools.* `ruff` 0.17.6 and `pyright` 1.1.414 are dev dependencies of the
+   stand-in, as of the toolbox, and are in research R1 ("Implied") but not in the table of
+   dependencies above. `typescript`, `vite`, `vitest`, the React types and `@types/node` are
+   likewise the owner's stack and not in that table. No dependency exists that research R1
+   does not list. Principle XII is met.
+2. *A scan that the plan did not describe.* Plan "Testing" says that no style exists outside
+   the tokens, which `no-fixed-values.test.ts` checks for sizes with a unit. It did not
+   check numbers without one; `fixed-values-listed.test.ts` and
+   `standin/tests/unit/test_fixed_values.py` now do (T119), and `data-model.md` section 5
+   lists 25 values it had not. SC-015 says "traced to the shared configuration or to the
+   contract"; section 5 is neither, which is the owner's own rule ("T027 and T119 do not
+   flag them", tasks.md Notes). The wording of SC-015 is left as it is.
+3. *The content security policy allows inline style attributes.* `frontend/nginx.conf`
+   has `style-src-attr 'unsafe-inline'`, which this plan did not mention: the screen sets a
+   few styles by attribute (the progress bar's fraction, the map's view) and a style
+   attribute cannot be given a hash. Scripts, style elements, images, frames, objects and
+   every other origin stay forbidden (`default-src 'self'`; images from `self` and `blob:`).
+   No `unsafe-eval` and no `unsafe-inline` for scripts, as the plan required. Not a
+   deviation from Principle X.
+4. *The test that blocks other addresses is the offline proof.* T110's run was made with the
+   stand-in on an isolated network and the browser held to the local address by a guard in
+   the tests, not with the machine's link down (tasks.md T110; accepted at the Phase 9
+   checkpoint).
+
 **Dependencies beyond the project owner's list** (Principle XII requires each to be justified):
 
 | Dependency | Why it is needed | Simpler alternative rejected because |
@@ -443,6 +492,24 @@ should be added to the screen or the contract without a decision.
 Feature 3 implements the contract as it stands: it must stop a trace when its stream's
 reader goes away, and it chooses each light's range at export without sending it to the
 screen.
+
+**Also left for Feature 3, found while implementing.** Each is a thing the real backend or a
+later decision must take up. Read with the two above; none is to be added to this feature.
+
+| Matter | State in this feature | What Feature 3 needs to know or do |
+|--------|-----------------------|------------------------------------|
+| One map and one trace, held by the stand-in | The stand-in keeps a single map and a single trace in memory; a map loaded from a second browser replaces the first, and a restart loses both (the screen then offers to load the map again). The end-to-end suite depends on it and must run one run at a time with no browser open on the workspace (tasks.md T109, T110) | The specification's "one user, one map, one trace" still holds for Feature 3 (FR-053). The contract already names a map and a trace by id, so a backend that holds several needs nothing from the screen. A backend that keeps maps across a restart would change what "map_not_found" means to the user, and the recovery of the Backend restarted check (quickstart section 6) |
+| What replaces the stand-in | The frontend's nginx sends `/api/` to `backend:8000` and compose waits for the container to be healthy at `/api/v1/settings` | The real backend takes the network alias `backend`, listens on 8000 and answers `GET /api/v1/settings` for its health check, or `compose.yaml` and `frontend/nginx.conf` change in step (quickstart section 7; SC-014) |
+| nginx's limits on the event stream | `proxy_read_timeout` is 1 hour; `proxy_connect_timeout` 3 seconds; no limit on a request body (`data-model.md` section 5) | A real trace that is silent for an hour, or longer than the proxy allows, is cut by the proxy and shown as "connection lost". Send events (or a comment line) often enough, or raise the timeout in `nginx.conf` |
+| Real model identifiers and descriptions | `config/lightmaps.toml` holds display data: Haiku, Sonnet, Opus; Luna, Terra, Sol; Hydrogen, Neon, each with a short description | Verify each identifier against the provider; the screen shows `name` and `description` only. Keys come from environment variables (a `.env` file is the natural place; research R4) and reach the screen only as "present or not" |
+| Settings shared by more than one service | The stand-in reads `max_input_image_px` from `[toolbox]`; everything else of `[workspace]` is its own | If more limits become shared, propose a `[shared]` table (research R4). Feature 3's backend reads `[workspace]` unchanged |
+| Phase names, their number and the reasoning text | Placeholders in the scenario files; the screen shows "Step n of N" from the `phase_started` event and whatever reasoning text arrives | Real phase names and the text of each provider's reasoning (probably summaries) come from the backend; the screen holds none (FR-063, SC-015) |
+| Export | A fixed sample; the screen says so and the "Simulated" marker is shown (FR-057, FR-058) | When the file is built from the traced geometry, the contract's `simulated` setting turns the marker off and the screen's statement that the file does not contain the geometry must go with it: both are tested, so those tests change with the decision |
+| Several agents, per-role models, areas | One model per trace | The model step then needs one choice per role (Principle III); the contract's `StartTrace` carries one model id |
+| Grid offsets | Fixed at the top-left corner (Complexity Tracking) | The contract's version rules let an origin be added as a minor version; the grid rule, the crop rule and every coordinate rule change with it |
+| A pinch on Safari | Chromium turns a pinch into a wheel event with Control, which the map handles; Safari sends its own gesture events, which are not handled. The suite is Chromium only | Handle `gesturechange` if Safari matters; test in Firefox and Safari by hand (tasks.md T121) |
+| What the tests do not see | `fixed-values-listed.test.ts` finds named constants, odd percentages and opacities, nginx values and the starting theme; not a bare number inside an expression, nor `vh` in a style file. The layout tests have not been seen to fail (see "Deferred to project end") | Extend the scan if the screen grows; run the mutation check of the layout tests at the end of the project |
+| The tablet width | Laptop use only for now (see "Deferred to project end") | The three matters there are to be looked at again at the end of the project |
 
 **What the screen was measured to take (tasks.md T116; 2026-12-11, headless Chromium).**
 The real backend need not pace or batch its events for the screen's sake within these
