@@ -17,6 +17,7 @@ import {
   exactFitLabel,
   exactFitsHeading,
   exportContentsMessage,
+  exportIncompleteCause,
   exportIncompleteMessage,
   exportIncompleteTitle,
   exportNothingMessage,
@@ -658,13 +659,25 @@ describe("the export (FR-054 to FR-059)", () => {
 
   it("lists what the file of an incomplete trace will contain, a kind with none included (FR-055)", () => {
     expect(exportIncompleteTitle()).toBe("Incomplete trace");
-    expect(exportIncompleteMessage({ walls: 5, portals: 0, lights: 0 })).toBe(
-      "The trace stopped before it was finished. The file will contain only what was placed until then: 5 wall segments, 0 portals, and 0 light sources.",
+    expect(exportIncompleteMessage({ walls: 5, portals: 0, lights: 0 }, "cancelled")).toBe(
+      "The trace was cancelled. The file will contain only what was placed until then: 5 wall segments, 0 portals, and 0 light sources.",
     );
-    expect(exportIncompleteMessage({ walls: 1, portals: 1, lights: 1 })).toContain(
+    expect(exportIncompleteMessage({ walls: 1, portals: 1, lights: 1 }, "failed")).toContain(
       "1 wall segment, 1 portal, and 1 light source.",
     );
-    expect(exportIncompleteMessage({ walls: 1234, portals: 0, lights: 0 })).toContain("1,234 wall segments");
+    expect(exportIncompleteMessage({ walls: 1234, portals: 0, lights: 0 }, "capped")).toContain("1,234 wall segments");
+  });
+
+  it("names in the warning why the trace is incomplete, in one short phrase", () => {
+    const counts = { walls: 5, portals: 0, lights: 0 };
+    const rest = " The file will contain only what was placed until then: 5 wall segments, 0 portals, and 0 light sources.";
+    expect(exportIncompleteMessage(counts, "cancelled")).toBe(`The trace was cancelled.${rest}`);
+    expect(exportIncompleteMessage(counts, "failed")).toBe(`The trace failed.${rest}`);
+    expect(exportIncompleteMessage(counts, "capped")).toBe(`The trace was stopped at the budget cap.${rest}`);
+    // The cause only: the backend's reason is the status area's to give.
+    for (const cause of ["cancelled", "failed", "capped"] as const) {
+      expect(exportIncompleteCause(cause)).toBe(exportIncompleteMessage(counts, cause).slice(0, -rest.length));
+    }
   });
 
   it("says the same of an incomplete trace in the step's summary as in its warning", () => {

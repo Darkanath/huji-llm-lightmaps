@@ -561,13 +561,31 @@ export function exportIncompleteTitle(): string {
   return "Incomplete trace";
 }
 
+/** How a trace that is incomplete ended. */
+export type IncompleteCause = "cancelled" | "failed" | "capped";
+
 /**
- * The warning after a cancelled, failed or capped trace that placed something (FR-055): the
- * file can be downloaded, and holds only what was placed. Why the trace stopped is said in
- * the status area, not here.
+ * Why the trace is incomplete, in one short phrase. The backend's reason is not repeated
+ * here: it is in the status area.
  */
-export function exportIncompleteMessage(counts: TraceCounts): string {
-  return `The trace stopped before it was finished. The file will contain only what was placed until then: ${countsList(counts)}.`;
+export function exportIncompleteCause(cause: IncompleteCause): string {
+  switch (cause) {
+    case "cancelled":
+      return "The trace was cancelled.";
+    case "failed":
+      return "The trace failed.";
+    case "capped":
+      return "The trace was stopped at the budget cap.";
+  }
+}
+
+/**
+ * The warning after a cancelled, failed or capped trace that placed something (FR-055): why
+ * the trace is incomplete, and that the file, which can be downloaded, holds only what was
+ * placed.
+ */
+export function exportIncompleteMessage(counts: TraceCounts, cause: IncompleteCause): string {
+  return `${exportIncompleteCause(cause)} The file will contain only what was placed until then: ${countsList(counts)}.`;
 }
 
 /** Nothing is on the map (FR-056). */

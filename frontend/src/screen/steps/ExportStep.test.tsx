@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   downloadDoneMessage,
   exportContentsMessage,
+  exportIncompleteCause,
   exportIncompleteMessage,
   exportIncompleteTitle,
   exportNothingMessage,
@@ -33,6 +34,7 @@ function setup(props: Partial<ExportStepProps> = {}) {
   const all: ExportStepProps = {
     state: "complete",
     counts: COUNTS,
+    cause: "cancelled",
     simulated: false,
     download: { status: "idle" },
     downloaded: false,
@@ -99,14 +101,22 @@ describe("ExportStep", () => {
     };
 
     it("shows an \"incomplete trace\" warning, in words and not by colour alone", () => {
-      setup({ state: "incomplete" });
+      setup({ state: "incomplete", cause: "cancelled" });
       expect(warning().getAttribute("data-tone")).toBe("warning");
       expect(warning().textContent).toMatch(/^Warning: Incomplete trace/);
     });
 
+    it.each(["cancelled", "failed", "capped"] as const)("names the cause in the warning: %s", (cause) => {
+      setup({ state: "incomplete", cause });
+      expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS, cause));
+      for (const other of (["cancelled", "failed", "capped"] as const).filter((name) => name !== cause)) {
+        expect(warning().textContent).not.toContain(exportIncompleteCause(other));
+      }
+    });
+
     it("lists in the warning what the file will contain, from the counts given", () => {
-      setup({ state: "incomplete" });
-      expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS));
+      setup({ state: "incomplete", cause: "cancelled" });
+      expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS, "cancelled"));
       expect(warning().textContent).toContain("9 wall segments, 2 portals, and 3 light sources");
     });
 
@@ -117,13 +127,13 @@ describe("ExportStep", () => {
     });
 
     it("states the counts once: the warning stands where the plain sentence would", () => {
-      setup({ state: "incomplete" });
+      setup({ state: "incomplete", cause: "cancelled" });
       expect(screen.queryByText(exportContentsMessage(COUNTS))).toBeNull();
       expect(screen.getAllByText(/9 wall segments/)).toHaveLength(1);
     });
 
     it("still offers the download, which is asked for once per press", async () => {
-      const { user, onDownload } = setup({ state: "incomplete" });
+      const { user, onDownload } = setup({ state: "incomplete", cause: "cancelled" });
       expect(downloadButton().getAttribute("aria-disabled")).toBeNull();
       expect(downloadButton().getAttribute("data-variant")).toBe("primary");
       await user.click(downloadButton());
@@ -131,19 +141,19 @@ describe("ExportStep", () => {
     });
 
     it("still offers another trace", async () => {
-      const { user, onTraceAgain } = setup({ state: "incomplete" });
+      const { user, onTraceAgain } = setup({ state: "incomplete", cause: "cancelled" });
       await user.click(traceAgain());
       expect(onTraceAgain).toHaveBeenCalledTimes(1);
     });
 
     it("stands before the download button, which is described by it", () => {
-      setup({ state: "incomplete" });
+      setup({ state: "incomplete", cause: "cancelled" });
       expect(warning().compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(describedBy(downloadButton())).toContain(exportIncompleteMessage(COUNTS));
+      expect(describedBy(downloadButton())).toContain(exportIncompleteMessage(COUNTS, "cancelled"));
     });
 
     it("is not announced as it appears: it is there when the step is opened", () => {
-      setup({ state: "incomplete" });
+      setup({ state: "incomplete", cause: "cancelled" });
       expect(warning().getAttribute("role")).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
     });
@@ -157,19 +167,19 @@ describe("ExportStep", () => {
       expect((sample as HTMLElement).compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // The button is described by both, in the order they are read.
       const described = describedBy(downloadButton());
-      expect(described).toContain(exportIncompleteMessage(COUNTS));
-      expect(described.indexOf(exportIncompleteMessage(COUNTS))).toBeLessThan(described.indexOf(exportSampleMessage()));
+      expect(described).toContain(exportIncompleteMessage(COUNTS, "cancelled"));
+      expect(described.indexOf(exportIncompleteMessage(COUNTS, "cancelled"))).toBeLessThan(described.indexOf(exportSampleMessage()));
     });
 
     it("stays while the file is downloaded, after it was, and after a download failed", () => {
-      const { rerender, props } = setup({ state: "incomplete" });
+      const { rerender, props } = setup({ state: "incomplete", cause: "cancelled" });
       for (const changes of [
         { download: { status: "in_progress" } },
         { download: { status: "idle" }, downloaded: true },
         { download: { status: "failed", reason: "No." } },
       ] as const) {
         rerender(<ExportStep {...props} {...changes} />);
-        expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS));
+        expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS, "cancelled"));
       }
     });
   });

@@ -2201,7 +2201,7 @@ describe.each(["cancelled", "failed", "capped"] as const)(
       await stopped();
       const warning = within(panel()).getByText(exportIncompleteTitle(), { selector: "[data-tone] *" }).closest("[data-tone]");
       expect(warning?.getAttribute("data-tone")).toBe("warning");
-      expect(textOf(warning as Element)).toContain(exportIncompleteMessage(counts));
+      expect(textOf(warning as Element)).toContain(exportIncompleteMessage(counts, name));
       // The same counts as the status area and as the items drawn (SC-010).
       expect(drawn()).toBe(counts.walls + counts.portals + counts.lights);
       expect(textOf(liveStatus())).toContain(`${counts.walls} ${itemCountLabel("walls", counts.walls)}`);
@@ -2209,7 +2209,7 @@ describe.each(["cancelled", "failed", "capped"] as const)(
 
     it("has the warning above the sample notice, and both above the download", async () => {
       await stopped();
-      const warning = within(panel()).getByText(exportIncompleteMessage(counts));
+      const warning = within(panel()).getByText(exportIncompleteMessage(counts, name));
       const sample = within(panel()).getByText(exportSampleMessage());
       expect(warning.compareDocumentPosition(sample) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(sample.compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -2227,7 +2227,7 @@ describe.each(["cancelled", "failed", "capped"] as const)(
       expect(story.saved.map((file) => file.fileName)).toEqual(["crypt.dd2vtt"]);
       expect(stepText(4)).toContain("Downloaded");
       // Still said, beside the download that was made of it.
-      expect(panelText()).toContain(exportIncompleteMessage(counts));
+      expect(panelText()).toContain(exportIncompleteMessage(counts, name));
 
       // Downloaded: the retry starts with no question.
       await user.click(stepHeader(3));

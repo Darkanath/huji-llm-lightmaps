@@ -8,6 +8,7 @@ import {
   downloadFailedTitle,
   exportContentsMessage,
   exportIncompleteMessage,
+  type IncompleteCause,
   exportIncompleteTitle,
   exportNothingMessage,
   exportRunningMessage,
@@ -39,6 +40,8 @@ export type ExportStepProps = {
   state: ExportState;
   /** What is on the map, and so what the file will contain. */
   counts: TraceCounts;
+  /** How the trace ended, when it was stopped: the warning names it. Null otherwise. */
+  cause: IncompleteCause | null;
   /** The backend is simulated: its file is a fixed sample (FR-058). */
   simulated: boolean;
   /** Where the download stands. */
@@ -63,6 +66,7 @@ export function exportStepSummary(state: ExportState, downloaded: boolean, downl
 export function ExportStep({
   state,
   counts,
+  cause,
   simulated,
   download,
   downloaded,
@@ -73,19 +77,21 @@ export function ExportStep({
   const sampleId = useId();
   const incompleteId = useId();
   const offered = state === "complete" || state === "incomplete";
+  // The warning is of a trace that was stopped, and names how.
+  const stoppedBy = state === "incomplete" ? cause : null;
   // What the button is described by, in the order it is read: whoever reaches the button
   // hears what the file is.
-  const describedBy = [state === "incomplete" ? incompleteId : null, simulated ? sampleId : null]
+  const describedBy = [stoppedBy === null ? null : incompleteId, simulated ? sampleId : null]
     .filter((id) => id !== null)
     .join(" ");
 
   return (
     <>
-      {state === "incomplete" ? (
+      {stoppedBy !== null ? (
         // In place of the plain sentence: the counts are said once. Not announced: it is
         // there when the step is opened, and the status area has announced the outcome.
         <Message id={incompleteId} tone="warning" title={exportIncompleteTitle()}>
-          {exportIncompleteMessage(counts)}
+          {exportIncompleteMessage(counts, stoppedBy)}
         </Message>
       ) : offered ? (
         <p className={styles.text}>{exportContentsMessage(counts)}</p>

@@ -12,6 +12,7 @@ import type { Preferences } from "../preferences/preferences";
 import { idleTrace, reduceTrace, type TraceState, type TraceStatus } from "../trace/machine";
 import {
   exportState,
+  incompleteCause,
   initialWorkspace,
   leaveConfirmationNeeded,
   reduceWorkspace,
@@ -1193,6 +1194,19 @@ describe("the export state (FR-054 to FR-056)", () => {
 
   it("is incomplete after a lost connection with items placed", () => {
     expect(exportState(reduceTrace(traceIn("running", 1), { kind: "stream_lost" }))).toBe("incomplete");
+  });
+
+  it("names why a stopped trace is incomplete: its ending; a lost connection is a failure", () => {
+    expect(incompleteCause(traceIn("cancelled", 3))).toBe("cancelled");
+    expect(incompleteCause(traceIn("failed", 3))).toBe("failed");
+    expect(incompleteCause(traceIn("capped", 3))).toBe("capped");
+    expect(incompleteCause(reduceTrace(traceIn("running", 1), { kind: "stream_lost" }))).toBe("failed");
+  });
+
+  it("names no cause for a trace that is not stopped", () => {
+    expect(incompleteCause(traceIn("completed", 3))).toBeNull();
+    expect(incompleteCause(traceIn("running", 3))).toBeNull();
+    expect(incompleteCause(traceIn("idle", 0))).toBeNull();
   });
 });
 

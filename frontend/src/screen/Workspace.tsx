@@ -19,6 +19,7 @@ import {
 } from "../workspace/messages";
 import {
   exportState,
+  incompleteCause,
   startTraceAvailability,
   type PendingConfirmation,
   type SettingsState,
@@ -441,6 +442,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     state={exportState(trace)}
                     // The same counts as the status area shows (SC-010).
                     counts={shownCounts(trace)}
+                    cause={incompleteCause(trace)}
                     simulated={settings.settings.simulated}
                     download={workspace.download}
                     downloaded={workspace.downloaded}

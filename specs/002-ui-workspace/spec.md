@@ -583,8 +583,9 @@ viewport widths, in each theme.
   geometry is on the map and no trace is running, and MUST state the counts of walls, portals
   and light sources the file will contain.
 - **FR-055**: After a cancelled, failed or capped trace with geometry placed, the step MUST
-  show an "incomplete trace" warning that lists what the file will contain, and MUST still
-  offer the download.
+  show an "incomplete trace" warning that names the cause in one short phrase (cancelled,
+  failed, or stopped at the budget cap) and lists what the file will contain, and MUST still
+  offer the download. The full reason stays in the status area.
 - **FR-056**: With no geometry on the map, the step MUST state that there is nothing to export
   and MUST NOT offer a download.
 - **FR-057**: The downloaded file MUST come from the backend through the contract; the screen

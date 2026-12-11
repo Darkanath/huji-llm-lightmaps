@@ -605,3 +605,12 @@ export function exportState(trace: TraceState): ExportState {
   if (itemCount(trace) === 0) return "nothing_to_export";
   return trace.status === "completed" ? "complete" : "incomplete";
 }
+
+/**
+ * How a stopped trace ended, for the Export step's warning to name; null for a trace that
+ * was not stopped. A lost connection is a failure.
+ */
+export function incompleteCause(trace: TraceState): "cancelled" | "failed" | "capped" | null {
+  const { status } = trace;
+  return status === "cancelled" || status === "failed" || status === "capped" ? status : null;
+}
