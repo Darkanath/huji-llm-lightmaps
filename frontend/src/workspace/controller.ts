@@ -45,7 +45,12 @@ import type { TraceEvent } from "../contract/generated/events";
 import { validate as validateEvent } from "../contract/generated/validateEvent";
 import { CONTRACT_VERSION } from "../contract/generated/version";
 import { calculateGrid, parseColumns } from "../grid/grid";
-import { readPreferences, type PreferenceStorage } from "../preferences/preferences";
+import {
+  readPreferences,
+  writePreferences,
+  type PreferenceStorage,
+  type Preferences,
+} from "../preferences/preferences";
 import {
   idleTrace,
   isEnded,
@@ -71,6 +76,7 @@ import {
   exportState,
   initialWorkspace,
   reduceWorkspace,
+  leaveConfirmationNeeded,
   resultNotDownloaded,
   type Layer,
   type Step,
@@ -92,6 +98,23 @@ export interface ThemedDocument {
     /** Read only to make the browser work the styles out. */
     readonly offsetWidth: number;
   };
+}
+
+/** What the controller does to the event of a page that is about to be left. */
+export interface LeaveEvent {
+  preventDefault(): void;
+  /** Read by older browsers in place of `preventDefault`. */
+  returnValue: unknown;
+}
+
+/**
+ * The part of the page the leave confirmation is registered on (FR-097): the window's
+ * `beforeunload`. The confirmation shown is the browser's own; the screen has no say in
+ * its words.
+ */
+export interface LeaveTarget {
+  addEventListener(type: "beforeunload", listener: (event: LeaveEvent) => void): void;
+  removeEventListener(type: "beforeunload", listener: (event: LeaveEvent) => void): void;
 }
 
 /**
@@ -128,6 +151,8 @@ export interface ControllerDependencies {
    * downloaded file is revoked then. Left out, the browser's next task.
    */
   defer?: (callback: () => void) => void;
+  /** Where the leave confirmation is registered. Left out, the browser's window. */
+  leave?: LeaveTarget;
   /**
    * A seam for tests: called once, when the controller is made, with the function that puts
    * inputs into the trace machine as one change. Nothing of the screen uses it.
@@ -331,6 +356,11 @@ export function createController(dependencies: ControllerDependencies = {}): Con
   const page = (): ThemedDocument => dependencies.document ?? globalThis.document;
   // `undefined` lets the preferences module find the browser's storage itself.
   const remembered = () => readPreferences(dependencies.storage);
+  /**
+   * Remembers one of the three things (FR-089). It never fails: where the storage cannot be
+   * written, the choice holds for this visit only.
+   */
+  const remember = (change: Partial<Preferences>): void => writePreferences(change, dependencies.storage);
 
   const objectUrls = (): ObjectUrls => dependencies.objectUrls ?? globalThis.URL;
 
@@ -360,10 +390,35 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     root.removeAttribute(THEME_CHANGING_ATTRIBUTE);
   }
 
+  /** Whether the leave confirmation is registered now. */
+  let askingOnLeave = false;
+  /** Asks the browser to confirm leaving, in both of the ways browsers read. */
+  const onLeave = (event: LeaveEvent): void => {
+    event.preventDefault();
+    event.returnValue = "";
+  };
+
+  /**
+   * The leave confirmation follows the state (FR-097): registered while a trace runs or a
+   * result is not downloaded, and removed otherwise. A page with the listener registered is
+   * treated differently by browsers even when it would not ask, so it is not left there.
+   */
+  function applyLeaveConfirmation(): void {
+    const needed = leaveConfirmationNeeded(state.workspace, state.trace);
+    if (needed === askingOnLeave) return;
+    askingOnLeave = needed;
+    // Outside a browser there is no page to leave, and so nothing to register.
+    const target: LeaveTarget | undefined = dependencies.leave ?? globalThis.window;
+    if (target === undefined) return;
+    if (needed) target.addEventListener("beforeunload", onLeave);
+    else target.removeEventListener("beforeunload", onLeave);
+  }
+
   /** The one place the snapshot is replaced: effects first, then the subscribers. */
   function replace(next: ControllerState): void {
     state = next;
     applyTheme();
+    applyLeaveConfirmation();
     for (const { listener } of [...listeners]) listener();
   }
 
@@ -747,7 +802,12 @@ export function createController(dependencies: ControllerDependencies = {}): Con
       columns: start.grid.columns,
       rows: start.grid.rows,
     });
-    replace({ workspace: reduceAll([{ type: "trace_started" }], trace), trace });
+    replace({
+      workspace: reduceAll([{ type: "trace_started" }, { type: "model_used", modelId: start.model.id }], trace),
+      trace,
+    });
+    // The model of the most recent trace, written when the trace starts (FR-089).
+    remember({ lastModelId: start.model.id });
     openStream(result.body.trace_id);
   }
 
@@ -871,8 +931,9 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     retrySettings: () => loadSettingsFrom("failed"),
 
     setTheme(theme) {
+      if (theme === state.workspace.theme) return;
       dispatch({ type: "theme_changed", theme });
-      // Remembering the choice is added here with the preferences (FR-089).
+      remember({ theme });
     },
 
     loadMap(file) {
@@ -955,8 +1016,9 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     },
 
     setShowToolCalls(show) {
+      if (show === state.workspace.showToolCalls) return;
       dispatch({ type: "show_tool_calls_changed", show });
-      // Remembering the choice is added here with the preferences (FR-089).
+      remember({ showToolCalls: show });
     },
 
     startTrace() {

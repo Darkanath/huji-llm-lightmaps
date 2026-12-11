@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { PREFERENCES_KEY, type PreferenceStorage } from "../preferences/preferences";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -43,6 +44,8 @@ import {
   phasePositionMessage,
   problemMessage,
   startUnavailableMessage,
+  lastUsedLabel,
+  showToolCallsLabel,
   tooManyFilesMessage,
   connectionLostMessage,
   traceCancellingMessage,
@@ -521,7 +524,7 @@ interface Story {
 }
 
 /** The screen as it opens: the real controller, started, with the settings loaded. */
-async function openWorkspace(): Promise<Story> {
+async function openWorkspace(storage: PreferenceStorage | null = null): Promise<Story> {
   const sent: File[] = [];
   const revoked: string[] = [];
   const waiting: ((result: MapAnswer) => void)[] = [];
@@ -589,7 +592,7 @@ async function openWorkspace(): Promise<Story> {
       saved.push({ address, fileName });
     },
     defer: (callback) => callback(),
-    storage: null,
+    storage,
     document: { documentElement: { setAttribute: () => undefined, removeAttribute: () => undefined, offsetWidth: 0 } },
     contractVersion: storySettings.contract_version,
     objectUrls: {
@@ -2452,5 +2455,104 @@ describe("US5: the backend no longer has the map (plan.md, \"Failures\")", () =>
     await story.answerStart({ outcome: "problem", problem: { kind: "provider_key_missing", message: "No key." } });
     expect(within(panel()).getByRole("alert")).not.toBeNull();
     expect(queryLoadAgain()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// User Story 6: the model and what is remembered
+// ---------------------------------------------------------------------------------------
+
+/** A storage the test can read, holding what an earlier visit left, if anything. */
+function storageWith(remembered?: Record<string, unknown>): PreferenceStorage & { stored(): Record<string, unknown> } {
+  const items = new Map<string, string>();
+  if (remembered !== undefined) items.set(PREFERENCES_KEY, JSON.stringify(remembered));
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, value),
+    stored: () => JSON.parse(items.get(PREFERENCES_KEY) ?? "{}") as Record<string, unknown>,
+  };
+}
+
+/** Opens the screen on that storage and loads a map, so that the Model step can be opened. */
+async function returning(storage: PreferenceStorage | null): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+  const user = userEvent.setup();
+  const story = await openWorkspace(storage);
+  const file = png("crypt.png");
+  dropOn(dropZone(), file);
+  await story.answer({ outcome: "ok", body: detailsOf(file, 1200, 800) });
+  await user.click(stepHeader(3));
+  return { story, user };
+}
+
+const modelRadio = (name: RegExp): HTMLInputElement => within(panel()).getByRole<HTMLInputElement>("radio", { name });
+const lastUsedMarks = (): HTMLElement[] => within(panel()).queryAllByText(lastUsedLabel());
+
+describe("US6, acceptance 3 and 4: the model of the last visit (FR-037)", () => {
+  it("is selected and marked \"Last used\" when it is still offered and its provider has a key", async () => {
+    await returning(storageWith({ lastModelId: "m-2" }));
+    expect(modelRadio(/Model two/).checked).toBe(true);
+    expect(lastUsedMarks()).toHaveLength(1);
+    expect(modelRadio(/Model two/).closest("label")?.textContent).toContain(lastUsedLabel());
+    expect(stepText(3)).toContain("Model two");
+  });
+
+  it("nothing is selected or marked on a first visit, and Start trace says a model is to be chosen", async () => {
+    const { story, user } = await returning(storageWith());
+    expect(within(panel()).getAllByRole<HTMLInputElement>("radio").some((radio) => radio.checked)).toBe(false);
+    expect(lastUsedMarks()).toHaveLength(0);
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+    await user.click(stepHeader(2));
+    await typeColumns(user, "12");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "ok", body: gridOf(1200, 800, 12) });
+    // The grid is confirmed: the one thing missing is the model.
+    expect(describedBy(startButton())).toContain(startUnavailableMessage("no_model_selected"));
+  });
+
+  it.each([
+    ["its provider has no key", "m-3"],
+    ["it is no longer offered", "m-gone"],
+  ])("nothing is selected or marked when %s", async (_name, lastModelId) => {
+    await returning(storageWith({ lastModelId }));
+    expect(within(panel()).getAllByRole<HTMLInputElement>("radio").some((radio) => radio.checked)).toBe(false);
+    expect(lastUsedMarks()).toHaveLength(0);
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("the mark stays where it is when another model is selected, and moves when a trace starts with that one", async () => {
+    const storage = storageWith({ lastModelId: "m-2" });
+    const user = userEvent.setup();
+    const story = await openWorkspace(storage);
+    const file = png("crypt.png");
+    dropOn(dropZone(), file);
+    await story.answer({ outcome: "ok", body: detailsOf(file, 1200, 800) });
+    await typeColumns(user, "12");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "ok", body: gridOf(1200, 800, 12) });
+
+    await user.click(modelRadio(/Model one/));
+    expect(modelRadio(/Model two/).closest("label")?.textContent).toContain(lastUsedLabel());
+    expect(storage.stored().lastModelId).toBe("m-2");
+
+    await user.click(startButton());
+    await story.answerStart({ outcome: "ok", body: { trace_id: TRACE_ID, events_url: "/elsewhere" } });
+    expect(lastUsedMarks()).toHaveLength(1);
+    expect(modelRadio(/Model one/).closest("label")?.textContent).toContain(lastUsedLabel());
+    expect(storage.stored().lastModelId).toBe("m-1");
+  });
+});
+
+describe("US6, acceptance 5: the theme and the tool-call setting are kept", () => {
+  it("opens with what the last visit left, and writes each when it is changed", async () => {
+    const storage = storageWith({ theme: "light", showToolCalls: false });
+    const { story, user } = await returning(storage);
+    expect(story.controller.getState().workspace.theme).toBe("light");
+    const toolCalls = within(panel()).getByRole<HTMLInputElement>("checkbox", { name: showToolCallsLabel() });
+    expect(toolCalls.checked).toBe(false);
+
+    await user.click(toolCalls);
+    expect(storage.stored()).toEqual({ lastModelId: null, showToolCalls: true, theme: "light" });
+    await user.click(screen.getByRole("switch", { name: "Dark theme" }));
+    expect(storage.stored()).toEqual({ lastModelId: null, showToolCalls: true, theme: "dark" });
   });
 });

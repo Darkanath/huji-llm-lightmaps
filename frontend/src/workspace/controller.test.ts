@@ -561,10 +561,12 @@ describe("the theme", () => {
     expect(page.applied()).toEqual(["light"]);
   });
 
-  it("is not yet written to the preferences", async () => {
-    const { controller, storage } = await startWith(ok(settingsWith()));
+  it("is written to the preferences when it changes, once (FR-089)", async () => {
+    const { controller, storage } = await startWith(ok(settingsWith({ default_theme: "dark" })));
     controller.setTheme("light");
-    expect(storage.writes()).toBe(0);
+    expect(storage.writes()).toBe(1);
+    controller.setTheme("light");
+    expect(storage.writes()).toBe(1);
   });
 
   it("works with no storage at all", async () => {
