@@ -212,17 +212,24 @@ describe("Feed", () => {
   });
 
   describe("a long feed (SC-007)", () => {
-    it("renders 5,000 lines and keeps every one in the document", () => {
-      const { rerender } = render(<Feed entries={reasoning(5000)} showToolCalls />);
-      expect(lines()).toHaveLength(5000);
-      expect(lines()[0]?.textContent).toContain("Line 1.");
-      expect(lines()[4999]?.textContent).toContain("Line 5000.");
+    // A few hundred lines here: that every line is rendered and none is ever taken out. The
+    // 5,000 lines of SC-007 are loaded in a browser, where their cost is real, by the
+    // end-to-end performance test (T116).
+    const MANY = 300;
 
-      // One more line adds one element and leaves the others as they are.
-      const first = lines()[0];
-      rerender(<Feed entries={reasoning(5001)} showToolCalls />);
-      expect(lines()).toHaveLength(5001);
-      expect(lines()[0]).toBe(first);
+    it("renders every line of a few hundred and keeps every one in the document", () => {
+      const { rerender } = render(<Feed entries={reasoning(MANY)} showToolCalls />);
+      expect(lines()).toHaveLength(MANY);
+      expect(lines().map((line, index) => line.textContent.includes(`Line ${index + 1}.`))).not.toContain(false);
+      const before = lines();
+
+      // One more line adds one element and leaves every other as it is.
+      rerender(<Feed entries={reasoning(MANY + 1)} showToolCalls />);
+      expect(lines()).toHaveLength(MANY + 1);
+      expect(lines().slice(0, MANY)).toEqual(before);
+      expect(lines().every((line, index) => index === MANY || line === before[index])).toBe(true);
+      expect(lines().every((line) => line.isConnected)).toBe(true);
+      expect(lines()[MANY]?.textContent).toContain(`Line ${MANY + 1}.`);
     });
   });
 });
