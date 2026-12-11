@@ -238,7 +238,7 @@ VTT validation, and the result counts as downloaded.
 - [X] T089 [US4] Add the export route to `standin/src/standin/app.py` to pass T088
 - [X] T090 [US4] Implement `frontend/src/screen/steps/ExportStep.tsx` with tests first: with geometry and no running trace, the counts the file will contain and the download button (FR-054); with no geometry, "nothing to export" and no button (FR-056); while running, that the download appears when the trace ends; when `simulated`, that the download is a fixed sample that does not contain the geometry on the map (FR-058); progress while downloading; a failure with its reason and the button still there (FR-059); "Trace again with another model", which opens step 3; step summary of the export state
 - [X] T091 [US4] Extend `frontend/src/workspace/controller.ts` with the download (tests first): fetch the export, save the bytes under the backend's file name through a temporary object URL, set `downloaded` only on success, allow repeating it
-- [ ] T092 [US4] Write `frontend/e2e/stories/us4-download.spec.ts`: acceptance scenarios 1 to 6 of User Story 4; the downloaded bytes equal `standin/fixtures/sample.dd2vtt`; the file name derives from the map's; a failed download (the request aborted by the test) shows the reason and can be retried
+- [X] T092 [US4] Write `frontend/e2e/stories/us4-download.spec.ts`: acceptance scenarios 1 to 6 of User Story 4; the downloaded bytes equal `standin/fixtures/sample.dd2vtt`; the file name derives from the map's; a failed download (the request aborted by the test) shows the reason and can be retried
 
 **Checkpoint**: the P1 flow is complete: load, grid, trace, download.
 
