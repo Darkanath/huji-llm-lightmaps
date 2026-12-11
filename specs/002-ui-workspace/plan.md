@@ -444,6 +444,25 @@ Feature 3 implements the contract as it stands: it must stop a trace when its st
 reader goes away, and it chooses each light's range at export without sending it to the
 screen.
 
+**What the screen was measured to take (tasks.md T116; 2026-12-11, headless Chromium).**
+The real backend need not pace or batch its events for the screen's sake within these
+numbers; beyond them nothing is known.
+
+- *Rate.* On a trace of 2,000 placed items and 5,000 feed lines (7,005 events), a placed
+  item was on the map at most 0.1 seconds after it was sent at 584, 1,168, 3,503 and
+  7,005 events a second; at most 0.22 seconds at 14,010; 0.45 seconds at 28,020; 0.6
+  seconds at 70,050, which is the whole trace in a tenth of a second. No rate was found at
+  which SC-007's one second fails for a trace of this size. The limit is the size: drawing
+  all of this trace at once takes about 0.7 seconds, so a trace several times larger,
+  sent in one burst, would pass one second. SC-007 claims the second up to this size only.
+- *With that trace on the screen* (medians of five runs, at 1280 px / 768 px, two sets):
+  a typed number of columns is followed in 35 to 43 ms / 32 to 41 ms and a layer switched
+  in 34 to 62 ms / 39 to 61 ms, against 200 ms; the longest frame of a scroll through the
+  whole feed is 67 to 83 ms / 67 to 83 ms, against 100 ms, with single runs of 100 ms and
+  of 233 ms seen. The feed's scroll is the measure with the least room.
+- An earlier note that the screen fell seconds behind the stream at 3,500 events a second
+  was a misreading of the test tool's own wait, and is withdrawn (tasks.md T116).
+
 ## Risks
 
 | Risk | Evidence | Handling |

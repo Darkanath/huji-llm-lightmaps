@@ -825,7 +825,11 @@ order can be checked and a gap detected.
   cases.
 - **SC-006**: The grid overlay reflects a changed number of columns within 200 milliseconds
   on a map of the maximum configured dimension.
-- **SC-007**: A placed item appears on the map within 1 second of being received. With 2,000
+- **SC-007**: A placed item appears on the map within 1 second of being received. This holds
+  for a trace of up to 2,000 placed items and 5,000 feed lines at every event rate up to
+  70,000 events a second, the highest measured (an item then appears within 0.6 seconds; up
+  to 7,000 events a second, within 0.1 seconds). No rate was found at which it fails for a
+  trace of that size; beyond that size it is not claimed. With 2,000
   items on the map and 5,000 lines in the feed, typing in the columns field and toggling a
   layer each update the screen within 200 milliseconds, and during a scroll of the feed from
   top to bottom no single frame takes longer than 100 milliseconds.
