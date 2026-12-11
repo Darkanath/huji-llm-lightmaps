@@ -1,0 +1,36 @@
+/*
+ * The grid over the map. Tokens only (FR-061). Every length of the drawing comes from the
+ * grid, in pixels of the image; what is stated here is how a line looks. The lines keep
+ * their width at any zoom (`vector-effect` on each element), so the width is a width on
+ * the screen.
+ */
+
+/* Decorative, and never in the pointer's way: a drop lands on the map itself. */
+.layer {
+  pointer-events: none;
+}
+
+/* The lines of one cell, and the outer edge of the working area. */
+.line {
+  fill: none;
+  stroke: var(--color-map-grid);
+  stroke-width: var(--border-width);
+}
+
+/* The working area: filled with the cells (the fill names the pattern, in the markup). */
+.area {
+  stroke: var(--color-map-grid);
+  stroke-width: var(--border-width);
+}
+
+/* What a crop removes: dimmed, and hatched so that it differs by more than colour. */
+.dim {
+  fill: var(--color-scrim);
+  stroke: none;
+}
+
+.hatch {
+  fill: none;
+  stroke: var(--color-map-grid);
+  stroke-width: var(--border-width);
+}
