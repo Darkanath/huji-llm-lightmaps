@@ -614,6 +614,15 @@ describe("the proposal", () => {
     expect(state.columnsInput).toBe("");
   });
 
+  it("is failed with the map to be loaded again when the backend no longer has the map", () => {
+    const state = run(withMap, [requested, { type: "proposal_failed", mapId: details.map_id, loadMapAgain: true }]);
+    expect(state.proposal).toEqual({ status: "failed", loadMapAgain: true });
+    expect(changed(withMap, state)).toEqual(["proposal"]);
+    // Said only when it is so.
+    const plain = run(withMap, [requested, { type: "proposal_failed", mapId: details.map_id, loadMapAgain: false }]);
+    expect(plain.proposal).toEqual({ status: "failed" });
+  });
+
   it("is failed when the request for it fails, which is not the same as none (FR-066)", () => {
     const state = run(withMap, [requested, { type: "proposal_failed", mapId: details.map_id }]);
     expect(state.proposal).toEqual({ status: "failed" });

@@ -78,7 +78,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `settings` | not loaded, loading, loaded, failed, unsupported version | Nothing else is available until loaded |
 | `map` | none, or file, object URL, `MapDetails` | The object URL is revoked when the map is replaced. After a confirmed crop the map shown is still this file, with the visible area narrowed to the working size |
 | `upload` | idle, sending, rejected (file name, kind, limit) | A rejection changes nothing else (FR-015) |
-| `proposal` | waiting, available, not available, failed, none | Never overwrites `columnsInput` once the user has typed (FR-031). Failed when the request got no usable answer; the field stays usable (FR-066). Each action names its map, so a late answer for a replaced map is dropped |
+| `proposal` | waiting, available, not available, failed (and whether the map must be loaded again), none | Never overwrites `columnsInput` once the user has typed (FR-031). Failed when the request got no usable answer; the field stays usable (FR-066). The second is set when the refusal is `map_not_found`: the step then offers "Load the map again" in place of the generic failure. Each action names its map, so a late answer for a replaced map is dropped |
 | `columnsInput` | text | What the field shows; the grid module parses it |
 | `cropConsent` | boolean | Cleared whenever `columnsInput` changes |
 | `grid` | none, or `ConfirmedGrid` | Set only from the backend's answer |

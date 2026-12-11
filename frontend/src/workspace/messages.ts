@@ -106,7 +106,7 @@ const builders = {
 
   // Several requests.
   trace_running: () => "A trace is running. Wait for it to end, or cancel it.",
-  map_not_found: () => "The backend no longer has this map. Load the map again.",
+  map_not_found: () => mapGoneMessage(),
   trace_not_found: () => "The backend no longer has this trace. Start a new trace.",
   invalid_request: () =>
     "The backend did not accept the request as it was sent. Reload the page and try again.",
@@ -130,6 +130,11 @@ export function problemMessage(problem: Problem, context: MessageContext = {}): 
   if (!isKnown(problem.kind)) return problem.message;
   const build: Builder = builders[problem.kind];
   return build(problem, context);
+}
+
+/** What is said wherever the backend has reported that it no longer has the map. */
+export function mapGoneMessage(): string {
+  return "The backend no longer has this map. Load the map again.";
 }
 
 /**

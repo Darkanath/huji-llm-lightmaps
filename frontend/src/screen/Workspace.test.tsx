@@ -2368,6 +2368,22 @@ describe("US5: the backend no longer has the map (plan.md, \"Failures\")", () =>
     expect(story.controller.getState().workspace.selectedModelId).toBe("m-1");
   });
 
+  it("at the grid proposal: said in the Grid step in place of the generic failure, with the same recovery", async () => {
+    const story = await withMapOf(1200, 800);
+    const user = userEvent.setup();
+    await story.propose({ outcome: "problem", problem: MAP_GONE });
+    expect(panelText()).toContain(problemMessage(MAP_GONE));
+    expect(panelText()).not.toContain("could not be fetched");
+
+    await user.click(loadAgainButton());
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+    await story.accept();
+    // The map is the backend's again, and its proposal is awaited anew.
+    expect(queryLoadAgain()).toBeNull();
+    expect(panelText()).not.toContain(problemMessage(MAP_GONE));
+  });
+
   it("at the confirmation of a grid: said under the field, with the same recovery", async () => {
     const user = userEvent.setup();
     const story = await withMapOf(1200, 800);

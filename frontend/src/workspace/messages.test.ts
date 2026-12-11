@@ -45,6 +45,7 @@ import {
   itemCountLabel,
   itemIgnoredMessage,
   loadMapAgainLabel,
+  mapGoneMessage,
   mapMustBeLoadedAgain,
   traceIsGone,
   modelsLockedMessage,
@@ -366,6 +367,11 @@ describe("the grid proposal (FR-020)", () => {
   it("explains each source in one line", () => {
     expect(proposalSourceExplanation("detected")).toBe("from visible grid lines");
     expect(proposalSourceExplanation("estimated")).toBe("the image shows no grid, so this is a guess to check");
+  });
+
+  it("says of a proposal refused for a lost map what every such refusal says", () => {
+    expect(mapGoneMessage()).toBe("The backend no longer has this map. Load the map again.");
+    expect(mapGoneMessage()).toBe(problemMessage({ kind: "map_not_found", message: "m" }));
   });
 
   it("says that a proposal is awaited, that there is none, and that it could not be fetched", () => {

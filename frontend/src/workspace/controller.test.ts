@@ -1174,9 +1174,9 @@ describe("the grid proposal (FR-020, FR-065)", () => {
     ["a network failure", ({ backend }) => backend.answerProposal({ outcome: "network_failure" })],
     ["a request that rejects", ({ backend }) => backend.failProposal()],
     [
-      "a refusal by the backend",
+      "a refusal by the backend for any reason but a lost map",
       ({ backend }) =>
-        backend.answerProposal({ outcome: "problem", problem: { kind: "map_not_found", message: "Gone." } }),
+        backend.answerProposal({ outcome: "problem", problem: { kind: "internal_error", message: "No." } }),
     ],
     [
       "an answer that is no proposal",
@@ -1191,6 +1191,14 @@ describe("the grid proposal (FR-020, FR-065)", () => {
         }),
     ],
   ];
+  it("refused because the backend no longer has the map: failed, with the map to be loaded again", async () => {
+    const context = await withMap();
+    context.backend.answerProposal({ outcome: "problem", problem: { kind: "map_not_found", message: "Gone." } });
+    await settled();
+    expect(context.controller.getState().workspace.proposal).toEqual({ status: "failed", loadMapAgain: true });
+    expect(context.controller.getState().workspace.map?.file).toBe(context.first);
+  });
+
   it.each(failures)("failed: %s is shown as failed, and the field stays usable (FR-066)", async (_name, fail) => {
     const context = await withMap();
     fail(context);

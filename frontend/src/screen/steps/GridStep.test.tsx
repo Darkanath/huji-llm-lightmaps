@@ -152,10 +152,40 @@ describe("the proposal (FR-020)", () => {
     expect(onColumnsChange).toHaveBeenCalledWith("4");
   });
 
+  it("offers to load the map again when the proposal failed because the backend no longer has the map", async () => {
+    const user = userEvent.setup();
+    const { onLoadMapAgain, onConfirm } = show({ proposal: { status: "failed", loadMapAgain: true }, columnsInput: "" });
+    screen.getByText("The backend no longer has this map. Load the map again.");
+    // In place of the generic failure, which would send the user to a field that cannot help.
+    expect(screen.queryByText(/could not be fetched/)).toBeNull();
+    const again = screen.getAllByRole("button", { name: "Load the map again" });
+    expect(again).toHaveLength(1);
+    await user.click(again[0] as HTMLElement);
+    expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("offers it by keyboard", async () => {
+    const user = userEvent.setup();
+    const { onLoadMapAgain } = show({ proposal: { status: "failed", loadMapAgain: true }, columnsInput: "" });
+    screen.getByRole("button", { name: "Load the map again" }).focus();
+    await user.keyboard("{Enter}");
+    expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers it once when the confirmation was then refused for the same reason", () => {
+    show({
+      proposal: { status: "failed", loadMapAgain: true },
+      confirmation: { status: "refused", problem: { kind: "map_not_found", message: "Gone." } },
+    });
+    expect(screen.getAllByRole("button", { name: "Load the map again" })).toHaveLength(1);
+  });
+
   it("states a proposal that failed without blocking the field", async () => {
     const user = userEvent.setup();
     const { onColumnsChange } = show({ proposal: { status: "failed" }, columnsInput: "" });
     screen.getByText("The grid proposal could not be fetched. Enter the number of columns yourself.");
+    expect(screen.queryByRole("button", { name: "Load the map again" })).toBeNull();
     await user.type(columnsField(), "7");
     expect(onColumnsChange).toHaveBeenCalledWith("7");
   });

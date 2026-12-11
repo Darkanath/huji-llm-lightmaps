@@ -63,8 +63,11 @@ export type ProposalState =
   | { readonly status: "waiting" }
   | { readonly status: "available"; readonly source: "detected" | "estimated"; readonly columns: number }
   | { readonly status: "not_available"; readonly reason: string }
-  /** The request got no usable answer. The field stays usable (FR-066). */
-  | { readonly status: "failed" };
+  /**
+   * The request got no usable answer. The field stays usable (FR-066). `loadMapAgain` is set
+   * when the answer was that the backend no longer has the map: the recovery is the map.
+   */
+  | { readonly status: "failed"; readonly loadMapAgain?: true };
 
 /**
  * Where the confirmation of the grid stands: not asked for, awaited (FR-065), or refused,
@@ -182,7 +185,7 @@ export type WorkspaceAction =
   // The grid. A proposal names its map, so that a late answer for a replaced map is dropped.
   | { readonly type: "proposal_requested"; readonly mapId: string }
   | { readonly type: "proposal_received"; readonly mapId: string; readonly proposal: GridProposal }
-  | { readonly type: "proposal_failed"; readonly mapId: string }
+  | { readonly type: "proposal_failed"; readonly mapId: string; readonly loadMapAgain?: boolean }
   /** The user typed in the columns field, or chose a suggestion. */
   | { readonly type: "columns_typed"; readonly text: string }
   | { readonly type: "crop_consent_changed"; readonly consent: boolean }
@@ -238,6 +241,7 @@ export type WorkspaceAction =
 const idleUpload: UploadState = { status: "idle" };
 const noProposal: ProposalState = { status: "none" };
 const failedProposal: ProposalState = { status: "failed" };
+const failedProposalMapGone: ProposalState = { status: "failed", loadMapAgain: true };
 const notConfirming: GridConfirmationState = { status: "idle" };
 const notStarting: TraceStartState = { status: "idle" };
 const notCancelling: TraceCancelState = { status: "idle" };
@@ -387,7 +391,8 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
     case "proposal_requested":
       return isCurrentMap(state, action.mapId) ? { ...state, proposal: { status: "waiting" } } : state;
     case "proposal_failed":
-      return isCurrentMap(state, action.mapId) ? { ...state, proposal: failedProposal } : state;
+      if (!isCurrentMap(state, action.mapId)) return state;
+      return { ...state, proposal: action.loadMapAgain === true ? failedProposalMapGone : failedProposal };
     case "proposal_received": {
       if (!isCurrentMap(state, action.mapId)) return state;
       const { proposal } = action;

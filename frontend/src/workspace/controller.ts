@@ -521,7 +521,9 @@ export function createController(dependencies: ControllerDependencies = {}): Con
 
   /**
    * Asks for the proposal of a map and takes the answer. Anything but a proposal is "could
-   * not be fetched": the user types the columns instead (FR-066). The actions name the map,
+   * not be fetched": the user types the columns instead (FR-066). One refusal is told
+   * apart, that the backend no longer has the map: its recovery is the map, not the field.
+   * The actions name the map,
    * and the reducer drops those for a map that has since been replaced.
    */
   async function requestProposal(mapId: string): Promise<void> {
@@ -535,7 +537,8 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     if (result.outcome === "ok" && isGridProposal(result.body)) {
       dispatch({ type: "proposal_received", mapId, proposal: result.body });
     } else {
-      dispatch({ type: "proposal_failed", mapId });
+      const loadMapAgain = result.outcome === "problem" && mapMustBeLoadedAgain(result.problem);
+      dispatch({ type: "proposal_failed", mapId, loadMapAgain });
     }
   }
 

@@ -22,6 +22,7 @@ import {
   gridRefusalMessage,
   gridSummaryMessage,
   loadMapAgainLabel,
+  mapGoneMessage,
   mapMustBeLoadedAgain,
   noProposalMessage,
   problemMessage,
@@ -46,7 +47,7 @@ import styles from "./GridStep.module.css";
  */
 
 /** The proposal as the step shows it: the state's, or that asking for it failed. */
-export type GridStepProposal = ProposalState | { readonly status: "failed" };
+export type GridStepProposal = ProposalState;
 
 /** Where the confirmation stands: not asked, awaited (FR-065), or refused by the backend. */
 export type GridStepConfirmation =
@@ -153,6 +154,9 @@ export function GridStep({
 
   const backendRefusal = confirmation.status === "refused" ? confirmation.problem : null;
   const backendNearest = backendRefusal?.nearest_columns;
+  // The same recovery from two places; its button is shown once.
+  const proposalMapGone = proposal.status === "failed" && proposal.loadMapAgain === true;
+  const confirmationMapGone = backendRefusal !== null && mapMustBeLoadedAgain(backendRefusal);
 
   const cannotConfirm = locked
     ? lockedReason
@@ -181,7 +185,22 @@ export function GridStep({
           {proposal.reason === "" ? null : <p className={styles.note}>{proposal.reason}</p>}
         </div>
       ) : null}
-      {proposal.status === "failed" ? <p className={styles.text}>{proposalFailedMessage()}</p> : null}
+      {proposal.status === "failed" && !proposalMapGone ? (
+        <p className={styles.text}>{proposalFailedMessage()}</p>
+      ) : null}
+      {/* The backend no longer has the map: typing the columns would not help; the map would. */}
+      {proposalMapGone ? (
+        <>
+          <p className={styles.text}>{mapGoneMessage()}</p>
+          {confirmationMapGone ? null : (
+            <div className={styles.own}>
+              <Button disabledReason={lockedReason} onClick={onLoadMapAgain}>
+                {loadMapAgainLabel()}
+              </Button>
+            </div>
+          )}
+        </>
+      ) : null}
 
       <div className={styles.lines}>
         <NumberField
@@ -194,7 +213,7 @@ export function GridStep({
           disabledReason={lockedReason}
         />
         {/* The backend no longer has the map: the recovery, in one click (plan.md, "Failures"). */}
-        {backendRefusal !== null && mapMustBeLoadedAgain(backendRefusal) ? (
+        {confirmationMapGone ? (
           <div className={styles.own}>
             <Button disabledReason={lockedReason} onClick={onLoadMapAgain}>
               {loadMapAgainLabel()}
