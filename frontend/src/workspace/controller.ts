@@ -60,8 +60,10 @@ import {
   downloadNotReceivedMessage,
   downloadNotSavedMessage,
   gridNotConfirmedProblem,
+  mapMustBeLoadedAgain,
   mapNotSentProblem,
   problemMessage,
+  traceNotCancelledProblem,
   traceNotStartedProblem,
 } from "./messages";
 import {
@@ -203,7 +205,9 @@ export interface Controller {
   startTrace(): Promise<void>;
   /**
    * Asks the backend to cancel the running trace. The trace ends when its ending event
-   * arrives, not before (FR-047). Does nothing when no trace is running or the cancel was
+   * arrives, not before (FR-047). A cancel that is not accepted is held for the Model step,
+   * and the trace runs on; one refused because the backend no longer has the trace ends
+   * the trace here, as a lost connection (FR-066). Does nothing when no trace is running or the cancel was
    * already asked for. The promise ends when the request has been answered; it never rejects.
    */
   cancelTrace(): Promise<void>;
@@ -783,8 +787,12 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     }
     if (sent !== latestDownload || state.workspace.download.status !== "in_progress") return;
 
-    const fail = (reason: string): void => dispatch({ type: "download_failed", reason });
-    if (result.outcome === "problem") return fail(problemMessage(result.problem));
+    const fail = (reason: string, loadMapAgain = false): void =>
+      dispatch({ type: "download_failed", reason, loadMapAgain });
+    // Without the map the same download cannot succeed: the step offers the map again.
+    if (result.outcome === "problem") {
+      return fail(problemMessage(result.problem), mapMustBeLoadedAgain(result.problem));
+    }
     if (result.outcome !== "ok") return fail(downloadNotReceivedMessage());
     try {
       save(result.body.file, result.body.fileName);
@@ -794,6 +802,36 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     // Only now (FR-052): the confirmations for replacing the map, changing the grid and
     // starting again all ask until this has happened.
     dispatch({ type: "download_succeeded" });
+  }
+
+  /**
+   * Sends the cancel. Accepted, it changes nothing here: the trace ends with its ending
+   * event, or with its stream (FR-047). Not accepted, it is said beside the button and can
+   * be asked for again (FR-066), unless the trace has ended or been replaced meanwhile.
+   */
+  async function sendCancel(traceId: string): Promise<void> {
+    let result: Awaited<ReturnType<WorkspaceClient["cancelTrace"]>>;
+    try {
+      result = await client().cancelTrace(traceId);
+    } catch {
+      // The client never rejects; one that does has given no answer.
+      result = { outcome: "network_failure" };
+    }
+    if (result.outcome === "ok") return;
+    const { trace } = state;
+    if (!isRunning(trace) || trace.traceId !== traceId || !trace.cancelRequested) return;
+
+    const problem = result.outcome === "problem" ? result.problem : traceNotCancelledProblem();
+    const refused: WorkspaceAction = { type: "trace_cancel_refused", problem };
+    if (mapMustBeLoadedAgain(problem)) {
+      // The backend has no such trace, so nothing more will come of it: it is over here
+      // too, as a lost connection, with everything received kept. Nothing stays locked.
+      closeStream();
+      queue.push({ kind: "stream_lost" });
+      applyQueue([refused]);
+      return;
+    }
+    applyTrace([{ kind: "cancel_failed" }], [refused]);
   }
 
   dependencies.traceSeam?.((inputs) => {
@@ -916,14 +954,8 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     cancelTrace() {
       const { trace } = state;
       if (!isRunning(trace) || trace.cancelRequested) return Promise.resolve();
-      applyTrace([{ kind: "cancel_requested" }]);
-      // Whatever the answer, the trace ends with its ending event, or with its stream.
-      return client()
-        .cancelTrace(trace.traceId)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
+      applyTrace([{ kind: "cancel_requested" }], [{ type: "trace_cancel_requested" }]);
+      return sendCancel(trace.traceId);
     },
 
     download() {

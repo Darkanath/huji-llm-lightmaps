@@ -225,6 +225,23 @@ describe("running", () => {
     expect(state.walls).toHaveLength(1);
   });
 
+  it("cancel failed clears the flag and changes nothing else: the cancel can be asked for again", () => {
+    const before = running(run([started, event(phaseEvent, 1), event(wallEvent, 2)]));
+    const asked = run([cancelRequested], before);
+    const after = run([{ kind: "cancel_failed" }], asked);
+    expect(after).toEqual(before);
+    expect(run([cancelRequested], after)).toEqual(asked);
+  });
+
+  it("cancel failed changes nothing where no cancel is awaited: running, ended or idle", () => {
+    const before = run([started, event(wallEvent, 1)]);
+    expect(run([{ kind: "cancel_failed" }], before)).toBe(before);
+    const over = run([cancelRequested, event(cancelledEvent, 2)], before);
+    expect(over.status).toBe("cancelled");
+    expect(run([{ kind: "cancel_failed" }], over)).toBe(over);
+    expect(run([{ kind: "cancel_failed" }], idleTrace)).toBe(idleTrace);
+  });
+
   it("cancel requested sets the flag and changes nothing else", () => {
     const before = running(run([started, event(phaseEvent, 1), event(wallEvent, 2)]));
     const after = run([cancelRequested], before);

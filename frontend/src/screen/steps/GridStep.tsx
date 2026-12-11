@@ -21,6 +21,8 @@ import {
   gridFillsImageMessage,
   gridRefusalMessage,
   gridSummaryMessage,
+  loadMapAgainLabel,
+  mapMustBeLoadedAgain,
   noProposalMessage,
   problemMessage,
   proposalFailedMessage,
@@ -69,6 +71,8 @@ export type GridStepProps = {
   onColumnsChange(text: string): void;
   onCropConsentChange(checked: boolean): void;
   onConfirm(): void;
+  /** Sends the map the screen holds to the backend once more. */
+  onLoadMapAgain(): void;
   /** Why the grid cannot be changed now (a trace is running, FR-034). */
   lockedReason?: string | undefined;
 };
@@ -113,6 +117,7 @@ export function GridStep({
   onColumnsChange,
   onCropConsentChange,
   onConfirm,
+  onLoadMapAgain,
   lockedReason,
 }: GridStepProps) {
   const field = useRef<HTMLInputElement>(null);
@@ -188,6 +193,14 @@ export function GridStep({
           disabled={locked}
           disabledReason={lockedReason}
         />
+        {/* The backend no longer has the map: the recovery, in one click (plan.md, "Failures"). */}
+        {backendRefusal !== null && mapMustBeLoadedAgain(backendRefusal) ? (
+          <div className={styles.own}>
+            <Button disabledReason={lockedReason} onClick={onLoadMapAgain}>
+              {loadMapAgainLabel()}
+            </Button>
+          </div>
+        ) : null}
         {typeof backendNearest === "number" ? (
           <div className={styles.own}>
             <Button disabledReason={lockedReason} onClick={() => choose(backendNearest)}>

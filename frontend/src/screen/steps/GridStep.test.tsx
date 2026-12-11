@@ -41,7 +41,7 @@ const confirmed = (changes: Partial<ConfirmedGrid> = {}): ConfirmedGrid => ({
 
 const LOCKED = "The grid cannot be changed while a trace is running.";
 
-type Handlers = Pick<GridStepProps, "onColumnsChange" | "onCropConsentChange" | "onConfirm">;
+type Handlers = Pick<GridStepProps, "onColumnsChange" | "onCropConsentChange" | "onConfirm" | "onLoadMapAgain">;
 
 /** The step on a 2800 by 2100 image with 40 columns typed, unless told otherwise. */
 function show(changes: Partial<GridStepProps> = {}) {
@@ -49,6 +49,7 @@ function show(changes: Partial<GridStepProps> = {}) {
     onColumnsChange: vi.fn<Handlers["onColumnsChange"]>(),
     onCropConsentChange: vi.fn<Handlers["onCropConsentChange"]>(),
     onConfirm: vi.fn<Handlers["onConfirm"]>(),
+    onLoadMapAgain: vi.fn<Handlers["onLoadMapAgain"]>(),
   };
   const props: GridStepProps = {
     settings: settings(),
@@ -424,6 +425,21 @@ describe("confirming (FR-030, FR-065)", () => {
     expect(descriptionOf(columnsField())).toContain("The nearest that fits is 35 columns.");
     await user.click(screen.getByRole("button", { name: "Use 35" }));
     expect(onColumnsChange).toHaveBeenCalledExactlyOnceWith("35");
+  });
+
+  it("offers to load the map again when the backend no longer has it, in one click (plan.md, \"Failures\")", async () => {
+    const user = userEvent.setup();
+    const problem: Problem = { kind: "map_not_found", message: "Gone." };
+    const { onLoadMapAgain, onConfirm } = show({ confirmation: { status: "refused", problem } });
+    expect(descriptionOf(columnsField())).toContain("The backend no longer has this map. Load the map again.");
+    await user.click(screen.getByRole("button", { name: "Load the map again" }));
+    expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("offers no other map for any other refusal, or with none", () => {
+    show({ confirmation: { status: "refused", problem: { kind: "crop_too_large", message: "No.", nearest_columns: 35 } } });
+    expect(screen.queryByRole("button", { name: "Load the map again" })).toBeNull();
   });
 
   it("shows the backend's own words for a kind the screen does not know", () => {

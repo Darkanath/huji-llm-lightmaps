@@ -107,7 +107,8 @@ const builders = {
   // Several requests.
   trace_running: () => "A trace is running. Wait for it to end, or cancel it.",
   map_not_found: () => "The backend no longer has this map. Load the map again.",
-  trace_not_found: () => "The backend no longer has this trace. Start a new trace.",
+  trace_not_found: () =>
+    "The backend no longer has this trace. Start a new trace; if that is refused too, load the map again.",
   invalid_request: () =>
     "The backend did not accept the request as it was sent. Reload the page and try again.",
   internal_error: () => "Something went wrong in the backend. Try again.",
@@ -130,6 +131,20 @@ export function problemMessage(problem: Problem, context: MessageContext = {}): 
   if (!isKnown(problem.kind)) return problem.message;
   const build: Builder = builders[problem.kind];
   return build(problem, context);
+}
+
+/**
+ * Whether the refusal says that the backend no longer has what the screen is working on:
+ * the map, or the trace on it. The place that shows such a refusal offers to load the map
+ * again (plan.md, "Failures"): the screen still holds the file, and the backend does not.
+ */
+export function mapMustBeLoadedAgain(problem: Problem): boolean {
+  return problem.kind === "map_not_found" || problem.kind === "trace_not_found";
+}
+
+/** The button of that recovery: it sends the file the screen holds once more. */
+export function loadMapAgainLabel(): string {
+  return "Load the map again";
 }
 
 // The two reasons the screen decides before anything is sent, so they are not kinds of the
@@ -491,6 +506,26 @@ export function traceNotStartedProblem(): Problem {
     message:
       "The trace could not be started: the backend did not answer. Check that it is running, then start again.",
   };
+}
+
+/** The kind of `traceNotCancelledProblem`. Not a kind of the contract: the screen's own. */
+const TRACE_NOT_CANCELLED = "trace_not_cancelled_no_answer";
+
+/**
+ * A cancel that got no answer from the backend (FR-066), in the shape of a refusal, so that
+ * it is shown where refusals of a cancel are shown: beside the button.
+ */
+export function traceNotCancelledProblem(): Problem {
+  return {
+    kind: TRACE_NOT_CANCELLED,
+    message:
+      "The trace could not be cancelled: the backend did not answer. The trace is still running. Check that the backend is running, then cancel again.",
+  };
+}
+
+/** The title of a cancel that failed, beside the button. */
+export function traceNotCancelledTitle(): string {
+  return "The trace was not cancelled";
 }
 
 // The export.

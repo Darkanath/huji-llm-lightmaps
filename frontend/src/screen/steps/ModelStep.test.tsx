@@ -3,7 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Problem, Settings } from "../../contract/generated/api";
-import { modelsLockedMessage, problemMessage, startUnavailableMessage } from "../../workspace/messages";
+import {
+  loadMapAgainLabel,
+  modelsLockedMessage,
+  problemMessage,
+  startUnavailableMessage,
+  traceNotCancelledProblem,
+  traceNotCancelledTitle,
+} from "../../workspace/messages";
 import type { StartTraceAvailability } from "../../workspace/state";
 import { ModelStep, modelStepSummary, type ModelStepProps } from "./ModelStep";
 
@@ -56,6 +63,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
     onShowToolCallsChange: vi.fn<(show: boolean) => void>(),
     onStart: vi.fn<() => void>(),
     onCancel: vi.fn<() => void>(),
+    onLoadMapAgain: vi.fn<() => void>(),
   };
   const all: ModelStepProps = {
     settings: settings(),
@@ -65,6 +73,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
     cancelling: false,
     start: AVAILABLE,
     startProblem: null,
+    cancelProblem: null,
     ...handlers,
     ...props,
   };
@@ -333,6 +342,108 @@ describe("ModelStep", () => {
     it("is not busy when no trace is running, whatever it is told", () => {
       setup({ running: false, cancelling: true, selectedModelId: "sh-swift" });
       expect(startButton().getAttribute("aria-busy")).toBeNull();
+    });
+  });
+
+  describe("a cancel that failed (FR-066)", () => {
+    const problem = traceNotCancelledProblem();
+
+    it("is said beside the button, as an error that is announced, in the screen's words", () => {
+      setup({ running: true, cancelProblem: problem, selectedModelId: "sh-swift" });
+      const alert = screen.getByRole("alert");
+      expect(alert.getAttribute("data-tone")).toBe("error");
+      expect(alert.textContent).toContain(traceNotCancelledTitle());
+      expect(alert.textContent).toContain(problem.message);
+      const cancel = screen.getByRole("button", { name: "Cancel trace" });
+      expect(cancel.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("shows a refusal of the backend in the screen's words, or the backend's for a kind not known", () => {
+      const known: Problem = { kind: "internal_error", message: "TEXT OF THE BACKEND" };
+      const first = setup({ running: true, cancelProblem: known });
+      expect(screen.getByRole("alert").textContent).toContain(problemMessage(known));
+      expect(screen.getByRole("alert").textContent).not.toContain("TEXT OF THE BACKEND");
+      first.unmount();
+      setup({ running: true, cancelProblem: { kind: "something_new", message: "Not now." } });
+      expect(screen.getByRole("alert").textContent).toContain("Not now.");
+    });
+
+    it("leaves Cancel trace ready: the cancel is asked for again in one action", async () => {
+      const { user, onCancel } = setup({ running: true, cancelProblem: problem });
+      const cancel = screen.getByRole("button", { name: "Cancel trace" });
+      expect(cancel.getAttribute("aria-busy")).toBeNull();
+      expect(cancel.getAttribute("aria-disabled")).toBeNull();
+      await user.click(cancel);
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no other map while the trace is running: the map is locked then", () => {
+      setup({ running: true, cancelProblem: { kind: "trace_not_found", message: "Gone." } });
+      expect(screen.queryByRole("button", { name: loadMapAgainLabel() })).toBeNull();
+    });
+
+    it("says nothing when there is none", () => {
+      setup({ running: true });
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("when the backend no longer has the map or the trace (plan.md, \"Failures\")", () => {
+    const again = (): HTMLElement | null => screen.queryByRole("button", { name: loadMapAgainLabel() });
+
+    it.each(["map_not_found", "trace_not_found"])(
+      "a start refused with %s offers to load the map again, in the refusal itself",
+      async (kind) => {
+        const { user, onLoadMapAgain, onStart } = setup({
+          selectedModelId: "sh-swift",
+          startProblem: { kind, message: "Gone." },
+        });
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain(problemMessage({ kind, message: "Gone." }));
+        const button = again();
+        expect(button).not.toBeNull();
+        expect(alert.contains(button)).toBe(true);
+        await user.click(button as HTMLElement);
+        expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+        expect(onStart).not.toHaveBeenCalled();
+      },
+    );
+
+    it("is offered by keyboard", async () => {
+      const { user, onLoadMapAgain } = setup({ startProblem: { kind: "map_not_found", message: "Gone." } });
+      again()?.focus();
+      await user.keyboard("{Enter}");
+      expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("a cancel refused because the trace is gone offers it too, once the trace is over", async () => {
+      const lost: Problem = { kind: "trace_not_found", message: "Gone." };
+      const { user, onLoadMapAgain } = setup({ running: false, cancelProblem: lost, selectedModelId: "sh-swift" });
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toContain(traceNotCancelledTitle());
+      expect(alert.textContent).toContain(problemMessage(lost));
+      await user.click(again() as HTMLElement);
+      expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+      // Start trace is there as well: the retry that needs no other map.
+      expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it.each(["provider_key_missing", "grid_not_confirmed", "trace_running", "something_new"])(
+      "a refusal with %s offers no other map",
+      (kind) => {
+        setup({ startProblem: { kind, message: "No." } });
+        expect(screen.getByRole("alert")).not.toBeNull();
+        expect(again()).toBeNull();
+      },
+    );
+
+    it("shows one refusal at a time: the start's, once there is one", () => {
+      setup({
+        startProblem: { kind: "map_not_found", message: "Gone." },
+        cancelProblem: { kind: "trace_not_found", message: "Gone." },
+      });
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
+      expect(screen.getByRole("alert").textContent).not.toContain(traceNotCancelledTitle());
     });
   });
 

@@ -14,6 +14,7 @@ import {
   exportSampleMessage,
   exportSampleTitle,
   exportSummaryMessage,
+  loadMapAgainLabel,
 } from "../../workspace/messages";
 import type { DownloadState, ExportState } from "../../workspace/state";
 import styles from "./ExportStep.module.css";
@@ -47,6 +48,8 @@ export type ExportStepProps = {
   onDownload(): void;
   /** "Trace again with another model": the caller opens the Model step. */
   onTraceAgain(): void;
+  /** Sends the map the screen holds to the backend once more. */
+  onLoadMapAgain(): void;
 };
 
 /**
@@ -65,6 +68,7 @@ export function ExportStep({
   downloaded,
   onDownload,
   onTraceAgain,
+  onLoadMapAgain,
 }: ExportStepProps) {
   const sampleId = useId();
   const incompleteId = useId();
@@ -110,7 +114,17 @@ export function ExportStep({
             Download Universal VTT file
           </Button>
           {download.status === "failed" ? (
-            <Message tone="error" title={downloadFailedTitle()} announce="assertive">
+            <Message
+              tone="error"
+              title={downloadFailedTitle()}
+              announce="assertive"
+              // The backend no longer has the map: downloading again cannot help, the map can.
+              action={
+                download.loadMapAgain === true ? (
+                  <Button onClick={onLoadMapAgain}>{loadMapAgainLabel()}</Button>
+                ) : undefined
+              }
+            >
               {download.reason}
             </Message>
           ) : null}

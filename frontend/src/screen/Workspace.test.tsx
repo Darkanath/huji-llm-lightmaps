@@ -35,6 +35,7 @@ import {
   gridLockedMessage,
   gridNotConfirmedProblem,
   itemCountLabel,
+  loadMapAgainLabel,
   mapLockedMessage,
   mapNotSentProblem,
   modelsLockedMessage,
@@ -43,8 +44,11 @@ import {
   problemMessage,
   startUnavailableMessage,
   tooManyFilesMessage,
+  connectionLostMessage,
   traceCancellingMessage,
   traceIdleMessage,
+  traceNotCancelledProblem,
+  traceNotCancelledTitle,
   traceOutcomeLabel,
 } from "../workspace/messages";
 import {
@@ -410,6 +414,7 @@ type GridAnswer = Awaited<ReturnType<WorkspaceClient["confirmGrid"]>>;
 type StartAnswer = Awaited<ReturnType<WorkspaceClient["startTrace"]>>;
 type StreamHandlers = Parameters<WorkspaceClient["openEventStream"]>[1];
 type ExportAnswer = Awaited<ReturnType<WorkspaceClient["exportMap"]>>;
+type CancelAnswer = Awaited<ReturnType<WorkspaceClient["cancelTrace"]>>;
 
 const MEGABYTE = 1024 * 1024;
 
@@ -504,6 +509,8 @@ interface Story {
   events(events: readonly unknown[]): void;
   /** The trace of every cancel asked for, in order. */
   cancels: string[];
+  /** How the cancels asked for from now on are answered; accepted until a test says otherwise. */
+  answerCancelsWith(result: CancelAnswer): void;
   /** The map of every export asked for, in order. */
   exports: string[];
   /** Answers the latest export, and waits until the screen shows the answer. */
@@ -524,6 +531,7 @@ async function openWorkspace(): Promise<Story> {
   const startAnswers: ((result: StartAnswer) => void)[] = [];
   const streams: Story["streams"] = [];
   const cancels: string[] = [];
+  let cancelAnswer: CancelAnswer | null = null;
   const exports: string[] = [];
   const exportAnswers: ((result: ExportAnswer) => void)[] = [];
   const saved: Story["saved"] = [];
@@ -554,7 +562,7 @@ async function openWorkspace(): Promise<Story> {
       }),
     cancelTrace: (traceId) => {
       cancels.push(traceId);
-      return Promise.resolve({ outcome: "ok", body: { trace_id: traceId } });
+      return Promise.resolve(cancelAnswer ?? { outcome: "ok", body: { trace_id: traceId } });
     },
     openEventStream: (traceId, handlers) => {
       const stream = { traceId, handlers, closed: false };
@@ -654,6 +662,9 @@ async function openWorkspace(): Promise<Story> {
       });
     },
     cancels,
+    answerCancelsWith: (result) => {
+      cancelAnswer = result;
+    },
     exports,
     answerExport: async (result) => {
       const resolve = exportAnswers.at(-1);
@@ -2244,3 +2255,148 @@ describe.each(["cancelled", "failed", "capped"] as const)(
     });
   },
 );
+
+// --------------------------------------------------------------------
+// User Story 5: failures shown where they happen, recovered in place (T098, FR-066)
+// --------------------------------------------------------------------
+
+const loadAgainButton = (): HTMLElement => within(panel()).getByRole("button", { name: loadMapAgainLabel() });
+const queryLoadAgain = (): HTMLElement | null => within(panel()).queryByRole("button", { name: loadMapAgainLabel() });
+const MAP_GONE: Problem = { kind: "map_not_found", message: "Gone." };
+
+describe("US5: the connection to a running trace is lost", () => {
+  it("says so in the status area, keeps what was received, and Start trace is the retry", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 5));
+    const lines = feedLines();
+    expect(drawn()).toBe(1);
+
+    act(() => story.streams.at(-1)?.handlers.onLost());
+    story.events([]);
+
+    expect(textOf(liveStatus())).toContain(traceOutcomeLabel("failed"));
+    expect(textOf(liveStatus())).toContain(connectionLostMessage());
+    expect(drawn()).toBe(1);
+    expect(feedLines()).toEqual(lines);
+    expect(story.streams.at(-1)?.closed).toBe(true);
+    expect(stepText(1)).toContain("crypt.png");
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+
+    // A new trace on the same map, with no reload: asked first, the result not being downloaded.
+    await user.click(startButton());
+    await user.click(within(dialog()).getByRole("button", { name: "Start a new trace" }));
+    await story.answerStart({ outcome: "ok", body: { trace_id: "trace-second", events_url: "/elsewhere" } });
+    expect(story.streams.map((stream) => stream.traceId)).toEqual([TRACE_ID, "trace-second"]);
+    expect(drawn()).toBe(0);
+    expect(within(panel()).getByRole("button", { name: "Cancel trace" })).not.toBeNull();
+  });
+
+  it("is the same for a gap in the sequence: events were lost", async () => {
+    const { story } = await tracing();
+    story.events([recordedEvents[0], recordedEvents[1], recordedEvents[3]]);
+    expect(textOf(liveStatus())).toContain(connectionLostMessage());
+    expect(story.streams.at(-1)?.closed).toBe(true);
+  });
+});
+
+describe("US5: a cancel that fails", () => {
+  it("is said beside the button, the trace goes on, and the cancel can be asked for again", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 5));
+    story.answerCancelsWith({ outcome: "network_failure" });
+    await user.click(cancelButton());
+
+    const alert = within(panel()).getByRole("alert");
+    expect(textOf(alert)).toContain(traceNotCancelledTitle());
+    expect(textOf(alert)).toContain(traceNotCancelledProblem().message);
+    // Still running, and not said to be cancelling.
+    expect(cancelButton().getAttribute("aria-busy")).toBeNull();
+    expect(textOf(liveStatus())).not.toContain(traceCancellingMessage());
+    expect(textOf(liveStatus())).toContain("Tracing walls");
+    expect(drawn()).toBe(1);
+    expect(queryLoadAgain()).toBeNull();
+
+    story.answerCancelsWith({ outcome: "ok", body: { trace_id: TRACE_ID } });
+    await user.click(cancelButton());
+    expect(story.cancels).toEqual([TRACE_ID, TRACE_ID]);
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+    expect(cancelButton().getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("because the backend no longer has the trace ends the trace, and offers to load the map again", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 3));
+    story.answerCancelsWith({ outcome: "problem", problem: { kind: "trace_not_found", message: "Gone." } });
+    await user.click(cancelButton());
+
+    expect(textOf(liveStatus())).toContain(connectionLostMessage());
+    expect(textOf(within(panel()).getByRole("alert"))).toContain(traceNotCancelledTitle());
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+
+    await user.click(loadAgainButton());
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+  });
+});
+
+describe("US5: the backend no longer has the map (plan.md, \"Failures\")", () => {
+  it("at the start of a trace: said beside the button, with the map loaded again in one action", async () => {
+    const { story, user } = await withGrid();
+    await user.click(within(panel()).getByRole("radio", { name: /Model one/ }));
+    await user.click(startButton());
+    await story.answerStart({ outcome: "problem", problem: MAP_GONE });
+    expect(textOf(within(panel()).getByRole("alert"))).toContain(problemMessage(MAP_GONE));
+
+    await user.click(loadAgainButton());
+    // The file the screen holds, sent again: nothing was chosen anew.
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+    await story.accept();
+
+    // A new map for the backend: its grid is to be confirmed again, and the refusal is gone.
+    expect(stepText(1)).toContain("crypt.png");
+    expect(stepHeader(2).getAttribute("aria-expanded")).toBe("true");
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+    expect(queryLoadAgain()).toBeNull();
+    expect(story.controller.getState().workspace.grid).toBeNull();
+    expect(story.controller.getState().workspace.selectedModelId).toBe("m-1");
+  });
+
+  it("at the confirmation of a grid: said under the field, with the same recovery", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(1200, 800);
+    await typeColumns(user, "12");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "problem", problem: MAP_GONE });
+    expect(panelText()).toContain(problemMessage(MAP_GONE));
+
+    await user.click(loadAgainButton());
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+  });
+
+  it("at the download: said in the Export step; loading again asks first, the result being lost with it", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport({ outcome: "problem", problem: MAP_GONE });
+    const alert = within(panel()).getByRole("alert");
+    expect(textOf(alert)).toContain(problemMessage(MAP_GONE));
+    expect(drawn()).toBe(4);
+
+    await user.click(within(alert).getByRole("button", { name: loadMapAgainLabel() }));
+    expect(dialog().hasAttribute("open")).toBe(true);
+    expect(story.sent).toHaveLength(1);
+    await user.click(within(dialog()).getByRole("button", { name: "Replace the map" }));
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+  });
+
+  it("is not offered for a refusal of another kind", async () => {
+    const { story, user } = await withGrid();
+    await user.click(within(panel()).getByRole("radio", { name: /Model one/ }));
+    await user.click(startButton());
+    await story.answerStart({ outcome: "problem", problem: { kind: "provider_key_missing", message: "No key." } });
+    expect(within(panel()).getByRole("alert")).not.toBeNull();
+    expect(queryLoadAgain()).toBeNull();
+  });
+});

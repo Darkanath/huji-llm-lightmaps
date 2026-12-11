@@ -152,6 +152,8 @@ export type TraceInput =
   | { readonly kind: "invalid_event"; readonly seq: number | null }
   /** Local: the user asked to cancel. */
   | { readonly kind: "cancel_requested" }
+  /** Local: the cancel got no answer or was refused. The trace runs on, and can be cancelled again. */
+  | { readonly kind: "cancel_failed" }
   /** Local: the stream closed or failed before an ending event. */
   | { readonly kind: "stream_lost" }
   /** Local: the map was replaced or the grid changed. */
@@ -338,6 +340,8 @@ function apply(state: TraceState, input: TraceInput, owned: Owned): TraceState {
   switch (input.kind) {
     case "cancel_requested":
       return state.cancelRequested ? state : { ...state, cancelRequested: true };
+    case "cancel_failed":
+      return state.cancelRequested ? { ...state, cancelRequested: false } : state;
     case "stream_lost":
       return connectionLost(state);
     case "invalid_event": {

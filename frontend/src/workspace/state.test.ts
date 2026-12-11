@@ -209,6 +209,7 @@ const FIELDS = [
   "grid",
   "gridConfirmation",
   "traceStart",
+  "traceCancel",
   "selectedModelId",
   "showToolCalls",
   "theme",
@@ -244,6 +245,7 @@ describe("the workspace state", () => {
       grid: null,
       gridConfirmation: { status: "idle" },
       traceStart: { status: "idle" },
+      traceCancel: { status: "idle" },
       selectedModelId: null,
       showToolCalls: null,
       theme: null,
@@ -1254,6 +1256,73 @@ describe("the three confirmations (FR-018, FR-033, FR-051)", () => {
     );
     expect(reduceWorkspace(asked, { type: "trace_started" }, trace).pendingConfirmation).toBeNull();
     expect(reduceWorkspace(asked, otherMapLoaded, idleTrace).pendingConfirmation).toBeNull();
+  });
+});
+
+describe("a cancel that failed, as the Model step shows it (FR-066)", () => {
+  const refusal: Problem = { kind: "internal_error", message: "Something broke." };
+  const tracing = run(prepared, [{ type: "trace_start_requested" }, { type: "trace_started" }]);
+  const refused = run(tracing, [{ type: "trace_cancel_refused", problem: refusal }]);
+
+  it("is nothing until a cancel fails", () => {
+    expect(prepared.traceCancel).toEqual({ status: "idle" });
+    expect(tracing.traceCancel).toEqual({ status: "idle" });
+  });
+
+  it("holds the refusal with its problem, and nothing else changes", () => {
+    expect(refused.traceCancel).toEqual({ status: "refused", problem: refusal });
+    expect(changed(tracing, refused)).toEqual(["traceCancel"]);
+  });
+
+  it("forgets it when the cancel is asked for again, and nothing else changes", () => {
+    const again = run(refused, [{ type: "trace_cancel_requested" }]);
+    expect(again.traceCancel).toEqual({ status: "idle" });
+    expect(changed(refused, again)).toEqual(["traceCancel"]);
+    // Asked for with nothing held: the same state.
+    expect(reduceWorkspace(tracing, { type: "trace_cancel_requested" }, idleTrace)).toBe(tracing);
+  });
+
+  it.each(["completed", "cancelled", "failed", "capped"] as const)(
+    "forgets it when the trace ends as %s: there is nothing left to cancel",
+    (status) => {
+      expect(run(refused, [{ type: "trace_ended", status }]).traceCancel).toEqual({ status: "idle" });
+    },
+  );
+
+  it("keeps one that is told after the trace ended: the backend no longer had the trace", () => {
+    const lost: Problem = { kind: "trace_not_found", message: "Gone." };
+    const after = run(tracing, [
+      { type: "trace_ended", status: "failed" },
+      { type: "trace_cancel_refused", problem: lost },
+    ]);
+    expect(after.traceCancel).toEqual({ status: "refused", problem: lost });
+  });
+
+  it("forgets it at the next start, on a new map and on a change of the grid", () => {
+    expect(run(refused, [{ type: "trace_start_requested" }]).traceCancel).toEqual({ status: "idle" });
+    expect(run(refused, [{ type: "trace_started" }]).traceCancel).toEqual({ status: "idle" });
+    expect(run(refused, [{ type: "upload_started", fileName: "x" }, otherMapLoaded]).traceCancel).toEqual({
+      status: "idle",
+    });
+    expect(run(refused, [{ type: "grid_unconfirmed" }]).traceCancel).toEqual({ status: "idle" });
+    expect(run(refused, [{ type: "grid_confirmed", grid: exactGrid }]).traceCancel).toEqual({ status: "idle" });
+  });
+});
+
+describe("a download that failed because the backend no longer has the map (FR-066)", () => {
+  const traced = traceIn("completed", 1);
+  const downloading = reduceWorkspace(prepared, { type: "download_started" }, traced);
+
+  it("says so, so that the step can offer to load the map again", () => {
+    const failed = reduceWorkspace(downloading, { type: "download_failed", reason: "Gone.", loadMapAgain: true }, traced);
+    expect(failed.download).toEqual({ status: "failed", reason: "Gone.", loadMapAgain: true });
+  });
+
+  it("says nothing of it for any other failure", () => {
+    const failed = reduceWorkspace(downloading, { type: "download_failed", reason: "No." }, traced);
+    expect(failed.download).toEqual({ status: "failed", reason: "No." });
+    const other = reduceWorkspace(downloading, { type: "download_failed", reason: "No.", loadMapAgain: false }, traced);
+    expect(other.download).toEqual({ status: "failed", reason: "No." });
   });
 });
 

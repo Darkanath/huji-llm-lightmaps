@@ -84,6 +84,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `grid` | none, or `ConfirmedGrid` | Set only from the backend's answer |
 | `gridConfirmation` | idle, confirming, refused (the `Problem`) | Confirming while the answer is awaited (FR-065). Back to idle on a change of `columnsInput` or `cropConsent`, a new map, or a confirmed grid; the controller abandons the confirmation then, and ignores its late answer |
 | `traceStart` | idle, starting, refused (the `Problem`) | Starting while the answer to "start a trace" is awaited (FR-065). A refusal of the start or of the stream is held for the Model step (FR-066). Back to idle when the trace starts, on a new map, on a change of the grid, and (a refusal only) when another model is chosen; the controller ignores a late answer then |
+| `traceCancel` | idle, refused (the `Problem`) | A cancel that got no answer or was refused, held for the Model step (FR-066). That a cancel is awaited is the trace's `cancelRequested`. Back to idle when the cancel is asked for again, when the trace ends or another starts, on a new map and on a change of the grid |
 | `selectedModelId` | none or id | From Preferences if still offered and its provider has a key (FR-037) |
 | `showToolCalls` | boolean | From Preferences, else the settings default |
 | `theme` | `dark`, `light` | From Preferences, else the settings default |
@@ -92,7 +93,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `layers` | grid shown, geometry shown | The two switches of the map header |
 | `view` | zoom and centre | Reset to fit when the map or the working size changes |
 | `downloaded` | boolean | True after a download succeeded since the last trace ended |
-| `download` | idle, in progress, failed (reason) | |
+| `download` | idle, in progress, failed (reason, and whether the map must be loaded again) | The second is set when the refusal is `map_not_found` or `trace_not_found`: the same download cannot succeed |
 | `pendingConfirmation` | none, or the action awaiting an answer | Replace map, change grid, start trace |
 
 **Derived, never stored**:
@@ -108,7 +109,7 @@ Nothing here survives a reload except Preferences (FR-090).
 ### Trace state machine
 
 One reducer. Its inputs are the contract's answer to "start a trace", the contract's events,
-and two local signals the specification requires. Components render from its state and hold
+and the local signals the specification requires. Components render from its state and hold
 no trace logic.
 
 | State | Meaning |
@@ -140,6 +141,7 @@ when it could be read, so that the next valid event is not mistaken for a gap.
 | `running` | A placed item outside the confirmed grid | `running` | Not added; an "item ignored" note appended |
 | `running` | An event that does not validate | `running` | An "item ignored" note appended |
 | `running` | Cancel requested (local) | `running` | `cancelRequested` set; nothing else changes until an ending event arrives |
+| `running` | Cancel failed (local: no answer, or a refusal) | `running` | `cancelRequested` cleared, so the cancel can be asked for again; nothing else changes |
 | `running` | `completed` | `completed` | Summary stored |
 | `running` | `cancelled` | `cancelled` | Summary stored |
 | `running` | `failed` | `failed` | Reason and summary stored |

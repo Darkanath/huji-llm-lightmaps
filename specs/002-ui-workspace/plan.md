@@ -363,8 +363,9 @@ validator before dispatching it, and applies events once per animation frame.
 | Grid refused | Under the columns field | The suggested value, one click |
 | Start refused | Beside the Start trace button | Depends on the kind: confirm the grid, choose a model |
 | Trace failed, capped, connection lost | Status area | Start trace, or download what there is |
+| Cancel not accepted (no answer, or a refusal) | Beside the Cancel trace button; the trace runs on | Cancel again |
 | Download failed | Export step | Download again |
-| The backend no longer has the map (`map_not_found`) | Where the request was made | Load the map again |
+| The backend no longer has the map or the trace (`map_not_found`, `trace_not_found`) | Where the request was made: under the columns field, beside the Start or Cancel button, in the Export step | "Load the map again", one button: it sends the file the screen still holds. A cancel refused this way also ends the trace on the screen as "connection lost" |
 
 **Layout.** At or above the switch width the panel is fixed on the right. Below it the panel
 is a drawer over the map, opened from a button in the top bar; it opens by itself when a

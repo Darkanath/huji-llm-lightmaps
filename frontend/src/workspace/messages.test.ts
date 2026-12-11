@@ -44,6 +44,8 @@ import {
   feedLabel,
   itemCountLabel,
   itemIgnoredMessage,
+  loadMapAgainLabel,
+  mapMustBeLoadedAgain,
   modelsLockedMessage,
   phasePositionMessage,
   showToolCallsLabel,
@@ -51,6 +53,8 @@ import {
   toolCallMessage,
   traceCancellingMessage,
   traceIdleMessage,
+  traceNotCancelledProblem,
+  traceNotCancelledTitle,
   traceNotStartedProblem,
   traceOutcomeLabel,
   traceReasonMessage,
@@ -658,6 +662,36 @@ describe("the export (FR-054 to FR-059)", () => {
 
   it("says the same of an incomplete trace in the step's summary as in its warning", () => {
     expect(exportSummaryMessage("incomplete", false)).toBe(exportIncompleteTitle());
+  });
+
+  it("knows the two refusals after which the map must be loaded again (plan.md, \"Failures\")", () => {
+    expect(mapMustBeLoadedAgain({ kind: "map_not_found", message: "m" })).toBe(true);
+    expect(mapMustBeLoadedAgain({ kind: "trace_not_found", message: "m" })).toBe(true);
+    for (const kind of ["trace_running", "internal_error", "export_unavailable", "grid_not_confirmed", "something_new"]) {
+      expect(mapMustBeLoadedAgain({ kind, message: "m" })).toBe(false);
+    }
+    expect(mapMustBeLoadedAgain(traceNotCancelledProblem())).toBe(false);
+    expect(mapMustBeLoadedAgain(traceNotStartedProblem())).toBe(false);
+  });
+
+  it("names the recovery in both refusals, in the words of its button", () => {
+    expect(loadMapAgainLabel()).toBe("Load the map again");
+    expect(problemMessage({ kind: "map_not_found", message: "m" })).toBe(
+      "The backend no longer has this map. Load the map again.",
+    );
+    expect(problemMessage({ kind: "trace_not_found", message: "m" })).toBe(
+      "The backend no longer has this trace. Start a new trace; if that is refused too, load the map again.",
+    );
+  });
+
+  it("has a refusal of its own for a cancel that got no answer, shown as written", () => {
+    const noAnswer = traceNotCancelledProblem();
+    expect(problemMessage(noAnswer)).toBe(noAnswer.message);
+    expect(noAnswer.message).toBe(
+      "The trace could not be cancelled: the backend did not answer. The trace is still running. Check that the backend is running, then cancel again.",
+    );
+    expect(noAnswer.kind).not.toBe(traceNotStartedProblem().kind);
+    expect(traceNotCancelledTitle()).toBe("The trace was not cancelled");
   });
 
   it("says a trace is being cancelled, in its own words", () => {

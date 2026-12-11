@@ -327,6 +327,19 @@ describe("a download that succeeds", () => {
 describe("a download that fails (FR-059)", () => {
   const refused: Problem = { kind: "export_unavailable", message: "No file." };
 
+  it("refused because the backend no longer has the map says so, for the step to offer loading it again", async () => {
+    const lost: Problem = { kind: "map_not_found", message: "Gone." };
+    const context = await traced();
+    await downloadedWith(context, { outcome: "problem", problem: lost });
+    expect(context.workspace().download).toEqual({
+      status: "failed",
+      reason: problemMessage(lost),
+      loadMapAgain: true,
+    });
+    expect(context.workspace().downloaded).toBe(false);
+    expect(context.saved).toEqual([]);
+  });
+
   it.each([
     ["the backend's refusal, in the screen's words", { outcome: "problem", problem: refused } as Exported, problemMessage(refused)],
     [

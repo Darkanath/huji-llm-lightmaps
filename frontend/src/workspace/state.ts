@@ -15,10 +15,10 @@
  * answer to a confirmation of the grid is still wanted, and refuses every change of the grid
  * while a trace is running (FR-034).
  *
- * Three things are held beyond the data model's first list, because a step has to show them
+ * Four things are held beyond the data model's first list, because a step has to show them
  * (FR-065, FR-066): a proposal that could not be fetched, which is not "none"; where the
- * confirmation of the grid stands (`gridConfirmation`); and where the start of a trace
- * stands (`traceStart`).
+ * confirmation of the grid stands (`gridConfirmation`); where the start of a trace stands
+ * (`traceStart`); and a cancel that failed (`traceCancel`).
  */
 
 import type {
@@ -87,6 +87,16 @@ export type TraceStartState =
   | { readonly status: "starting" }
   | { readonly status: "refused"; readonly problem: Problem };
 
+/**
+ * A cancel that failed: nothing, or the backend's Problem or one of the screen's own for
+ * "no answer" (FR-066). That a cancel is awaited is not here: it is the trace's
+ * `cancelRequested`. Forgotten when the cancel is asked for again, when the trace ends or
+ * another starts, on a new map and on a change of the grid.
+ */
+export type TraceCancelState =
+  | { readonly status: "idle" }
+  | { readonly status: "refused"; readonly problem: Problem };
+
 /** The steps of the panel, by number. */
 export type Step = 1 | 2 | 3 | 4;
 
@@ -114,7 +124,8 @@ export type MapViewState =
 export type DownloadState =
   | { readonly status: "idle" }
   | { readonly status: "in_progress" }
-  | { readonly status: "failed"; readonly reason: string };
+  /** `loadMapAgain` is set when the backend no longer has the map: the retry is another map. */
+  | { readonly status: "failed"; readonly reason: string; readonly loadMapAgain?: true };
 
 /** An action that waits for the user's answer, with what is needed to carry it out. */
 export type PendingConfirmation =
@@ -133,6 +144,7 @@ export interface WorkspaceState {
   readonly grid: ConfirmedGrid | null;
   readonly gridConfirmation: GridConfirmationState;
   readonly traceStart: TraceStartState;
+  readonly traceCancel: TraceCancelState;
   readonly selectedModelId: string | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly showToolCalls: boolean | null;
@@ -193,10 +205,15 @@ export type WorkspaceAction =
   /** The backend's answer to "start a trace". The trace machine has been started by then. */
   | { readonly type: "trace_started" }
   | { readonly type: "trace_ended"; readonly status: EndedStatus }
+  /** "Cancel a trace" was sent. */
+  | { readonly type: "trace_cancel_requested" }
+  /** The backend refused the cancel, or gave no answer: the problem says which. */
+  | { readonly type: "trace_cancel_refused"; readonly problem: Problem }
   // The export.
   | { readonly type: "download_started" }
   | { readonly type: "download_succeeded" }
-  | { readonly type: "download_failed"; readonly reason: string }
+  /** `loadMapAgain`: the backend no longer has the map, so the same download cannot succeed. */
+  | { readonly type: "download_failed"; readonly reason: string; readonly loadMapAgain?: boolean }
   // Confirmations.
   | { readonly type: "confirmation_requested"; readonly pending: PendingConfirmation }
   /** Either answer. The controller reads what was pending before it dispatches this. */
@@ -223,6 +240,7 @@ const noProposal: ProposalState = { status: "none" };
 const failedProposal: ProposalState = { status: "failed" };
 const notConfirming: GridConfirmationState = { status: "idle" };
 const notStarting: TraceStartState = { status: "idle" };
+const notCancelling: TraceCancelState = { status: "idle" };
 const idleDownload: DownloadState = { status: "idle" };
 const fitView: MapViewState = { mode: "fit" };
 
@@ -242,6 +260,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     grid: null,
     gridConfirmation: notConfirming,
     traceStart: notStarting,
+    traceCancel: notCancelling,
     selectedModelId: null,
     showToolCalls: remembered?.showToolCalls ?? null,
     theme: remembered?.theme ?? null,
@@ -357,6 +376,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         grid: null,
         gridConfirmation: notConfirming,
         traceStart: notStarting,
+        traceCancel: notCancelling,
         openStep: 2,
         drawerOpen: true,
         downloaded: false,
@@ -405,13 +425,21 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         grid: action.grid,
         gridConfirmation: notConfirming,
         traceStart: notStarting,
+        traceCancel: notCancelling,
         downloaded: false,
         download: idleDownload,
       };
     case "grid_unconfirmed":
       return state.grid === null
         ? state
-        : { ...state, grid: null, traceStart: notStarting, downloaded: false, download: idleDownload };
+        : {
+            ...state,
+            grid: null,
+            traceStart: notStarting,
+            traceCancel: notCancelling,
+            downloaded: false,
+            download: idleDownload,
+          };
 
     case "model_selected":
       // Locked while a trace runs (FR-040).
@@ -430,7 +458,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
     case "trace_start_requested":
       return state.grid === null || state.selectedModelId === null
         ? state
-        : { ...state, traceStart: { status: "starting" } };
+        : { ...state, traceStart: { status: "starting" }, traceCancel: notCancelling };
     case "trace_start_refused":
       return { ...state, traceStart: { status: "refused", problem: action.problem } };
     case "trace_started":
@@ -438,6 +466,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       return {
         ...state,
         traceStart: notStarting,
+        traceCancel: notCancelling,
         drawerOpen: false,
         downloaded: false,
         download: idleDownload,
@@ -446,9 +475,15 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
     case "trace_ended":
       // "Downloaded" counts from here. On completion the panel opens the Export step
       // (FR-046), and the drawer with it, as the step changed on the user's behalf (FR-096).
+      // A cancel that failed is over with the trace: there is nothing left to cancel.
       return action.status === "completed"
-        ? { ...state, downloaded: false, openStep: 4, drawerOpen: true }
-        : { ...state, downloaded: false };
+        ? { ...state, traceCancel: notCancelling, downloaded: false, openStep: 4, drawerOpen: true }
+        : { ...state, traceCancel: notCancelling, downloaded: false };
+
+    case "trace_cancel_requested":
+      return state.traceCancel === notCancelling ? state : { ...state, traceCancel: notCancelling };
+    case "trace_cancel_refused":
+      return { ...state, traceCancel: { status: "refused", problem: action.problem } };
 
     case "download_started":
       return { ...state, download: { status: "in_progress" } };
@@ -459,7 +494,13 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         : state;
     case "download_failed":
       return state.download.status === "in_progress"
-        ? { ...state, download: { status: "failed", reason: action.reason } }
+        ? {
+            ...state,
+            download:
+              action.loadMapAgain === true
+                ? { status: "failed", reason: action.reason, loadMapAgain: true }
+                : { status: "failed", reason: action.reason },
+          }
         : state;
 
     case "confirmation_requested":

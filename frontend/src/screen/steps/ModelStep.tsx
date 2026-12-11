@@ -6,11 +6,14 @@ import { Checkbox } from "../../design/components/Checkbox/Checkbox";
 import { Message } from "../../design/components/Message/Message";
 import { RadioGroup, type RadioGroupProps } from "../../design/components/RadioGroup/RadioGroup";
 import {
+  loadMapAgainLabel,
+  mapMustBeLoadedAgain,
   modelsLockedMessage,
   problemMessage,
   providerWithoutKeyReason,
   showToolCallsLabel,
   startUnavailableMessage,
+  traceNotCancelledTitle,
 } from "../../workspace/messages";
 import type { StartTraceAvailability } from "../../workspace/state";
 import styles from "./ModelStep.module.css";
@@ -20,7 +23,9 @@ import styles from "./ModelStep.module.css";
  * grouped by provider, the tool-call checkbox, and Start trace, which is Cancel trace in
  * the same place while a trace runs, busy from the moment the cancel is sent until the
  * trace ends (FR-047, FR-065). After any ending it is Start trace again, which is the retry
- * (FR-050). It shows what it is given and holds no state.
+ * (FR-050). A start or a cancel that failed is said beside the button (FR-066); when the
+ * backend no longer has the map or the trace, with the map loaded again in one action.
+ * It shows what it is given and holds no state.
  *
  * Every provider, model, name, description and their order come from the settings: the
  * step has no list of its own (FR-035, SC-015). Nothing of a trace's progress or outcome
@@ -41,10 +46,14 @@ export type ModelStepProps = {
   start: StartTraceAvailability;
   /** Why the last start was refused, or null. Shown beside the button until the next start. */
   startProblem: Problem | null;
+  /** Why the last cancel failed, or null. Shown beside the button until it is asked for again. */
+  cancelProblem: Problem | null;
   onSelectModel(modelId: string): void;
   onShowToolCallsChange(show: boolean): void;
   onStart(): void;
   onCancel(): void;
+  /** Sends the map the screen holds to the backend once more. */
+  onLoadMapAgain(): void;
 };
 
 /** The one name the radios of the list share. */
@@ -83,15 +92,27 @@ export function ModelStep({
   cancelling,
   start,
   startProblem,
+  cancelProblem,
   onSelectModel,
   onShowToolCallsChange,
   onStart,
   onCancel,
+  onLoadMapAgain,
 }: ModelStepProps) {
   const lockedReasonId = useId();
   const starting = !start.available && start.reason === "start_in_flight";
   // While the start is awaited the button is busy, which says so itself.
   const unavailableReason = start.available || starting ? undefined : startUnavailableMessage(start.reason);
+  // One refusal at a time, the latest: a refused start comes after any cancel. A refused
+  // start is not shown while a trace runs: that trace did start.
+  const refusal =
+    startProblem !== null && !running
+      ? { title: "The trace was not started", problem: startProblem }
+      : cancelProblem !== null
+        ? { title: traceNotCancelledTitle(), problem: cancelProblem }
+        : null;
+  // The map cannot be loaded while a trace runs (FR-019), so it is not offered then.
+  const loadAgain = refusal !== null && !running && mapMustBeLoadedAgain(refusal.problem);
 
   return (
     <>
@@ -132,9 +153,14 @@ export function ModelStep({
             {modelsLockedMessage()}
           </p>
         ) : null}
-        {startProblem === null || running ? null : (
-          <Message tone="error" title="The trace was not started" announce="assertive">
-            {problemMessage(startProblem)}
+        {refusal === null ? null : (
+          <Message
+            tone="error"
+            title={refusal.title}
+            announce="assertive"
+            action={loadAgain ? <Button onClick={onLoadMapAgain}>{loadMapAgainLabel()}</Button> : undefined}
+          >
+            {problemMessage(refusal.problem)}
           </Message>
         )}
       </div>

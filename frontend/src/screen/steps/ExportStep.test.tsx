@@ -11,6 +11,7 @@ import {
   exportRunningMessage,
   exportSampleMessage,
   exportSummaryMessage,
+  loadMapAgainLabel,
 } from "../../workspace/messages";
 import { ExportStep, exportStepSummary, type ExportStepProps } from "./ExportStep";
 
@@ -27,6 +28,7 @@ function setup(props: Partial<ExportStepProps> = {}) {
   const handlers = {
     onDownload: vi.fn<() => void>(),
     onTraceAgain: vi.fn<() => void>(),
+    onLoadMapAgain: vi.fn<() => void>(),
   };
   const all: ExportStepProps = {
     state: "complete",
@@ -300,6 +302,20 @@ describe("ExportStep", () => {
       const alert = screen.getByRole("alert");
       expect(alert.textContent).toContain("The file went astray on its way.");
       expect(alert.getAttribute("data-tone")).toBe("error");
+    });
+
+    it("offers to load the map again, in the error itself, when the backend no longer has the map", async () => {
+      const { user, onLoadMapAgain, onDownload } = setup({ download: { ...failed, loadMapAgain: true } });
+      const again = screen.getByRole("button", { name: loadMapAgainLabel() });
+      expect(screen.getByRole("alert").contains(again)).toBe(true);
+      await user.click(again);
+      expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
+      expect(onDownload).not.toHaveBeenCalled();
+    });
+
+    it("offers no other map for any other failure: the download is tried again", () => {
+      setup({ download: failed });
+      expect(screen.queryByRole("button", { name: loadMapAgainLabel() })).toBeNull();
     });
 
     it("leaves the button there, and it asks again", async () => {

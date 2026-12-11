@@ -8,7 +8,8 @@ import type { CancelAccepted, ConfirmedGrid, MapDetails, Problem, Settings, Trac
 import type { TraceEvent } from "../contract/generated/events";
 import { itemCount, shownCounts } from "../trace/machine";
 import { createController, type ControllerDependencies } from "./controller";
-import { resultNotDownloaded } from "./state";
+import { mapMustBeLoadedAgain, traceNotCancelledProblem } from "./messages";
+import { resultNotDownloaded, startTraceAvailability } from "./state";
 
 // The trace in the controller (T083): starting, reading the stream, and what ends it. The
 // client is replaced: the test answers the start and plays the stream itself, with the
@@ -103,6 +104,10 @@ function fakeBackend() {
   const starts: { sent: TraceStart; answer: Deferred<Result<TraceStarted>> }[] = [];
   const streams: OpenedStream[] = [];
   const cancels: string[] = [];
+  /** How the next cancels are answered: accepted, unless a test says otherwise. */
+  const cancelAnswer: { next(traceId: string): Promise<Result<CancelAccepted>> } = {
+    next: (traceId) => Promise.resolve({ outcome: "ok", body: { trace_id: traceId } }),
+  };
   const settingsAnswer = deferred<Result<Settings>>();
   const mapAnswers: Deferred<Result<MapDetails>>[] = [];
   const gridAnswers: Deferred<Result<ConfirmedGrid>>[] = [];
@@ -129,7 +134,7 @@ function fakeBackend() {
     },
     cancelTrace: (traceId) => {
       cancels.push(traceId);
-      return Promise.resolve<Result<CancelAccepted>>({ outcome: "ok", body: { trace_id: traceId } });
+      return cancelAnswer.next(traceId);
     },
     openEventStream: (traceId, handlers): EventStream => {
       const stream: OpenedStream = { traceId, handlers, closed: false };
@@ -142,7 +147,7 @@ function fakeBackend() {
     },
     exportMap: unused,
   };
-  return { client, starts, streams, cancels, settingsAnswer, mapAnswers, gridAnswers };
+  return { client, starts, streams, cancels, cancelAnswer, settingsAnswer, mapAnswers, gridAnswers };
 }
 
 /** Frames the test runs itself. */
@@ -672,6 +677,182 @@ describe("cancelling", () => {
     await context.controller.cancelTrace();
     expect(context.backend.cancels).toEqual([]);
   });
+});
+
+describe("a cancel that fails (FR-066)", () => {
+  const NO_ANSWER: Result<CancelAccepted> = { outcome: "network_failure" };
+  const refusedWith = (problem: Problem): Result<CancelAccepted> => ({ outcome: "problem", problem });
+
+  /** A running trace with five events applied, and the cancels answered this way from now on. */
+  async function cancellingWith(answer: () => Promise<Result<CancelAccepted>>) {
+    const context = await prepared();
+    const stream = await running(context);
+    send(stream, COMPLETED.slice(0, 5));
+    context.frames.run();
+    context.backend.cancelAnswer.next = answer;
+    return { context, stream };
+  }
+
+  it.each([
+    ["no answer", () => Promise.resolve(NO_ANSWER), traceNotCancelledProblem()],
+    ["a client that rejects", () => Promise.reject(new Error("broken")), traceNotCancelledProblem()],
+    [
+      "a refusal",
+      () => Promise.resolve(refusedWith({ kind: "internal_error", message: "Broke." })),
+      { kind: "internal_error", message: "Broke." },
+    ],
+  ] as const)("after %s the trace is still running, the reason is held, and nothing received is lost", async (_name, answer, problem) => {
+    const { context, stream } = await cancellingWith(answer);
+    const before = context.controller.getState().trace;
+
+    await context.controller.cancelTrace();
+
+    const { trace, workspace } = context.controller.getState();
+    expect(trace).toEqual(before);
+    expect(trace.status === "running" && trace.cancelRequested).toBe(false);
+    expect(workspace.traceCancel).toEqual({ status: "refused", problem });
+    expect(stream.closed).toBe(false);
+    // The stream still speaks: the trace goes on.
+    send(stream, COMPLETED.slice(5, 6));
+    context.frames.run();
+    expect(context.controller.getState().trace.status).toBe("running");
+  });
+
+  it("can be asked for again in place, which forgets the reason while the answer is awaited", async () => {
+    const { context } = await cancellingWith(() => Promise.resolve(NO_ANSWER));
+    await context.controller.cancelTrace();
+    expect(context.controller.getState().workspace.traceCancel.status).toBe("refused");
+
+    const answer = deferred<Result<CancelAccepted>>();
+    context.backend.cancelAnswer.next = () => answer.promise;
+    const asked = context.controller.cancelTrace();
+    expect(context.backend.cancels).toEqual([TRACE_ID, TRACE_ID]);
+    const { trace, workspace } = context.controller.getState();
+    expect(trace.status === "running" && trace.cancelRequested).toBe(true);
+    expect(workspace.traceCancel).toEqual({ status: "idle" });
+
+    answer.resolve({ outcome: "ok", body: { trace_id: TRACE_ID } });
+    await asked;
+    expect(context.controller.getState().workspace.traceCancel).toEqual({ status: "idle" });
+    expect(context.controller.getState().trace.status).toBe("running");
+  });
+
+  it("is not held when the trace has ended by the time the answer arrives", async () => {
+    const answer = deferred<Result<CancelAccepted>>();
+    const { context, stream } = await cancellingWith(() => answer.promise);
+    const asked = context.controller.cancelTrace();
+    send(stream, [{ ...recorded("cancelled").at(-1), seq: 6 }]);
+    context.frames.run();
+    expect(context.controller.getState().trace.status).toBe("cancelled");
+
+    answer.resolve(NO_ANSWER);
+    await asked;
+    expect(context.controller.getState().trace.status).toBe("cancelled");
+    expect(context.controller.getState().workspace.traceCancel).toEqual({ status: "idle" });
+  });
+
+  it("is not held against the next trace when its answer arrives late", async () => {
+    const answer = deferred<Result<CancelAccepted>>();
+    const { context, stream } = await cancellingWith(() => answer.promise);
+    const asked = context.controller.cancelTrace();
+    stream.handlers.onLost();
+    context.frames.run();
+    // Nothing downloaded of the lost trace: starting again asks first.
+    void context.controller.startTrace();
+    void context.controller.answerConfirmation(true);
+    context.backend.starts.at(-1)?.answer.resolve(startedAnswer("trace-next"));
+    await settle();
+    expect(context.controller.getState().trace.status).toBe("running");
+
+    answer.resolve(NO_ANSWER);
+    await asked;
+    const { trace, workspace } = context.controller.getState();
+    expect(trace.status === "running" && trace.traceId).toBe("trace-next");
+    expect(trace.status === "running" && trace.cancelRequested).toBe(false);
+    expect(workspace.traceCancel).toEqual({ status: "idle" });
+  });
+
+  it("refused because the backend no longer has the trace ends the trace here: connection lost, everything kept", async () => {
+    const lost: Problem = { kind: "trace_not_found", message: "Gone." };
+    const { context, stream } = await cancellingWith(() => Promise.resolve(refusedWith(lost)));
+
+    await context.controller.cancelTrace();
+
+    const { trace, workspace } = context.controller.getState();
+    expect(trace.status).toBe("failed");
+    if (trace.status !== "failed") return;
+    expect(trace.reason).toEqual({ source: "connection_lost" });
+    // The five events received: one wall, and a line of reasoning and a tool call in the feed.
+    expect(trace.walls).toHaveLength(1);
+    expect(trace.feed).toHaveLength(2);
+    expect(stream.closed).toBe(true);
+    // Held for the Model step, which offers to load the map again.
+    expect(workspace.traceCancel).toEqual({ status: "refused", problem: lost });
+    // Nothing is stuck: no trace is running, so the map can be loaded and a trace started.
+    expect(startTraceAvailability(workspace, false)).toEqual({ available: true });
+  });
+
+  it("a stream lost while the cancel is awaited ends the trace as connection lost, and holds no refusal", async () => {
+    const { context, stream } = await cancellingWith(() => Promise.resolve({ outcome: "ok", body: { trace_id: TRACE_ID } }));
+    await context.controller.cancelTrace();
+    stream.handlers.onLost();
+    context.frames.run();
+    const { trace, workspace } = context.controller.getState();
+    expect(trace.status).toBe("failed");
+    expect(trace.status === "failed" && trace.reason).toEqual({ source: "connection_lost" });
+    expect(workspace.traceCancel).toEqual({ status: "idle" });
+  });
+});
+
+describe("recovering with no reload (FR-066)", () => {
+  it("after a lost stream a new trace starts on the same map and grid, with a stream of its own", async () => {
+    const context = await prepared();
+    const first = await running(context);
+    send(first, COMPLETED.slice(0, 3));
+    first.handlers.onLost();
+    context.frames.run();
+    expect(context.controller.getState().trace.status).toBe("failed");
+
+    // Nothing was placed, so nothing is asked.
+    const second = await running(context, "trace-second");
+    expect(second).not.toBe(first);
+    expect(context.backend.starts.map((start) => start.sent)).toEqual([
+      { map_id: "map-1", model_id: "m-1" },
+      { map_id: "map-1", model_id: "m-1" },
+    ]);
+    const { trace } = context.controller.getState();
+    expect(trace.status === "running" && trace.traceId).toBe("trace-second");
+    expect(trace.status === "running" && trace.feed).toEqual([]);
+  });
+
+  it.each(["map_not_found", "trace_not_found"])(
+    "after a start refused with %s, loading the map again sends the file the screen holds and clears the refusal",
+    async (kind) => {
+      const context = await prepared();
+      const problem: Problem = { kind, message: "Gone." };
+      const asked = context.controller.startTrace();
+      context.backend.starts.at(-1)?.answer.resolve({ outcome: "problem", problem });
+      await asked;
+      expect(context.controller.getState().workspace.traceStart).toEqual({ status: "refused", problem });
+      expect(mapMustBeLoadedAgain(problem)).toBe(true);
+
+      const held = context.controller.getState().workspace.map?.file;
+      if (held === undefined) throw new Error("no map is held");
+      const loading = context.controller.loadMap(held);
+      expect(context.backend.mapAnswers).toHaveLength(2);
+      context.backend.mapAnswers[1]?.resolve({ outcome: "ok", body: { ...details, map_id: "map-2" } });
+      await loading;
+
+      const { workspace, trace } = context.controller.getState();
+      expect(workspace.map?.details.map_id).toBe("map-2");
+      expect(workspace.map?.file).toBe(held);
+      expect(workspace.traceStart).toEqual({ status: "idle" });
+      expect(workspace.grid).toBeNull();
+      expect(trace.status).toBe("idle");
+      // The model chosen is still chosen.
+      expect(workspace.selectedModelId).toBe("m-1");
+    },
+  );
 });
 
 it("needs no frame source of its own in a test: events wait for the frame given", async () => {

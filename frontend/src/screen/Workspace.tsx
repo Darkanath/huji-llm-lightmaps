@@ -247,7 +247,10 @@ export function Workspace({ controller }: WorkspaceProps) {
     void controller.retrySettings();
   };
 
-  /** A file from any of the three places. What was said about the last drop is over. */
+  /**
+   * A file from any of the three places, or the file the screen already holds, sent once
+   * more when the backend no longer has the map. What was said about the last drop is over.
+   */
   const loadMap = (file: File) => {
     setInvalidDrop(null);
     void controller.loadMap(file);
@@ -412,6 +415,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     onColumnsChange={controller.setColumns}
                     onCropConsentChange={controller.setCropConsent}
                     onConfirm={() => void controller.confirmGrid()}
+                    onLoadMapAgain={() => loadMap(map.file)}
                     lockedReason={running ? gridLockedMessage() : undefined}
                   />
                 ) : step === 3 && settings.status === "loaded" && map !== null ? (
@@ -423,10 +427,12 @@ export function Workspace({ controller }: WorkspaceProps) {
                     cancelling={isRunning(trace) && trace.cancelRequested}
                     start={startTraceAvailability(workspace, workspace.traceStart.status === "starting")}
                     startProblem={workspace.traceStart.status === "refused" ? workspace.traceStart.problem : null}
+                    cancelProblem={workspace.traceCancel.status === "refused" ? workspace.traceCancel.problem : null}
                     onSelectModel={controller.selectModel}
                     onShowToolCallsChange={controller.setShowToolCalls}
                     onStart={() => void controller.startTrace()}
                     onCancel={() => void controller.cancelTrace()}
+                    onLoadMapAgain={() => loadMap(map.file)}
                   />
                 ) : step === 4 && settings.status === "loaded" && map !== null ? (
                   <ExportStep
@@ -438,6 +444,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     downloaded={workspace.downloaded}
                     onDownload={() => void controller.download()}
                     onTraceAgain={() => controller.openStep(3)}
+                    onLoadMapAgain={() => loadMap(map.file)}
                   />
                 ) : null}
               </AccordionStep>
