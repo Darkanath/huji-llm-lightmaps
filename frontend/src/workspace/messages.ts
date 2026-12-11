@@ -360,6 +360,14 @@ export function traceStartingMessage(): string {
   return "Starting the trace";
 }
 
+/**
+ * What the status area says, in place of the phase, between Cancel trace and the ending
+ * event: the trace is over only when the backend says so (FR-047, FR-065).
+ */
+export function traceCancellingMessage(): string {
+  return "Cancelling the trace";
+}
+
 /** A phase's position among the phases, from the backend's numbers (FR-041): "Step 2 of 4". */
 export function phasePositionMessage(phase: { readonly position: number; readonly total: number }): string {
   return `Step ${formatNumber(phase.position)} of ${formatNumber(phase.total)}`;

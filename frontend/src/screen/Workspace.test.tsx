@@ -41,6 +41,7 @@ import {
   problemMessage,
   startUnavailableMessage,
   tooManyFilesMessage,
+  traceCancellingMessage,
   traceIdleMessage,
   traceOutcomeLabel,
 } from "../workspace/messages";
@@ -1980,5 +1981,183 @@ describe("US4: Trace again with another model", () => {
     // Nothing was started, and nothing was lost.
     expect(drawn()).toBe(4);
     expect(startButton().getAttribute("aria-disabled")).toBeNull();
+  });
+});
+
+// --------------------------------------------------------------------
+// User Story 5: stop, fail and recover (T096)
+// --------------------------------------------------------------------
+
+/** A recorded sequence of the contract that did not complete. */
+function recordedSequence(name: "cancelled" | "failed" | "capped"): TraceEvent[] {
+  return readFileSync(join(import.meta.dirname, `../../../contracts/workspace/v1/examples/${name}.jsonl`), "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line) as TraceEvent);
+}
+
+const cancelButton = (): HTMLElement => within(panel()).getByRole("button", { name: "Cancel trace" });
+const isPlaced = (event: TraceEvent): boolean => event.type.endsWith("_placed");
+const isFeedLine = (event: TraceEvent): boolean => event.type === "reasoning" || event.type === "tool_call";
+
+/** What the user chose before the trace, as the screen states it. */
+const chosen = (): { map: string; grid: string; model: string; selected: string | undefined } => ({
+  map: stepText(1),
+  grid: stepText(2),
+  model: stepText(3),
+  selected: within(panel())
+    .getAllByRole<HTMLInputElement>("radio")
+    .find((radio) => radio.checked)?.value,
+});
+
+describe("US5, acceptance 1: cancelling a trace", () => {
+  const events = recordedSequence("cancelled");
+  const before = events.slice(0, -1);
+
+  it("sends one cancel, and shows it as awaited in the step and in the status area (FR-065)", async () => {
+    const { story, user } = await tracing();
+    story.events(before);
+    await user.click(cancelButton());
+
+    expect(story.cancels).toEqual([TRACE_ID]);
+    expect(cancelButton().getAttribute("aria-busy")).toBe("true");
+    expect(textOf(liveStatus())).toContain(traceCancellingMessage());
+    // Still running until the backend says otherwise (FR-047).
+    expect(within(statusArea()).getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
+    expect(story.streams.at(-1)?.closed).toBe(false);
+
+    await user.click(cancelButton());
+    await user.keyboard("{Enter}");
+    expect(story.cancels).toHaveLength(1);
+  });
+
+  it("when the ending arrives, states that the trace was cancelled and returns the button to Start trace", async () => {
+    const { story, user } = await tracing();
+    story.events(before);
+    await user.click(cancelButton());
+    const button = cancelButton();
+    story.events(events.slice(-1));
+
+    expect(textOf(liveStatus())).toContain(traceOutcomeLabel("cancelled"));
+    expect(textOf(liveStatus())).not.toContain(traceCancellingMessage());
+    expect(within(statusArea()).queryByRole("progressbar")).toBeNull();
+    expect(within(panel()).queryByRole("button", { name: "Cancel trace" })).toBeNull();
+    // The same button, so focus is where it was; it is ready for the next trace.
+    expect(startButton()).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(startButton().getAttribute("aria-busy")).toBeNull();
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    expect(within(panel()).getByRole("radiogroup").getAttribute("aria-disabled")).toBeNull();
+    expect(story.streams.at(-1)?.closed).toBe(true);
+  });
+
+  it("keeps everything received: the geometry, the feed and the counts (SC-008)", async () => {
+    const { story, user } = await tracing();
+    story.events(before);
+    const lines = feedLines();
+    const items = drawn();
+    expect(items).toBe(before.filter(isPlaced).length);
+    expect(lines).toHaveLength(before.filter(isFeedLine).length);
+
+    await user.click(cancelButton());
+    expect(drawn()).toBe(items);
+    expect(feedLines()).toEqual(lines);
+    story.events(events.slice(-1));
+    expect(drawn()).toBe(items);
+    expect(feedLines()).toEqual(lines);
+    expect(textOf(liveStatus())).toContain(`${items} ${itemCountLabel("walls", items)}`);
+  });
+
+  it("changes nothing else: the map, the grid, the selected model and the open step (FR-047)", async () => {
+    const { story, user } = await tracing();
+    story.events(before);
+    const was = chosen();
+    const view = viewBox();
+    await user.click(cancelButton());
+    story.events(events.slice(-1));
+
+    expect(chosen()).toEqual(was);
+    expect(was.selected).toBe("m-1");
+    expect(viewBox()).toBe(view);
+    expect(drawing("crypt.png")).not.toBeNull();
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    expect(story.controller.getState().workspace.grid).not.toBeNull();
+  });
+
+  it("takes whatever ending the backend sends: a trace that completed first is complete (CR-003)", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, -1));
+    await user.click(cancelButton());
+    story.events(recordedEvents.slice(-1));
+    expect(textOf(liveStatus())).toContain(traceOutcomeLabel("completed"));
+    expect(textOf(liveStatus())).not.toContain(traceCancellingMessage());
+  });
+});
+
+describe.each(["failed", "capped"] as const)("US5, acceptance 2 and 3: a trace that ends as %s", (name) => {
+  const events = recordedSequence(name);
+  const reason = (events.at(-1) as { reason: string }).reason;
+
+  it("shows the outcome and the backend's reason in the status area (FR-048)", async () => {
+    const { story } = await tracing();
+    story.events(events);
+    expect(textOf(liveStatus())).toContain(traceOutcomeLabel(name));
+    expect(textOf(liveStatus())).toContain(reason);
+    expect(within(statusArea()).queryByRole("progressbar")).toBeNull();
+    // Said where it happened, beneath the map, and not as a refusal in the panel.
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the geometry and the feed", async () => {
+    const { story } = await tracing();
+    story.events(events.slice(0, -1));
+    const lines = feedLines();
+    const items = drawn();
+    expect(items).toBeGreaterThan(0);
+    story.events(events.slice(-1));
+    expect(drawn()).toBe(items);
+    expect(feedLines()).toEqual(lines);
+  });
+
+  it("leaves the map, the grid and the selected model as they were, with no reload (acceptance 6)", async () => {
+    const { story } = await tracing();
+    story.events(events.slice(0, -1));
+    const was = chosen();
+    story.events(events.slice(-1));
+    expect(chosen()).toEqual(was);
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    expect(story.sent).toHaveLength(1);
+  });
+
+  it("has Start trace available as the retry: it asks first, the result not being downloaded (FR-050, FR-051)", async () => {
+    const { story, user } = await tracing();
+    story.events(events);
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    expect(within(panel()).getByRole("radiogroup").getAttribute("aria-disabled")).toBeNull();
+
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(true);
+    expect(story.starts).toHaveLength(1);
+    await user.click(within(dialog()).getByRole("button", { name: "Start a new trace" }));
+    expect(story.starts).toEqual([
+      { map_id: "map-of-crypt.png", model_id: "m-1" },
+      { map_id: "map-of-crypt.png", model_id: "m-1" },
+    ]);
+  });
+});
+
+describe("US5: retrying a stopped trace that placed nothing", () => {
+  it.each(["cancelled", "failed", "capped"] as const)("after %s, starts again at once, with no question", async (name) => {
+    const { story, user } = await tracing();
+    const sequence = recordedSequence(name);
+    const first = sequence[0] as TraceEvent;
+    const last = { ...(sequence.at(-1) as TraceEvent), seq: 2, counts: { walls: 0, portals: 0, lights: 0 } };
+    story.events([first, last]);
+    expect(textOf(liveStatus())).toContain(traceOutcomeLabel(name));
+    expect(drawn()).toBe(0);
+
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(false);
+    expect(story.starts).toHaveLength(2);
   });
 });

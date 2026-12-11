@@ -420,6 +420,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     selectedModelId={workspace.selectedModelId}
                     showToolCalls={workspace.showToolCalls ?? true}
                     running={running}
+                    cancelling={isRunning(trace) && trace.cancelRequested}
                     start={startTraceAvailability(workspace, workspace.traceStart.status === "starting")}
                     startProblem={workspace.traceStart.status === "refused" ? workspace.traceStart.problem : null}
                     onSelectModel={controller.selectModel}

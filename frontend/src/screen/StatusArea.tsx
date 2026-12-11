@@ -7,6 +7,7 @@ import {
   phasePositionMessage,
   statusListBreak,
   statusPhraseBreak,
+  traceCancellingMessage,
   traceIdleMessage,
   traceOutcomeLabel,
   traceReasonMessage,
@@ -49,12 +50,21 @@ function Break({ list = false }: { list?: boolean }) {
   return <span className="visually-hidden">{list ? statusListBreak() : statusPhraseBreak()}</span>;
 }
 
-/** The phase by name, its position among the phases, and the model in use (FR-041). */
+/**
+ * The phase by name, its position among the phases, and the model in use (FR-041). Once a
+ * cancel was asked for, that the trace is being cancelled stands where the phase's name
+ * was, until the ending event arrives (FR-047, FR-065).
+ */
 function Running({ trace }: { trace: RunningTrace }) {
   const { phase } = trace;
+  const doing = trace.cancelRequested
+    ? traceCancellingMessage()
+    : phase === null
+      ? traceStartingMessage()
+      : phase.name;
   return (
     <span className={styles.phase}>
-      <strong className={styles.phaseName}>{phase === null ? traceStartingMessage() : phase.name}</strong>
+      <strong className={styles.phaseName}>{doing}</strong>
       <Break />
       <span className={styles.detail}>
         {[phase === null ? null : phasePositionMessage(phase), trace.model.name]
@@ -102,9 +112,10 @@ function Ended({ trace }: { trace: EndedTrace }) {
 }
 
 /**
- * The status area (FR-005, FR-041 to FR-046): which phase a running trace is in and how far
- * it has come; how an ended one ended, what it placed, how long it took and what it cost;
- * and beneath, the thinking feed. It renders from the trace state and holds nothing itself.
+ * The status area (FR-005, FR-041 to FR-049): which phase a running trace is in and how far
+ * it has come; how an ended one ended (complete, cancelled, failed or stopped at the budget
+ * cap), why when the backend says why, what it placed, and how long it took and what it
+ * cost where those are reported; and beneath, the thinking feed. It renders from the trace state and holds nothing itself.
  *
  * The phase, the outcome and the reason are one live region, there from the start, so each
  * change of them is announced (FR-069). The bar and the feed are outside it: a feed line is

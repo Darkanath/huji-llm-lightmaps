@@ -62,6 +62,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
     selectedModelId: null,
     showToolCalls: true,
     running: false,
+    cancelling: false,
     start: AVAILABLE,
     startProblem: null,
     ...handlers,
@@ -284,6 +285,54 @@ describe("ModelStep", () => {
     it("shows no refusal of an earlier start", () => {
       setup({ running: true, startProblem: { kind: "model_unknown", message: "m" } });
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("while a cancel is awaited (FR-047, FR-065)", () => {
+    it("shows Cancel trace as busy: the request was sent, and the trace ends when the backend says so", () => {
+      setup({ running: true, cancelling: true, selectedModelId: "sh-swift" });
+      const cancel = screen.getByRole("button", { name: "Cancel trace" });
+      expect(cancel.getAttribute("aria-busy")).toBe("true");
+      expect(screen.queryByRole("button", { name: /start trace/i })).toBeNull();
+    });
+
+    it("asks for nothing more, however often the button is pressed", async () => {
+      const { user, onCancel, onStart } = setup({ running: true, cancelling: true, selectedModelId: "sh-swift" });
+      await user.click(screen.getByRole("button", { name: "Cancel trace" }));
+      screen.getByRole("button", { name: "Cancel trace" }).focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard(" ");
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it("is the same button throughout, so focus stays on it from Cancel trace to Start trace", () => {
+      const { rerender, props } = setup({ running: true, selectedModelId: "sh-swift" });
+      const button = screen.getByRole("button", { name: "Cancel trace" });
+      button.focus();
+
+      rerender(<ModelStep {...props} cancelling />);
+      expect(screen.getByRole("button", { name: "Cancel trace" })).toBe(button);
+      expect(document.activeElement).toBe(button);
+
+      // The ending event arrived: the trace is over, and the button starts the next one.
+      rerender(<ModelStep {...props} running={false} cancelling={false} />);
+      expect(startButton()).toBe(button);
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute("aria-busy")).toBeNull();
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("keeps the list locked, and the tool-call checkbox usable", async () => {
+      const { user, onShowToolCallsChange } = setup({ running: true, cancelling: true, selectedModelId: "sh-swift" });
+      expect(screen.getByRole("radiogroup").getAttribute("aria-disabled")).toBe("true");
+      await user.click(screen.getByRole("checkbox"));
+      expect(onShowToolCallsChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not busy when no trace is running, whatever it is told", () => {
+      setup({ running: false, cancelling: true, selectedModelId: "sh-swift" });
+      expect(startButton().getAttribute("aria-busy")).toBeNull();
     });
   });
 

@@ -18,7 +18,9 @@ import styles from "./ModelStep.module.css";
 /*
  * The body of the Model step (FR-035 to FR-040): the models as one single-choice list
  * grouped by provider, the tool-call checkbox, and Start trace, which is Cancel trace in
- * the same place while a trace runs. It shows what it is given and holds no state.
+ * the same place while a trace runs, busy from the moment the cancel is sent until the
+ * trace ends (FR-047, FR-065). After any ending it is Start trace again, which is the retry
+ * (FR-050). It shows what it is given and holds no state.
  *
  * Every provider, model, name, description and their order come from the settings: the
  * step has no list of its own (FR-035, SC-015). Nothing of a trace's progress or outcome
@@ -33,6 +35,8 @@ export type ModelStepProps = {
   showToolCalls: boolean;
   /** A trace is running: the button cancels it and the list is locked (FR-040). */
   running: boolean;
+  /** The cancel was sent and the trace has not ended yet: Cancel trace is busy. */
+  cancelling: boolean;
   /** Whether Start trace is available, and otherwise why not (FR-039). */
   start: StartTraceAvailability;
   /** Why the last start was refused, or null. Shown beside the button until the next start. */
@@ -76,6 +80,7 @@ export function ModelStep({
   selectedModelId,
   showToolCalls,
   running,
+  cancelling,
   start,
   startProblem,
   onSelectModel,
@@ -107,7 +112,7 @@ export function ModelStep({
       <div className={styles.action}>
         {/* One button in one place: what it says and does changes, and focus stays on it. */}
         {running ? (
-          <Button key="trace" variant="outline" className={styles.button} onClick={onCancel}>
+          <Button key="trace" variant="outline" className={styles.button} busy={cancelling} onClick={onCancel}>
             Cancel trace
           </Button>
         ) : (

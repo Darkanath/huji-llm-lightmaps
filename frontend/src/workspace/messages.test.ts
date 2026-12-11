@@ -47,6 +47,7 @@ import {
   showToolCallsLabel,
   startUnavailableMessage,
   toolCallMessage,
+  traceCancellingMessage,
   traceIdleMessage,
   traceNotStartedProblem,
   traceOutcomeLabel,
@@ -640,6 +641,11 @@ describe("the export (FR-054 to FR-059)", () => {
   it("says nothing of a failed download where there is no download to speak of", () => {
     expect(exportSummaryMessage("nothing_to_export", true, true)).toBe(exportSummaryMessage("nothing_to_export", false));
     expect(exportSummaryMessage("running", true, true)).toBe(exportSummaryMessage("running", false));
+  });
+
+  it("says a trace is being cancelled, in its own words", () => {
+    expect(traceCancellingMessage()).toBe("Cancelling the trace");
+    expect(traceCancellingMessage()).not.toBe(traceStartingMessage());
   });
 
   it("has its own sentences for a file that did not arrive and one that could not be saved (FR-059)", () => {

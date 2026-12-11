@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TraceEvent } from "../contract/generated/events";
 import { idleTrace, itemCount, reduceTraceBatch, type TraceInput, type TraceState } from "../trace/machine";
-import { connectionLostMessage } from "../workspace/messages";
+import { connectionLostMessage, traceCancellingMessage, traceOutcomeLabel } from "../workspace/messages";
 import { StatusArea } from "./StatusArea";
 
 // The status area (T081) renders from the trace state alone. The states are made by putting
@@ -131,6 +131,12 @@ describe("StatusArea", () => {
       expect(text(after(COMPLETED, 4))).toBe("Tracing walls. Step 2 of 3 · The Chosen Model");
     });
 
+    it("while a cancel is awaited", () => {
+      expect(text(after(COMPLETED, 4, { kind: "cancel_requested" }))).toBe(
+        "Cancelling the trace. Step 2 of 3 · The Chosen Model",
+      );
+    });
+
     it("completed", () => {
       expect(text(after(COMPLETED))).toBe(
         "Trace complete. 2 wall segments, 1 portal, 1 light source. Example Model · 28.4 s · $0.42",
@@ -251,6 +257,126 @@ describe("StatusArea", () => {
         return found;
       });
       expect(new Set(tones).size).toBe(4);
+    });
+  });
+
+  // The three ways a trace stops short, from the contract's recorded sequences (T096).
+  describe("a trace that was stopped: cancelled, failed, capped (FR-047 to FR-049)", () => {
+    const STOPPED = [
+      { name: "cancelled", tone: "neutral", reason: null },
+      { name: "failed", tone: "error", reason: "The model provider stopped answering." },
+      { name: "capped", tone: "warning", reason: "The budget for one trace was reached." },
+    ] as const;
+
+    /** The ending event of a recorded sequence, with some of its fields replaced. */
+    function endingWith(name: string, changes: object): TraceEvent[] {
+      const events = recorded(name);
+      const last = events.at(-1);
+      if (last === undefined) throw new Error(`${name}.jsonl is empty`);
+      return [...events.slice(0, -1), { ...last, ...changes } as TraceEvent];
+    }
+
+    it.each(STOPPED)("$name has its own badge, in words and with a mark, not colour alone", ({ name, tone }) => {
+      show(after(recorded(name)));
+      const badge = status().querySelector("[data-tone]");
+      expect(badge?.getAttribute("data-tone")).toBe(tone);
+      expect(badge?.textContent).toBe(traceOutcomeLabel(name));
+      expect(badge?.querySelector("svg")).not.toBeNull();
+    });
+
+    it.each(STOPPED)("$name shows the reason the backend gave, in its words, or none (FR-048)", ({ name, reason }) => {
+      const { container } = show(after(recorded(name)));
+      const shown = container.querySelector("output > :not(:first-child):not(.visually-hidden)");
+      if (reason === null) {
+        expect(shown).toBeNull();
+        expect(status().textContent).not.toContain("stopped answering");
+      } else {
+        expect(shown?.textContent).toBe(reason);
+      }
+    });
+
+    it("shows whatever reason the backend sends: the screen has none of its own for these", () => {
+      show(after(endingWith("failed", { reason_kind: "something_new", reason: "The oracle fell silent." })));
+      expect(status().textContent).toContain("The oracle fell silent.");
+      expect(status().textContent).not.toContain("something_new");
+    });
+
+    it.each(STOPPED)("$name shows the counts of what was placed (FR-049)", ({ name }) => {
+      const events = recorded(name);
+      const counts = (events.at(-1) as { counts: { walls: number; portals: number; lights: number } }).counts;
+      show(after(events));
+      const shown = [...(status().textContent ?? "").matchAll(/(\d+) (?:wall segment|portal|light source)/g)].map(
+        (match) => Number(match[1]),
+      );
+      expect(shown).toEqual([counts.walls, counts.portals, counts.lights]);
+    });
+
+    it("shows the elapsed time and the cost where the backend reports them", () => {
+      show(after(recorded("failed")));
+      expect(status().textContent).toContain("The Chosen Model · 11.2 s · $0.17");
+    });
+
+    it("shows neither where it reports neither: the recorded cancel", () => {
+      show(after(recorded("cancelled")));
+      const text = status().textContent ?? "";
+      expect(text).toContain("The Chosen Model");
+      expect(text).not.toContain("$");
+      expect(text).not.toMatch(/\d s\b/);
+      expect(text).not.toContain("·");
+    });
+
+    it("shows the one that is reported without the other", () => {
+      const timed = show(after(endingWith("cancelled", { elapsed_seconds: 7.5 })));
+      expect(status().textContent).toContain("The Chosen Model · 7.5 s");
+      expect(status().textContent).not.toContain("$");
+      timed.unmount();
+
+      show(after(endingWith("failed", { elapsed_seconds: null })));
+      expect(status().textContent).toContain("The Chosen Model · $0.17");
+    });
+
+    it.each(STOPPED)("$name keeps the feed, and shows no progress bar", ({ name }) => {
+      const events = recorded(name);
+      const lines = events.filter((event) => event.type === "reasoning" || event.type === "tool_call").length;
+      expect(lines).toBeGreaterThan(0);
+      show(after(events));
+      expect(feedLines()).toHaveLength(lines);
+      expect(screen.queryByRole("progressbar")).toBeNull();
+    });
+  });
+
+  describe("while a cancel is awaited (FR-065)", () => {
+    const cancelling = (): TraceState => after(COMPLETED, 6, { kind: "cancel_requested" });
+
+    it("says the trace is being cancelled, where the phase was, with the model", () => {
+      show(cancelling());
+      const text = status().textContent ?? "";
+      expect(text).toContain(traceCancellingMessage());
+      expect(text).toContain("The Chosen Model");
+      expect(text).not.toContain("Tracing walls");
+    });
+
+    it("is still running: the bar is there, the feed is kept, and no outcome is shown", () => {
+      show(cancelling());
+      expect(screen.getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
+      expect(feedLines().length).toBeGreaterThan(0);
+      expect(status().querySelector("[data-tone]")).toBeNull();
+      expect(status().textContent).not.toContain(traceOutcomeLabel("cancelled"));
+    });
+
+    it("is announced: the sentence is in the live region", () => {
+      const view = show(after(COMPLETED, 6));
+      const region = status();
+      view.rerender(<StatusArea trace={cancelling()} showToolCalls />);
+      expect(status()).toBe(region);
+      expect(region.textContent).toContain(traceCancellingMessage());
+    });
+
+    it("gives way to the outcome when the ending event arrives", () => {
+      const events = recorded("cancelled");
+      show(after(events.slice(0, -1), undefined, { kind: "cancel_requested" }, { kind: "event", event: events.at(-1) as TraceEvent }));
+      expect(status().textContent).toContain(traceOutcomeLabel("cancelled"));
+      expect(status().textContent).not.toContain(traceCancellingMessage());
     });
   });
 
