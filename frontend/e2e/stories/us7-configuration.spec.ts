@@ -8,7 +8,9 @@
 // log that names the file and the setting (FR-087).
 //
 // These tests recreate the stand-in, so they run one after another, and each puts back the
-// configuration the runner started it with (scripts/e2e.mjs), whatever happened.
+// configuration the runner started it with (scripts/e2e.mjs), whatever happened. What they
+// show does not depend on width or theme and a restart is slow, so they are tagged to run
+// in one project only, 1280 px dark (playwright.config.ts).
 import { execFileSync } from "node:child_process";
 
 import type { Page } from "@playwright/test";
@@ -32,6 +34,8 @@ import {
 test.describe.configure({ mode: "serial" });
 
 const BYTES_PER_MEGABYTE = 1_048_576;
+/** Runs these in one project only: see playwright.config.ts. */
+const ONE_PROJECT = { tag: "@one-project" };
 /** The scenario these tests run under: they carry no tag, so it is the runner's default. */
 const SCENARIO = "success";
 /** Recreating the stand-in and its health check take longer than a test usually may. */
@@ -67,7 +71,7 @@ function frontendContainer(): { id: string; image: string; startedAt: string } {
 const rejectionNotice = (page: Page) =>
   dropZone(page).getByRole("status").filter({ hasText: "This image was not loaded" });
 
-test("with the largest file size changed in the configuration and the stand-in restarted, the drop zone and the size rejection both state the new value, and nothing was rebuilt", async ({
+test("with the largest file size changed in the configuration and the stand-in restarted, the drop zone and the size rejection both state the new value, and nothing was rebuilt", ONE_PROJECT, async ({
   page,
 }) => {
   test.setTimeout(RESTART_MS);
@@ -149,7 +153,7 @@ const UNUSABLE = [
 ] as const;
 
 for (const { what, change, names } of UNUSABLE) {
-  test(`with ${what} in the configuration the stand-in stops at startup, and its log names the file and the setting`, async () => {
+  test(`with ${what} in the configuration the stand-in stops at startup, and its log names the file and the setting`, ONE_PROJECT, async () => {
     test.setTimeout(RESTART_MS);
     const copy = writeConfiguration(SCENARIO, { name: "us7-unusable", changes: [change] });
 

@@ -12,6 +12,14 @@ const baseURL = process.env["E2E_BASE_URL"] ?? "http://localhost:8080";
 /** The scenario the runner started the stand-in with; it names this run's output folders. */
 const scenario = process.env["E2E_SCENARIO"] ?? "success";
 
+/**
+ * The one special case: a test tagged with this runs in the first project only. It is for
+ * tests of what does not depend on width or theme and is slow, as those that restart the
+ * stand-in are (e2e/stories/us7-configuration.spec.ts).
+ */
+const ONE_PROJECT_TAG = "@one-project";
+const ONE_PROJECT = { width: 1280, theme: "dark" } as const;
+
 /** The height of the window; the widths are the two of the plan. */
 const HEIGHT = 800;
 
@@ -23,6 +31,7 @@ function project(width: number, theme: Theme): Project {
   const remembered: Preferences = { lastModelId: null, showToolCalls: null, theme };
   return {
     name: `${width}-${theme}`,
+    ...(width === ONE_PROJECT.width && theme === ONE_PROJECT.theme ? {} : { grepInvert: new RegExp(ONE_PROJECT_TAG) }),
     use: {
       ...devices["Desktop Chrome"],
       viewport: { width, height: HEIGHT },

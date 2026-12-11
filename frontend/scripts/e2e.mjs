@@ -14,6 +14,9 @@
 // `tag` option; a describe block can carry the tag for all its tests. A test with no such
 // tag runs under "success". The scenarios run are the ones some test file names.
 //
+// A test tagged `@one-project` runs at 1280 px in the dark theme only: playwright.config.ts
+// leaves it out of the other three projects, so nothing here treats it differently.
+//
 // The images are never built here unless `--build` is given: after a change to the screen or
 // to the stand-in, pass it once (or run `docker compose build standin frontend`). The
 // frontend is started if it is not running. No other service is touched. At the end, passed
