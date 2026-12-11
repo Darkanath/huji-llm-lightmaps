@@ -7,12 +7,28 @@ import type { Problem, Settings } from "../contract/generated/api";
 import {
   KNOWN_KINDS,
   acceptedImagesMessage,
+  confirmUnavailableMessage,
   connectionLostMessage,
+  cropConsentLabel,
+  cropOfferMessage,
+  exactFitLabel,
+  exactFitsHeading,
+  gridChangeNote,
+  gridConfirmedMessage,
+  gridFillsImageMessage,
+  gridLockedMessage,
+  gridRefusalMessage,
+  gridSummaryMessage,
   mapLockedMessage,
   mapNotSentProblem,
+  noProposalMessage,
   notAFileMessage,
   problemMessage,
+  proposalFailedMessage,
+  proposalSourceExplanation,
+  proposalWaitingMessage,
   tooManyFilesMessage,
+  columnsSuggestionLabel,
 } from "./messages";
 
 const BACKEND_TEXT = "TEXT WRITTEN BY THE BACKEND";
@@ -290,5 +306,151 @@ describe("a map that could not be sent (FR-066)", () => {
     );
     // Shown through the same function as a refusal, it reads as written.
     expect(problemMessage(notSent, { fileName: "cellar.png" })).toBe(notSent.message);
+  });
+});
+
+// The Grid step (T071): every sentence it shows is built here.
+
+describe("the grid proposal (FR-020)", () => {
+  it("explains each source in one line", () => {
+    expect(proposalSourceExplanation("detected")).toBe("from visible grid lines");
+    expect(proposalSourceExplanation("estimated")).toBe("the image shows no grid, so this is a guess to check");
+  });
+
+  it("says that a proposal is awaited, that there is none, and that it could not be fetched", () => {
+    expect(proposalWaitingMessage()).toBe("Looking for a grid in the image");
+    expect(noProposalMessage()).toBe("No proposal available. Enter the number of columns yourself.");
+    expect(proposalFailedMessage()).toBe(
+      "The grid proposal could not be fetched. Enter the number of columns yourself.",
+    );
+  });
+});
+
+describe("a grid in one line (FR-003)", () => {
+  const grid = { columns: 40, rows: 30, cell_size_px: 70 };
+
+  it("is the columns by the rows, the cell size, and whether it is confirmed", () => {
+    expect(gridSummaryMessage(grid, true)).toBe("40 × 30 · 70 px · confirmed");
+    expect(gridSummaryMessage(grid, false)).toBe("40 × 30 · 70 px · not confirmed");
+    expect(gridSummaryMessage({ columns: 1200, rows: 1000, cell_size_px: 4 }, false)).toBe(
+      "1,200 × 1,000 · 4 px · not confirmed",
+    );
+  });
+
+  it("says only that nothing is confirmed when there is no grid to state", () => {
+    expect(gridSummaryMessage(null, false)).toBe("Not confirmed");
+  });
+});
+
+describe("exact fits (FR-025)", () => {
+  it("names the pairs and heads them", () => {
+    expect(exactFitsHeading()).toBe("Sizes that fit this image exactly");
+    expect(exactFitLabel(40, 30)).toBe("40 × 30");
+    expect(exactFitLabel(1400, 1050)).toBe("1,400 × 1,050");
+  });
+
+  it("says that a grid fills the image exactly", () => {
+    expect(gridFillsImageMessage()).toBe("This grid fills the image exactly. No cropping is needed.");
+  });
+});
+
+describe("the crop offer (FR-026)", () => {
+  const offer = (crop_right_px: number, crop_bottom_px: number) =>
+    cropOfferMessage({ columns: 30, rows: 22, cell_size_px: 66, crop_right_px, crop_bottom_px });
+
+  it("states the pixels removed from each edge, in the words of the specification, and the size left", () => {
+    expect(offer(20, 48)).toBe(
+      "This grid does not fill the image. Confirming it removes 20 pixels from the right edge and 48 pixels from the bottom edge, leaving an image of 1,980 × 1,452 px. Your file is not changed.",
+    );
+  });
+
+  it("names only the edge that loses pixels when the other loses none", () => {
+    expect(offer(20, 0)).toContain("removes 20 pixels from the right edge, leaving");
+    expect(offer(20, 0)).not.toContain("bottom");
+    expect(offer(0, 48)).toContain("removes 48 pixels from the bottom edge, leaving");
+    expect(offer(0, 48)).not.toContain("right");
+  });
+
+  it("writes one pixel in the singular", () => {
+    expect(offer(14, 1)).toContain("14 pixels from the right edge and 1 pixel from the bottom edge");
+  });
+
+  it("labels the consent", () => {
+    expect(cropConsentLabel()).toBe("Crop the image to fit this grid");
+  });
+});
+
+describe("a number of columns the screen refuses itself (FR-023, FR-024)", () => {
+  it("states the permitted range, from the configured maximum (SC-004)", () => {
+    expect(gridRefusalMessage({ usable: false, kind: "columns_out_of_range" }, 200)).toBe(
+      "Enter a whole number of columns from 1 to 200.",
+    );
+    expect(gridRefusalMessage({ usable: false, kind: "columns_out_of_range" }, 1200)).toBe(
+      "Enter a whole number of columns from 1 to 1,200.",
+    );
+  });
+
+  it("says the other reasons as a refusal of the backend would", () => {
+    expect(gridRefusalMessage({ usable: false, kind: "cell_too_small" }, 200)).toBe(
+      problemMessage(problem("cell_too_small")),
+    );
+    expect(gridRefusalMessage({ usable: false, kind: "no_complete_row" }, 200)).toBe(
+      problemMessage(problem("no_complete_row")),
+    );
+    expect(gridRefusalMessage({ usable: false, kind: "crop_too_large", nearest_columns: 58 }, 200)).toBe(
+      "This number of columns would cut a whole cell or more off an edge of the image. The nearest that fits is 58 columns.",
+    );
+    expect(gridRefusalMessage({ usable: false, kind: "crop_too_large", nearest_columns: null }, 200)).toBe(
+      problemMessage(problem("crop_too_large")),
+    );
+  });
+
+  it("labels the one-click suggestion", () => {
+    expect(columnsSuggestionLabel(58)).toBe("Use 58");
+    expect(columnsSuggestionLabel(1024)).toBe("Use 1,024");
+  });
+});
+
+describe("confirming a grid (FR-030, FR-033, FR-034)", () => {
+  it("says why the grid cannot be confirmed yet", () => {
+    expect(confirmUnavailableMessage("no_columns")).toBe("Enter a number of columns first.");
+    expect(confirmUnavailableMessage("refused")).toBe("Enter a number of columns that can be used first.");
+    expect(confirmUnavailableMessage("consent_needed")).toBe("Tick the box above to accept the crop first.");
+  });
+
+  it("states a confirmed grid, and the cropped size when it was cropped", () => {
+    const grid = {
+      columns: 40,
+      rows: 30,
+      cell_size_px: 70,
+      crop_right_px: 0,
+      crop_bottom_px: 0,
+      working_width_px: 2800,
+      working_height_px: 2100,
+      working_image_url: null,
+    };
+    expect(gridConfirmedMessage(grid)).toBe("40 × 30 cells of 70 px.");
+    expect(
+      gridConfirmedMessage({
+        ...grid,
+        columns: 30,
+        rows: 22,
+        cell_size_px: 66,
+        crop_right_px: 20,
+        crop_bottom_px: 48,
+        working_width_px: 1980,
+        working_height_px: 1452,
+        working_image_url: "/working.png",
+      }),
+    ).toBe("30 × 22 cells of 66 px. The image was cropped to 1,980 × 1,452 px; your file is not changed.");
+  });
+
+  it("says what changing a confirmed grid does, and why it cannot be changed during a trace", () => {
+    expect(gridChangeNote()).toBe(
+      "Changing a confirmed grid clears the trace, since wall positions depend on it.",
+    );
+    expect(gridLockedMessage()).toBe(
+      "The grid cannot be changed while a trace is running. Cancel the trace first, or wait for it to end.",
+    );
   });
 });

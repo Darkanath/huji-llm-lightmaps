@@ -1,0 +1,101 @@
+/*
+ * The body of the Grid step (research R16: a badge with its line, value lines in the raised
+ * colour with the label left and the value right in bold, suggestions as a row of pills, a
+ * primary button, a faint note beneath). The blocks are spaced by the step body. Tokens only.
+ */
+
+.lines {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The suggestions as a group with its name, without the frame a group has of itself. */
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+}
+
+/* A badge and the words that go with it, on one line that wraps. */
+.proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.text,
+.note,
+.heading {
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  color: var(--color-text-muted);
+}
+
+.note,
+.heading {
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+}
+
+/* Read-only lines: what the number of columns gives, not something to set (FR-021). */
+.values {
+  display: grid;
+  gap: var(--size-row-gap);
+  margin: 0;
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-row-height);
+  padding-inline: var(--size-row-padding-inline);
+  border-radius: var(--radius-md);
+  background-color: var(--color-raised);
+}
+
+.value dt {
+  color: var(--color-text-muted);
+}
+
+.value dd {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.fits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A pill that cannot be chosen now: the same look as any unavailable button. Its reason is
+   said once, beneath the row. */
+.fits .lockedFit {
+  border-style: dashed;
+  border-color: var(--color-border-control);
+  background-color: transparent;
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+
+/* A button keeps its own width; its reason, when it has one, goes beneath it. */
+.own {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
