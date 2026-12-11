@@ -38,8 +38,9 @@ RUN useradd --uid 10001 --user-group --no-create-home standin
 ENV PATH=/app/.venv/bin:$PATH
 USER standin
 
-# Fail the build if the installed package, its application or its scenario folder is missing.
-RUN python -c "import standin, standin.app; from standin.cli import SCENARIOS_DIR; assert any(SCENARIOS_DIR.glob('*.json')), SCENARIOS_DIR; print('standin', standin.__version__, 'scenarios', SCENARIOS_DIR)"
+# Fail the build if the installed package, its application, its scenario folder or the sample
+# download is missing.
+RUN python -c "import standin, standin.app; from standin.cli import SCENARIOS_DIR; from standin.app import SAMPLE_FILE; assert any(SCENARIOS_DIR.glob('*.json')), SCENARIOS_DIR; assert SAMPLE_FILE.is_file(), SAMPLE_FILE; print('standin', standin.__version__, 'scenarios', SCENARIOS_DIR, 'sample', SAMPLE_FILE)"
 
 EXPOSE 8000
 

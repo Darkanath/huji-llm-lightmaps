@@ -16,6 +16,11 @@ One line is logged per request: the method, the path, the status code and the ti
 The query, the headers and the bodies are never logged. One more is logged when a trace
 ends, with how it ended.
 
+The export is one fixed sample file, the same bytes for every map (FR-092). It is read from
+``fixtures/sample.dd2vtt`` at each request and never checked here: the toolbox's test suite
+checks it with the toolbox's own validation, and the stand-in imports nothing of the toolbox.
+A sample that cannot be read is ``export_unavailable``, never some other file (CR-009).
+
 A trace's stream is the scenario player's events, one server-sent event each. The stream is
 opened by a dependency, so that a refusal is answered before the stream begins; the same
 dependency ends the trace when the request is over without an ending event, which is how
@@ -26,7 +31,9 @@ import logging
 import time
 from collections.abc import AsyncGenerator, AsyncIterable
 from http import HTTPStatus
+from pathlib import Path
 from typing import Annotated, Final
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -63,6 +70,13 @@ CONTRACT_VERSION: Final = "1.0.0"
 """``info.version`` of the contract's ``openapi.json``, which a contract test compares."""
 API: Final = "/api/v1"
 """Where every address of the contract starts."""
+
+SAMPLE_FILE: Final = Path(__file__).resolve().parents[2] / "fixtures" / "sample.dd2vtt"
+"""The one file every export gives, in a checkout and in the image: the package is installed
+editable, so it runs from ``src`` beside ``fixtures``. Made by ``scripts/make_sample.sh``."""
+EXPORT_EXTENSION: Final = ".dd2vtt"
+"""How the name of an exported file ends, in place of the map's own extension."""
+COMPLETENESS_HEADER: Final = "Lightmaps-Export-Completeness"
 
 log = logging.getLogger("standin.requests")
 trace_log = logging.getLogger("standin.traces")
@@ -126,10 +140,42 @@ def session_of(app: FastAPI) -> Session:
     return session
 
 
-def create_app(startup: Startup, clock: Clock | None = None) -> FastAPI:
+def export_file_name(map_file_name: str) -> str:
+    """The exported file's name: the map's without its extension, then ``.dd2vtt``.
+
+    The extension is what follows the last dot. A name with no dot, or whose only dot is its
+    first character, has none and is kept whole.
+    """
+    stem, dot, _ = map_file_name.rpartition(".")
+    return (stem if dot and stem else map_file_name) + EXPORT_EXTENSION
+
+
+def attachment(file_name: str) -> str:
+    """A ``Content-Disposition`` that names the file to save (RFC 6266).
+
+    A header is plain ASCII. ``filename`` carries the name with every other character, and
+    the two a quoted string cannot hold as they are, replaced by an underscore; when that
+    changed anything, ``filename*`` carries the name itself, percent-encoded (RFC 8187), and
+    a browser reads that one.
+    """
+    plain = "".join(
+        character if character.isascii() and character.isprintable() else "_"
+        for character in file_name
+    )
+    fallback = plain.replace("\\", "_").replace('"', "_")
+    disposition = f'attachment; filename="{fallback}"'
+    if fallback != file_name:
+        disposition += f"; filename*=UTF-8''{quote(file_name, safe='')}"
+    return disposition
+
+
+def create_app(
+    startup: Startup, clock: Clock | None = None, sample_file: Path = SAMPLE_FILE
+) -> FastAPI:
     """The application for one configuration, its scenarios and one session.
 
-    ``clock`` paces the traces; left out, it is the real one.
+    ``clock`` paces the traces; left out, it is the real one. ``sample_file`` is the file
+    every export gives; left out, the committed sample.
     """
     # FastAPI's own description and its pages are not requests of the contract.
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
@@ -141,6 +187,7 @@ def create_app(startup: Startup, clock: Clock | None = None) -> FastAPI:
     _add_map_routes(app, startup, session)
     _add_grid_routes(app, startup, session)
     _add_trace_routes(app, startup, session, RealClock() if clock is None else clock)
+    _add_export_route(app, session, sample_file)
     return app
 
 
@@ -372,6 +419,34 @@ def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: C
             yield ServerSentEvent(
                 raw_data=event.model_dump_json(), event=event.type, id=str(event.seq)
             )
+
+
+def _add_export_route(app: FastAPI, session: Session, sample_file: Path) -> None:
+    # The same bytes whatever the map and whatever was placed (FR-092). What the trace says
+    # still decides whether there is a file at all, and whether it is complete (FR-093).
+    @app.get(f"{API}/maps/{{map_id}}/export", response_class=Response)
+    async def export_map(map_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        held = session.map_with(map_id)
+        if held is None:
+            raise Refused(problems.map_not_found())
+        if session.trace_running:
+            raise Refused(problems.trace_running())
+        trace = session.trace
+        if trace is None or not trace.placed_anything:
+            raise Refused(problems.nothing_to_export())
+        try:
+            data = sample_file.read_bytes()
+        except OSError as unreadable:
+            log.error("the sample file %s cannot be read: %s", sample_file, unreadable.strerror)
+            raise Refused(problems.export_unavailable()) from unreadable
+        return Response(
+            data,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": attachment(export_file_name(held.file_name)),
+                COMPLETENESS_HEADER: "complete" if trace.complete else "partial",
+            },
+        )
 
 
 async def _body_within(request: Request, limit: int) -> bytes | None:
