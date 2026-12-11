@@ -26,11 +26,17 @@ import {
   acceptedImagesMessage,
   gridLockedMessage,
   gridNotConfirmedProblem,
+  itemCountLabel,
   mapLockedMessage,
   mapNotSentProblem,
+  modelsLockedMessage,
   notAFileMessage,
+  phasePositionMessage,
   problemMessage,
+  startUnavailableMessage,
   tooManyFilesMessage,
+  traceIdleMessage,
+  traceOutcomeLabel,
 } from "../workspace/messages";
 import {
   initialWorkspace,
@@ -391,6 +397,8 @@ type WorkspaceClient = NonNullable<ControllerDependencies["client"]>;
 type MapAnswer = Awaited<ReturnType<WorkspaceClient["submitMap"]>>;
 type ProposalAnswer = Awaited<ReturnType<WorkspaceClient["getGridProposal"]>>;
 type GridAnswer = Awaited<ReturnType<WorkspaceClient["confirmGrid"]>>;
+type StartAnswer = Awaited<ReturnType<WorkspaceClient["startTrace"]>>;
+type StreamHandlers = Parameters<WorkspaceClient["openEventStream"]>[1];
 
 const MEGABYTE = 1024 * 1024;
 
@@ -402,6 +410,18 @@ const storySettings = settings({
   ],
   max_image_dimension_px: 8192,
   max_file_size_bytes: 25 * MEGABYTE,
+  providers: [
+    {
+      id: "first",
+      name: "First Provider",
+      key_present: true,
+      models: [
+        { id: "m-1", name: "Model one", description: "Quick" },
+        { id: "m-2", name: "Model two" },
+      ],
+    },
+    { id: "second", name: "Second Provider", key_present: false, models: [{ id: "m-3", name: "Model three" }] },
+  ],
 });
 
 const LIMITS = "Use PNG, JPG, or WebP. The longest side may be up to 8,192 px and the file up to 25 MB.";
@@ -463,6 +483,16 @@ interface Story {
   confirmations: { mapId: string; confirmation: GridConfirmation }[];
   /** Answers the latest confirmation of a grid, and waits until the screen shows the answer. */
   answerGrid(result: GridAnswer): Promise<void>;
+  /** Every start of a trace sent, in order. */
+  starts: { map_id: string; model_id: string }[];
+  /** Answers the latest start of a trace, and waits until the screen shows the answer. */
+  answerStart(result: StartAnswer): Promise<void>;
+  /** Every stream opened, in order, with whether the screen has closed it. */
+  streams: { traceId: string; handlers: StreamHandlers; closed: boolean }[];
+  /** Sends events on the latest stream and lets the frame that applies them pass. */
+  events(events: readonly unknown[]): void;
+  /** The trace of every cancel asked for, in order. */
+  cancels: string[];
 }
 
 /** The screen as it opens: the real controller, started, with the settings loaded. */
@@ -473,6 +503,11 @@ async function openWorkspace(): Promise<Story> {
   const proposals: ((result: ProposalAnswer) => void)[] = [];
   const confirmations: { mapId: string; confirmation: GridConfirmation }[] = [];
   const grids: ((result: GridAnswer) => void)[] = [];
+  const starts: Story["starts"] = [];
+  const startAnswers: ((result: StartAnswer) => void)[] = [];
+  const streams: Story["streams"] = [];
+  const cancels: string[] = [];
+  let frames: (() => void)[] = [];
   let made = 0;
   let apply: (inputs: readonly TraceInput[]) => void = () => undefined;
   const unused = (): never => {
@@ -495,13 +530,31 @@ async function openWorkspace(): Promise<Story> {
         confirmations.push({ mapId, confirmation });
         grids.push(resolve);
       }),
-    startTrace: unused,
-    cancelTrace: unused,
-    openEventStream: unused,
+    startTrace: (start) =>
+      new Promise<StartAnswer>((resolve) => {
+        starts.push(start);
+        startAnswers.push(resolve);
+      }),
+    cancelTrace: (traceId) => {
+      cancels.push(traceId);
+      return Promise.resolve({ outcome: "ok", body: { trace_id: traceId } });
+    },
+    openEventStream: (traceId, handlers) => {
+      const stream = { traceId, handlers, closed: false };
+      streams.push(stream);
+      return {
+        close: () => {
+          stream.closed = true;
+        },
+      };
+    },
     exportMap: unused,
   };
   const controller = createController({
     client,
+    requestFrame: (callback) => {
+      frames.push(callback);
+    },
     storage: null,
     document: { documentElement: { setAttribute: () => undefined, removeAttribute: () => undefined, offsetWidth: 0 } },
     contractVersion: storySettings.contract_version,
@@ -555,6 +608,27 @@ async function openWorkspace(): Promise<Story> {
         await Promise.resolve();
       });
     },
+    starts,
+    answerStart: async (result) => {
+      const resolve = startAnswers.at(-1);
+      if (resolve === undefined) throw new Error("no trace was started");
+      await act(async () => {
+        resolve(result);
+        await Promise.resolve();
+      });
+    },
+    streams,
+    events: (events) => {
+      const stream = streams.at(-1);
+      if (stream === undefined) throw new Error("no stream was opened");
+      act(() => {
+        for (const event of events) stream.handlers.onData(JSON.stringify(event));
+        const due = frames;
+        frames = [];
+        for (const frame of due) frame();
+      });
+    },
+    cancels,
   };
 }
 
@@ -1284,8 +1358,8 @@ describe("US2, acceptance 8: the user's value comes before the proposal", () => 
 });
 
 describe("US2, acceptance 9: no trace before the grid is confirmed", () => {
-  // The Model step and its Start trace button are built by a later task; what the screen
-  // has of this case today is the state the button will read, and the step's number.
+  // The state the Start trace button reads, and the step's number; the button itself is in
+  // "US3: the Model step" below.
   it("with the grid not confirmed, Start trace is unavailable for that reason, and step 3 is not reached", async () => {
     const user = userEvent.setup();
     const story = await withMapOf(2800, 2100);
@@ -1370,5 +1444,277 @@ describe("US2: while a trace is running (FR-034)", () => {
     const control = within(mapDetails()).getByRole("switch", { name: "Grid" }) as HTMLInputElement;
     await user.click(control);
     expect(overlayCell()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// User Story 3: trace the map and watch it happen
+// ---------------------------------------------------------------------------------------
+
+const TRACE_ID = recordedEvents[0]?.trace_id ?? "";
+const statusArea = (): HTMLElement => screen.getByRole("region", { name: "Trace status" });
+const liveStatus = (): HTMLElement => within(statusArea()).getByRole("status");
+const feedLines = (): string[] =>
+  within(within(statusArea()).getByRole("region", { name: "Model thinking" }))
+    .queryAllByRole("listitem")
+    .map(textOf);
+const geometry = (): Element | null => drawing("crypt.png").querySelector('[data-layer="geometry"]');
+const drawn = (): number => geometry()?.querySelectorAll("[data-shape]").length ?? 0;
+const startButton = (): HTMLElement => within(panel()).getByRole("button", { name: "Start trace" });
+const geometrySwitch = (): HTMLInputElement =>
+  within(mapDetails()).getByRole<HTMLInputElement>("switch", { name: "Traced geometry" });
+
+/** A 1200 by 800 map with a confirmed grid of 12 by 8: the recorded items all lie inside it. */
+async function withGrid(): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+  const user = userEvent.setup();
+  const story = await withMapOf(1200, 800);
+  await typeColumns(user, "12");
+  await user.click(confirmButton());
+  await story.answerGrid({ outcome: "ok", body: gridOf(1200, 800, 12) });
+  return { story, user };
+}
+
+/** The same, with a model chosen and the trace started: its stream is open. */
+async function tracing(): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+  const context = await withGrid();
+  await context.user.click(within(panel()).getByRole("radio", { name: /Model one/ }));
+  await context.user.click(startButton());
+  await context.story.answerStart({ outcome: "ok", body: { trace_id: TRACE_ID, events_url: "/somewhere" } });
+  return context;
+}
+
+describe("US3: the Model step", () => {
+  it("opens after the grid is confirmed, with the models of the settings grouped by provider (FR-035)", async () => {
+    await withGrid();
+    const list = within(panel()).getByRole("radiogroup");
+    expect(within(list).getAllByRole("radio").map((radio) => (radio as HTMLInputElement).value)).toEqual([
+      "m-1",
+      "m-2",
+      "m-3",
+    ]);
+    expect(textOf(list)).toContain("First Provider");
+    expect(textOf(list)).toContain("Quick");
+  });
+
+  it("shows the selected model's name as the step's summary (FR-003)", async () => {
+    const { user } = await withGrid();
+    expect(stepText(3)).not.toContain("Model two");
+    await user.click(within(panel()).getByRole("radio", { name: /Model two/ }));
+    expect(stepText(3)).toContain("Model two");
+  });
+
+  it("has Start trace unavailable, with the reason, until a model is chosen (FR-039)", async () => {
+    const { story, user } = await withGrid();
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(startButton())).toContain(startUnavailableMessage("no_model_selected"));
+    await user.click(startButton());
+    expect(story.starts).toHaveLength(0);
+
+    await user.click(within(panel()).getByRole("radio", { name: /Model one/ }));
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("has Start trace unavailable, with the reason, while the grid is not confirmed (US2, acceptance 9)", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(1200, 800);
+    await typeColumns(user, "12");
+    await user.click(stepHeader(3));
+    expect(startButton().getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(startButton())).toContain(startUnavailableMessage("grid_not_confirmed"));
+    await user.click(startButton());
+    expect(story.starts).toHaveLength(0);
+  });
+
+  it("shows or hides the tool calls of the feed with its checkbox, also during a trace (FR-038)", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 3));
+    expect(feedLines()).toHaveLength(2);
+    await user.click(within(panel()).getByRole("checkbox", { name: /tool calls/i }));
+    expect(feedLines()).toHaveLength(1);
+    expect(feedLines()[0]).toContain("A stone hall with one corridor leading east.");
+  });
+});
+
+describe("US3, acceptance 1: starting a trace", () => {
+  it("sends the map and the model, and shows the start as awaited", async () => {
+    const { story, user } = await withGrid();
+    await user.click(within(panel()).getByRole("radio", { name: /Model two/ }));
+    await user.click(startButton());
+    expect(story.starts).toEqual([{ map_id: "map-of-crypt.png", model_id: "m-2" }]);
+    expect(startButton().getAttribute("aria-busy")).toBe("true");
+    expect(textOf(liveStatus())).toBe(traceIdleMessage());
+  });
+
+  it("then has Cancel trace in place of Start trace, the list locked, and the status area running", async () => {
+    const { story } = await tracing();
+    expect(story.streams.map((stream) => stream.traceId)).toEqual([TRACE_ID]);
+    expect(within(panel()).queryByRole("button", { name: "Start trace" })).toBeNull();
+    expect(within(panel()).getByRole("button", { name: "Cancel trace" })).not.toBeNull();
+    const list = within(panel()).getByRole("radiogroup");
+    expect(list.getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(list)).toContain(modelsLockedMessage());
+    expect(within(statusArea()).getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
+    expect(textOf(liveStatus())).toContain("Model one");
+  });
+
+  it("shows a refusal beside the button, and the trace can be started again (FR-066)", async () => {
+    const { story, user } = await withGrid();
+    await user.click(within(panel()).getByRole("radio", { name: /Model one/ }));
+    await user.click(startButton());
+    const problem: Problem = { kind: "provider_key_missing", message: "No key." };
+    await story.answerStart({ outcome: "problem", problem });
+    expect(textOf(within(panel()).getByRole("alert"))).toContain(problemMessage(problem));
+    expect(textOf(liveStatus())).toBe(traceIdleMessage());
+
+    await user.click(startButton());
+    expect(story.starts).toHaveLength(2);
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+  });
+
+  it("asks the backend to cancel when Cancel trace is pressed, and waits for the ending", async () => {
+    const { story, user } = await tracing();
+    await user.click(within(panel()).getByRole("button", { name: "Cancel trace" }));
+    expect(story.cancels).toEqual([TRACE_ID]);
+    expect(within(statusArea()).getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
+  });
+});
+
+describe("US3, acceptance 2 to 4: the trace is watched", () => {
+  it("shows the phase and its position in the status area as they arrive (FR-042)", async () => {
+    const { story } = await tracing();
+    story.events(recordedEvents.slice(0, 1));
+    expect(textOf(liveStatus())).toContain("Reading the map");
+    expect(textOf(liveStatus())).toContain(phasePositionMessage({ position: 1, total: 3 }));
+    story.events(recordedEvents.slice(1, 4));
+    expect(textOf(liveStatus())).toContain("Tracing walls");
+    expect(textOf(liveStatus())).toContain(phasePositionMessage({ position: 2, total: 3 }));
+  });
+
+  it("draws each item on the map as it arrives, before the trace ends (FR-044)", async () => {
+    const { story } = await tracing();
+    expect(drawn()).toBe(0);
+    story.events(recordedEvents.slice(0, 5));
+    expect(drawn()).toBe(1);
+    story.events(recordedEvents.slice(5, 7));
+    expect(drawn()).toBe(2);
+    story.events(recordedEvents.slice(7, 10));
+    expect(drawn()).toBe(4);
+    expect(within(statusArea()).getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
+    // Above the grid: drawn after it.
+    const tile = drawing("crypt.png").querySelector("pattern");
+    expect(tile).not.toBeNull();
+    expect((tile as Element).compareDocumentPosition(geometry() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the feed's lines in the order received (FR-043)", async () => {
+    const { story } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    const lines = feedLines();
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain("A stone hall with one corridor leading east.");
+    expect(lines[1]).toContain("crop_region");
+    expect(lines[2]).toContain("snap_points");
+  });
+
+  it("hides and shows the traced geometry with the switch of the map header (FR-008)", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    expect(geometrySwitch().checked).toBe(true);
+    await user.click(geometrySwitch());
+    expect(geometrySwitch().checked).toBe(false);
+    expect(drawn()).toBe(0);
+    // Hidden, not forgotten: what arrives meanwhile is there when it is shown again.
+    story.events(recordedEvents.slice(7, 10));
+    await user.click(geometrySwitch());
+    expect(drawn()).toBe(4);
+  });
+
+  it("has the two switches of the map header in order: the grid, then the traced geometry", async () => {
+    await withGrid();
+    expect(within(mapDetails()).getAllByRole("switch").map(nameOf)).toEqual(["Grid", "Traced geometry"]);
+  });
+});
+
+describe("US3, acceptance 5: the trace completes", () => {
+  it("shows the outcome and counts equal to the items drawn, and opens the Export step (FR-046, SC-010)", async () => {
+    const { story } = await tracing();
+    story.events(recordedEvents);
+    const status = textOf(liveStatus());
+    expect(status).toContain(traceOutcomeLabel("completed"));
+    expect(status).toContain(itemCountLabel("walls", 2));
+    expect(status).toContain(itemCountLabel("portals", 1));
+    expect(status).toContain(itemCountLabel("lights", 1));
+    expect(drawn()).toBe(4);
+    expect(within(statusArea()).queryByRole("progressbar")).toBeNull();
+    expect(story.streams[0]?.closed).toBe(true);
+
+    expect(stepHeader(4).getAttribute("aria-expanded")).toBe("true");
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("false");
+    expect(stepText(3)).toContain("Model one");
+  });
+
+  it("has Start trace back, and the list unlocked", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents);
+    await user.click(stepHeader(3));
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    expect(within(panel()).getByRole("radiogroup").getAttribute("aria-disabled")).toBeNull();
+  });
+});
+
+describe("US3: starting again (FR-051)", () => {
+  it("asks first when the result is not downloaded, and replaces geometry and feed once confirmed", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents);
+    await user.click(stepHeader(3));
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(true);
+    expect(textOf(dialog())).toContain("Start a new trace?");
+    expect(story.starts).toHaveLength(1);
+
+    await user.click(within(dialog()).getByRole("button", { name: "Start a new trace" }));
+    expect(story.starts).toHaveLength(2);
+    await story.answerStart({ outcome: "ok", body: { trace_id: "another-trace", events_url: "/somewhere" } });
+    expect(drawn()).toBe(0);
+    expect(feedLines()).toEqual([]);
+    expect(story.streams.at(-1)?.traceId).toBe("another-trace");
+  });
+
+  it("keeps the result when the user declines", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents);
+    await user.click(stepHeader(3));
+    await user.click(startButton());
+    await user.click(within(dialog()).getByRole("button", { name: "Keep this result" }));
+    expect(story.starts).toHaveLength(1);
+    expect(drawn()).toBe(4);
+    expect(feedLines()).toHaveLength(3);
+  });
+});
+
+describe("US3: the panel holds settings and actions only (FR-005)", () => {
+  it("shows nothing of phase, progress, outcome, counts or feed, during a trace and after it", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    const nothingOfTheTrace = (): void => {
+      expect(within(panel()).queryByRole("progressbar")).toBeNull();
+      expect(within(panel()).queryByRole("status")).toBeNull();
+      const text = panelText();
+      for (const words of ["Tracing walls", "A stone hall", "crop_region", traceOutcomeLabel("completed"), itemCountLabel("walls", 2)]) {
+        expect(text).not.toContain(words);
+      }
+    };
+    nothingOfTheTrace();
+    story.events(recordedEvents.slice(7));
+    nothingOfTheTrace();
+    await user.click(stepHeader(3));
+    nothingOfTheTrace();
+  });
+
+  it("has the status area idle, with its sentence and no feed, before any trace", async () => {
+    await withGrid();
+    expect(textOf(liveStatus())).toBe(traceIdleMessage());
+    expect(within(statusArea()).queryByRole("region", { name: "Model thinking" })).toBeNull();
+    expect(geometry()).toBeNull();
   });
 });

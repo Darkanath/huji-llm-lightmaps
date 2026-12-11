@@ -6,8 +6,9 @@ import { ConfirmDialog } from "../design/components/ConfirmDialog/ConfirmDialog"
 import { Legend } from "../design/components/Legend/Legend";
 import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
+import { Switch } from "../design/components/Switch/Switch";
 import { calculateGrid, parseColumns, type UsableGrid } from "../grid/grid";
-import { isRunning } from "../trace/machine";
+import { isRunning, type TraceState } from "../trace/machine";
 import type { Controller } from "../workspace/controller";
 import {
   gridLockedMessage,
@@ -16,13 +17,22 @@ import {
   problemMessage,
   tooManyFilesMessage,
 } from "../workspace/messages";
-import type { PendingConfirmation, SettingsState, Step, WorkspaceState } from "../workspace/state";
+import {
+  startTraceAvailability,
+  type PendingConfirmation,
+  type SettingsState,
+  type Step,
+  type WorkspaceState,
+} from "../workspace/state";
 import { DropZone } from "./DropZone";
 import { MapHeader } from "./MapHeader";
+import { GeometryLayer } from "./map/GeometryLayer";
 import { GridLayer } from "./map/GridLayer";
 import { MapView } from "./map/MapView";
+import { StatusArea } from "./StatusArea";
 import { GridStep, gridStepSummary } from "./steps/GridStep";
 import { MapStep, mapStepSummary } from "./steps/MapStep";
+import { ModelStep, modelStepSummary } from "./steps/ModelStep";
 import { TopBar } from "./TopBar";
 import styles from "./Workspace.module.css";
 
@@ -42,11 +52,6 @@ import styles from "./Workspace.module.css";
 // slot with its component and passes it what it needs.
 // ---------------------------------------------------------------------------------------
 
-/** The status area's content: phase, progress, outcome, counts and the feed (FR-005). */
-function StatusSlot() {
-  return null;
-}
-
 /** The body of a step of the panel that is not built yet. */
 function StepBodySlot(_props: { step: Step }) {
   return null;
@@ -65,10 +70,14 @@ const STEPS: readonly { readonly step: Step; readonly title: string }[] = [
 /** Why steps 2 to 4 cannot be opened while no map is loaded (FR-004). */
 const NO_MAP_REASON = "Load a map first.";
 
-/** Whether what the step is for has been done. Steps 3 and 4 say so with the trace. */
-function isDone(step: Step, workspace: WorkspaceState): boolean {
+/**
+ * Whether what the step is for has been done: a map loaded, a grid confirmed, a trace
+ * completed. Step 4 says so with the download.
+ */
+function isDone(step: Step, workspace: WorkspaceState, trace: TraceState): boolean {
   if (step === 1) return workspace.map !== null;
   if (step === 2) return workspace.grid !== null;
+  if (step === 3) return trace.status === "completed";
   return false;
 }
 
@@ -76,10 +85,10 @@ function isDone(step: Step, workspace: WorkspaceState): boolean {
  * The state the step's number shows. "Current" is the first step that is not done, whichever
  * step is open: opening a step to look at it does not change how far the work has come.
  */
-function stepState(step: Step, workspace: WorkspaceState): AccordionStepState {
+function stepState(step: Step, workspace: WorkspaceState, trace: TraceState): AccordionStepState {
   if (step !== 1 && workspace.map === null) return "unavailable";
-  if (isDone(step, workspace)) return "done";
-  const current = STEPS.find((candidate) => !isDone(candidate.step, workspace))?.step;
+  if (isDone(step, workspace, trace)) return "done";
+  const current = STEPS.find((candidate) => !isDone(candidate.step, workspace, trace))?.step;
   return step === current ? "current" : "not_reached";
 }
 
@@ -284,7 +293,13 @@ export function Workspace({ controller }: WorkspaceProps) {
                 grid={overlay}
                 gridShown={workspace.layers.grid}
                 onGridShownChange={(shown) => controller.setLayer("grid", shown)}
-              />
+              >
+                <Switch
+                  label="Traced geometry"
+                  checked={workspace.layers.geometry}
+                  onChange={(shown) => controller.setLayer("geometry", shown)}
+                />
+              </MapHeader>
             )}
           </section>
 
@@ -310,6 +325,16 @@ export function Workspace({ controller }: WorkspaceProps) {
                   lockedReason={lockedReason}
                 >
                   <GridLayer grid={overlay} visible={workspace.layers.grid} />
+                  {/* Above the grid. Items are in cells of the confirmed grid (FR-045). */}
+                  {trace.status === "idle" || grid === null ? null : (
+                    <GeometryLayer
+                      walls={trace.walls}
+                      portals={trace.portals}
+                      lights={trace.lights}
+                      cellSize={grid.cell_size_px}
+                      visible={workspace.layers.geometry}
+                    />
+                  )}
                 </MapView>
               )}
             </div>
@@ -330,7 +355,11 @@ export function Workspace({ controller }: WorkspaceProps) {
               Trace status
             </h2>
             <div className={styles.statusBox}>
-              <StatusSlot />
+              <StatusArea
+                trace={trace}
+                // Until the settings are loaded there is no trace, and so no feed to filter.
+                showToolCalls={workspace.showToolCalls ?? true}
+              />
             </div>
           </section>
         </main>
@@ -340,7 +369,7 @@ export function Workspace({ controller }: WorkspaceProps) {
             Steps
           </h2>
           {STEPS.map(({ step, title }) => {
-            const state = stepState(step, workspace);
+            const state = stepState(step, workspace, trace);
             return (
               <AccordionStep
                 key={step}
@@ -361,7 +390,9 @@ export function Workspace({ controller }: WorkspaceProps) {
                           grid,
                           settings: settings.settings,
                         })
-                      : undefined
+                      : step === 3 && settings.status === "loaded"
+                        ? modelStepSummary(settings.settings, workspace.selectedModelId)
+                        : undefined
                 }
                 state={state}
                 unavailableReason={state === "unavailable" ? NO_MAP_REASON : undefined}
@@ -392,6 +423,19 @@ export function Workspace({ controller }: WorkspaceProps) {
                     onCropConsentChange={controller.setCropConsent}
                     onConfirm={() => void controller.confirmGrid()}
                     lockedReason={running ? gridLockedMessage() : undefined}
+                  />
+                ) : step === 3 && settings.status === "loaded" && map !== null ? (
+                  <ModelStep
+                    settings={settings.settings}
+                    selectedModelId={workspace.selectedModelId}
+                    showToolCalls={workspace.showToolCalls ?? true}
+                    running={running}
+                    start={startTraceAvailability(workspace, workspace.traceStart.status === "starting")}
+                    startProblem={workspace.traceStart.status === "refused" ? workspace.traceStart.problem : null}
+                    onSelectModel={controller.selectModel}
+                    onShowToolCallsChange={controller.setShowToolCalls}
+                    onStart={() => void controller.startTrace()}
+                    onCancel={() => void controller.cancelTrace()}
                   />
                 ) : (
                   <StepBodySlot step={step} />

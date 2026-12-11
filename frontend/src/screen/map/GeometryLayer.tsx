@@ -63,7 +63,7 @@ const Light = memo(function Light({ item, cellSize }: { item: TraceLight; cellSi
 export function GeometryLayer({ walls, portals, lights, cellSize, visible }: GeometryLayerProps) {
   if (!visible || walls.length + portals.length + lights.length === 0) return null;
   return (
-    <g aria-hidden="true">
+    <g aria-hidden="true" data-layer="geometry">
       {walls.map((item, index) => (
         <Wall key={index} item={item} cellSize={cellSize} />
       ))}
