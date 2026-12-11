@@ -440,6 +440,14 @@ Accepted on 2026-12-11 after User Story 1 was seen in a browser:
 | Step 1's summary as the file name | The file name, shortened in the middle when it does not fit, so that its ending and extension stay visible; the size is in the map header and inside the step (FR-003) | Names that differ only at the end stay told apart |
 | Nothing about changing theme | The change is instant: no transition runs while the theme changes, so no frame mixes the two themes. Other changes of state keep their transitions | Colours with a transition lagged behind text, which has none |
 
+Accepted on 2026-12-11 after User Story 6 was seen in a browser:
+
+| Screenshots show | Built | Why |
+|------------------|-------|-----|
+| "Last used" between the model's name and its description, wrapped on two lines (`210830`) | The badge at the far right of the row, after the description, on one line | The names start and the descriptions end on the same lines in every row, and the badge does not push a name onto a second line |
+| Nothing of a reload | The Model step's header shows the restored model even while the step is unavailable for want of a map | The model is one of the three things remembered (FR-089); the header says what will be used before the step can be opened |
+| Models of a provider without a key with no description (`210830`) | Their descriptions are shown, dimmed with the rest of the row | The row shows what the backend sent (FR-035); the reason they cannot be chosen is in the group's legend (FR-036) |
+
 `docs/design-system.md` describes the components as built, not the screenshots.
 
 **What no screenshot shows**, and is therefore designed from the tokens, the component

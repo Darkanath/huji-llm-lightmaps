@@ -532,9 +532,12 @@ viewport widths, in each theme.
   none. The screen MUST NOT contain a list of models or of descriptions of its own.
 - **FR-036**: Models of a provider without an API key MUST remain listed, MUST NOT be
   selectable, and MUST show the reason.
-- **FR-037**: The model used for the most recent trace on an earlier visit MUST be preselected
-  and marked as last used, if it is still offered and selectable. Otherwise no model is
-  preselected.
+- **FR-037**: "Last used" means the model of the most recent trace, whether that trace was
+  started in this visit or an earlier one. When the workspace opens, that model MUST be
+  preselected and marked as last used, if it is still offered and selectable; otherwise no
+  model is preselected and none is marked. When a trace starts with another model, the mark
+  MUST move to that model. Selecting a model without starting a trace MUST NOT move the mark
+  and MUST NOT be remembered.
 - **FR-038**: A checkbox MUST control whether tool calls are shown in the thinking feed. It is
   on by default (as configured), can be changed at any time including during a trace, and
   applies to the whole feed, including lines already received.

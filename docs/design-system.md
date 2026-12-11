@@ -355,9 +355,25 @@ each group a `fieldset` with its `legend`, the whole a `radiogroup`.
 | `locked?` | `boolean` | The whole list cannot be changed; the selection stays reachable |
 | `lockedReason?` | `string` | Shown above the list with a lock mark while locked |
 
+A row, from left to right on one line of `--size-row-height`: the radio mark; the label,
+which takes the room there is and wraps within it when it is long; the `description`, small
+and muted, at its natural width; then `trailing` at the far right. The description and
+`trailing` never wrap and never move the label's start. The radio is named by the label
+alone and described by the description, `trailing` and, where there is one, the reason of
+its group, in that order.
+
 States of a row: not selected, selected (accent ring and a dot), focused (ring around the
 row), in a group that cannot be selected (dashed mark, faint text), locked (dashed mark;
-rows other than the selected one are faint).
+rows other than the selected one are faint). A group that cannot be selected keeps every
+row and every description, dimmed with the row; its legend reads "legend · reason" in the
+legend's capitals.
+
+The model list of the Model step is this component (FR-035 to FR-037): one group for each
+provider, in the backend's order; a model's row is its name, its description when the
+backend gave one, and an accent Badge "Last used" as `trailing` on the model of the most
+recent trace. A provider without a key is a group that cannot be selected, with "no API
+key" as its reason. The step's header shows the selected model's name as its summary, also
+while the step is unavailable.
 Keyboard: one Tab stop for the list, on the selected option or else the first selectable
 one. Arrow Down and Right move to and select the next option, Arrow Up and Left the
 previous, across groups, skipping groups that cannot be selected and wrapping at the ends.
