@@ -20,22 +20,17 @@
 // or failed, the stand-in is recreated with the committed configuration, so the containers
 // are as `docker compose up` leaves them.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { compose, ensureFrontend, FRONTEND, recreateStandin, REPO_ROOT, STANDIN } from "./stack.mjs";
+import { CONFIG_COPY_VARIABLE, writeConfiguration } from "./configuration.mjs";
+import { compose, ensureFrontend, FRONTEND, recreateStandin, STANDIN } from "./stack.mjs";
 
 const FRONTEND_DIR = resolve(import.meta.dirname, "..");
 const TEST_DIR = join(FRONTEND_DIR, "e2e");
-const CONFIG_DIR = join(REPO_ROOT, "config");
-const COMMITTED_CONFIG = join(CONFIG_DIR, "lightmaps.toml");
-/** Where the copies go, relative to config/: the stand-in sees config/ as /config. */
-const COPIES = ".e2e";
 
 /** The scenario of a test that names none. */
 const DEFAULT_SCENARIO = "success";
-/** How long a scenario's events are spread over in the tests, in seconds. */
-const DURATION_SECONDS = 2;
 
 const TAG = "@scenario:";
 /** What a scenario's name is made of, so that one name is never the start of another. */
@@ -59,48 +54,6 @@ function scenariosInTests() {
   }
   found.delete(DEFAULT_SCENARIO);
   return [DEFAULT_SCENARIO, ...[...found].sort()];
-}
-
-/**
- * The committed configuration with two lines of its [standin] table replaced. The text is
- * edited, not parsed and written again, so everything else is exactly as committed.
- *
- * @param {string} text
- * @param {string} scenario
- * @returns {string}
- */
-export function configurationFor(text, scenario) {
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line.trim() === "[standin]");
-  if (start === -1) throw new Error(`${COMMITTED_CONFIG} has no [standin] table.`);
-  const next = lines.findIndex((line, index) => index > start && /^\s*\[/.test(line));
-  const end = next === -1 ? lines.length : next;
-
-  /** @param {RegExp} pattern @param {string} name @param {string} replacement */
-  const replace = (pattern, name, replacement) => {
-    const at = [];
-    for (let index = start + 1; index < end; index += 1) {
-      if (pattern.test(lines[index] ?? "")) at.push(index);
-    }
-    const [only] = at;
-    if (only === undefined || at.length !== 1) {
-      throw new Error(
-        `${COMMITTED_CONFIG}: expected one "${name} = ..." line in the [standin] table, found ${at.length}.`,
-      );
-    }
-    lines[only] = replacement;
-  };
-  replace(/^scenario\s*=\s*"[^"]*"\s*(#.*)?$/, "scenario", `scenario = "${scenario}"`);
-  replace(/^duration_seconds\s*=\s*[0-9.]+\s*(#.*)?$/, "duration_seconds", `duration_seconds = ${DURATION_SECONDS}`);
-  return lines.join("\n");
-}
-
-/** Writes the scenario's copy and returns its name relative to config/. */
-function writeConfiguration(/** @type {string} */ scenario) {
-  mkdirSync(join(CONFIG_DIR, COPIES), { recursive: true });
-  const name = `${COPIES}/${scenario}.toml`;
-  writeFileSync(join(CONFIG_DIR, name), configurationFor(readFileSync(COMMITTED_CONFIG, "utf8"), scenario));
-  return name;
 }
 
 /**
@@ -139,12 +92,16 @@ function grepFor(scenario, greps) {
   return `^${own}${greps.map((grep) => `(?=.*(?:${grep}))`).join("")}`;
 }
 
-/** @param {readonly string[]} args @param {"inherit" | "pipe"} output @param {string} [scenario] */
-function playwright(args, output, scenario = DEFAULT_SCENARIO) {
+/**
+ * @param {readonly string[]} args @param {"inherit" | "pipe"} output
+ * @param {string} [scenario] @param {string} [configFile] The copy the stand-in runs with.
+ */
+function playwright(args, output, scenario = DEFAULT_SCENARIO, configFile = "") {
   return spawnSync("npx", ["--no-install", "playwright", "test", ...args], {
     cwd: FRONTEND_DIR,
     // One report and one folder of traces for each scenario, so that none replaces another.
-    env: { ...process.env, E2E_SCENARIO: scenario },
+    // A test that restarts the stand-in with another configuration puts this one back.
+    env: { ...process.env, E2E_SCENARIO: scenario, [CONFIG_COPY_VARIABLE]: configFile },
     stdio: ["ignore", output, "inherit"],
     encoding: "utf8",
   });
@@ -169,10 +126,11 @@ async function main() {
         continue;
       }
       console.log(`e2e: scenario "${scenario}": starting the stand-in`);
-      await recreateStandin(writeConfiguration(scenario));
+      const configFile = writeConfiguration(scenario);
+      await recreateStandin(configFile);
       ensureFrontend();
       ran += 1;
-      if (playwright(filter, "inherit", scenario).status !== 0) {
+      if (playwright(filter, "inherit", scenario, configFile).status !== 0) {
         failed = true;
         console.log(`e2e: scenario "${scenario}": FAILED`);
       }
