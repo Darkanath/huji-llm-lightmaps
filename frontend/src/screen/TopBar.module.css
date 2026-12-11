@@ -48,6 +48,11 @@
   padding-inline: var(--space-4);
 }
 
+/* The name a size smaller: the room it gives is the theme switch's moon or sun. */
+.bar[data-compact] .name {
+  font-size: var(--font-size-md);
+}
+
 .bar[data-compact] .side {
   flex-wrap: nowrap;
   gap: var(--space-2);

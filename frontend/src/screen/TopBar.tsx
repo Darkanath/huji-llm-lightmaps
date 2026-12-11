@@ -15,8 +15,8 @@ import styles from "./TopBar.module.css";
  *
  * Below the layout's switch width the panel is a drawer, and its button is here, last
  * (FR-095). The bar is then compact so that it stays on one line: each indicator shows its
- * mark and its name, and the theme switch its track; the words that are out of sight stay
- * the names assistive technology reads.
+ * mark and its name, and the theme switch its track with a moon or a sun beside it, for the
+ * theme that is on; the words that are out of sight stay the names assistive technology reads.
  */
 
 /** The drawer, as its button needs it. */
@@ -43,6 +43,33 @@ export type TopBarProps = {
 
 /** The panel at the right of the screen, as a picture: the frame, and the panel's edge. */
 const PANEL_ICON = "M3.5 4.5h13v11h-13zM12 4.5v11";
+
+/** The theme as a picture, beside the switch where its words are out of sight: a moon, a sun. */
+const THEME_ICONS: Readonly<Record<Theme, { name: string; path: string }>> = {
+  dark: { name: "moon", path: "M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" },
+  light: {
+    name: "sun",
+    path: "M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4",
+  },
+};
+
+function ThemeIcon({ theme }: { theme: Theme }) {
+  const { name, path } = THEME_ICONS[theme];
+  return (
+    <svg
+      data-theme-icon={name}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      focusable="false"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
 
 /**
  * The appearance the page was served with (index.html), which is what is on the screen
@@ -86,6 +113,7 @@ export function TopBar({ settings, theme, onThemeChange, drawer, drawerButtonRef
           checked={shown === "dark"}
           onChange={(dark) => onThemeChange(dark ? "dark" : "light")}
           labelHidden={compact}
+          icon={compact ? <ThemeIcon theme={shown} /> : undefined}
         />
         {drawer === undefined ? null : (
           <Button

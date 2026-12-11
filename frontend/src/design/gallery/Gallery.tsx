@@ -249,6 +249,7 @@ function Switches() {
   const [first, setFirst] = useState(false);
   const [second, setSecond] = useState(true);
   const [third, setThird] = useState(true);
+  const [fourth, setFourth] = useState(true);
   return (
     <Section title="Switch">
       <div className={styles.row}>
@@ -260,6 +261,19 @@ function Switches() {
         </Specimen>
         <Specimen caption="label hidden">
           <Switch checked={third} onChange={setThird} label="Layer three" labelHidden />
+        </Specimen>
+        <Specimen caption="label hidden, with a picture">
+          <Switch
+            checked={fourth}
+            onChange={setFourth}
+            label="Night colours"
+            labelHidden
+            icon={
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <path d={fourth ? "M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" : "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"} />
+              </svg>
+            }
+          />
         </Specimen>
         <Specimen caption="unavailable, off">
           <Switch checked={false} onChange={noop} label="Layer four" disabled disabledReason="Nothing to show yet." />

@@ -1,4 +1,4 @@
-import { useId, type ChangeEvent, type Ref } from "react";
+import { useId, type ChangeEvent, type ReactNode, type Ref } from "react";
 
 import styles from "./Switch.module.css";
 
@@ -12,6 +12,9 @@ export type SwitchProps = {
   /** Hides the label from sight; it stays the accessible name. Use only where the
    *  surroundings already say in view what the switch does. */
   labelHidden?: boolean | undefined;
+  /** A small picture beside the track that shows what the switch is for, as where the
+   *  label is hidden. Decoration: it is kept out of the name, which stays the label. */
+  icon?: ReactNode | undefined;
   /** Unavailable: still reachable by keyboard and announced, activation ignored. */
   disabled?: boolean | undefined;
   /** Why it is unavailable; shown beside the switch and tied to it, only while disabled. */
@@ -29,6 +32,7 @@ export function Switch({
   onChange,
   label,
   labelHidden = false,
+  icon,
   disabled = false,
   disabledReason,
   ref,
@@ -71,6 +75,11 @@ export function Switch({
           </svg>
           <span className={styles.thumb} />
         </span>
+        {icon === undefined || icon === null ? null : (
+          <span className={styles.icon} aria-hidden="true">
+            {icon}
+          </span>
+        )}
         {labelHidden ? null : <span className={styles.label}>{label}</span>}
       </label>
       {reason ? (

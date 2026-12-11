@@ -298,6 +298,7 @@ width pass `className` with `width: 100%`. Icons are inline SVG children drawn w
 | `onChange` | `(checked: boolean) => void` | Never called while disabled |
 | `label` | `string` | Visible text beside the switch; the accessible name |
 | `labelHidden?` | `boolean` | Keep the name, hide the text |
+| `icon?` | `ReactNode` | A small picture beside the track (`--size-icon-sm`, drawn with `currentColor`) that shows what the switch is for where the label is hidden, as the moon or sun of the theme switch in the compact top bar. Decoration: hidden from assistive technology, never the name |
 | `disabled?` | `boolean` | Unavailable: focusable, announced, activation ignored |
 | `disabledReason?` | `string` | Shown beside the switch while disabled |
 | `ref?` | `Ref<HTMLInputElement>` | The input |

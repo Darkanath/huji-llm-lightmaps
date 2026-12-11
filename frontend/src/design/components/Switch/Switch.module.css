@@ -82,6 +82,19 @@
   visibility: visible;
 }
 
+/* A picture of what the switch is for, in the colour of the text beside a switch. */
+.icon {
+  flex: none;
+  display: inline-flex;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
 .label {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-medium);

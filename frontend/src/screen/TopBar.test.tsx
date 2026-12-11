@@ -227,6 +227,34 @@ describe("TopBar", () => {
       expect(onThemeChange).toHaveBeenCalledExactlyOnceWith("light");
     });
 
+    it("shows beside the theme switch a moon while the theme is dark, so that its purpose is seen", () => {
+      setupWithDrawer(false);
+      const banner = screen.getByRole("banner");
+      expect(banner.querySelector("[data-theme-icon]")?.getAttribute("data-theme-icon")).toBe("moon");
+      expect(banner.querySelectorAll("[data-theme-icon]")).toHaveLength(1);
+      // A picture only: the switch is still named by its words, and by nothing else.
+      expect(banner.querySelector("[data-theme-icon]")?.closest("[aria-hidden=true]")).not.toBeNull();
+      expect(screen.getByRole("switch").getAttribute("aria-label")).toBe("Dark theme");
+    });
+
+    it("beside a fixed panel shows no picture: the switch's words are in view", () => {
+      setup();
+      expect(screen.getByRole("banner").querySelector("[data-theme-icon]")).toBeNull();
+    });
+
+    it("shows a sun while the theme is light", () => {
+      const onToggle = vi.fn<() => void>();
+      render(
+        <TopBar
+          settings={settings()}
+          theme="light"
+          onThemeChange={() => undefined}
+          drawer={{ open: false, panelId: "the-panel", onToggle }}
+        />,
+      );
+      expect(screen.getByRole("banner").querySelector("[data-theme-icon]")?.getAttribute("data-theme-icon")).toBe("sun");
+    });
+
     it("keeps the Simulated marker whole", () => {
       setupWithDrawer(false, settings({ simulated: true }));
       expect(screen.getByText("Simulated")).not.toBeNull();

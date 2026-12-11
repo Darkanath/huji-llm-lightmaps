@@ -121,6 +121,31 @@ describe("Switch", () => {
     expect(screen.queryByText("Light theme")).toBe(null);
   });
 
+  it("shows a picture beside the track when given one: out of the name, and part of the pointer target", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(
+      <Switch
+        label="Light theme"
+        labelHidden
+        icon={<svg data-testid="picture" />}
+        checked={false}
+        onChange={onChange}
+      />,
+    );
+    const picture = screen.getByTestId("picture");
+    expect(picture.closest("[aria-hidden=true]")).not.toBeNull();
+    expect(picture.closest("label")).toBe(container.querySelector("label"));
+    expect(screen.getByRole("switch", { name: "Light theme" })).not.toBeNull();
+    await user.click(picture);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it("holds no place for a picture when none is given", () => {
+    const { container } = render(<Switch label="Light theme" checked={false} onChange={() => {}} />);
+    expect(container.querySelector("[aria-hidden=true]:not(svg)")).toBeNull();
+  });
+
   it("hands its input to a ref so a caller can move focus to it", () => {
     let node: HTMLInputElement | null = null;
     render(
