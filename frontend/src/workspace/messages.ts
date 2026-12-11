@@ -1,7 +1,8 @@
 // What the screen says when something is refused: one sentence builder per refusal kind of
 // contracts/workspace/v1/README.md "Refusals", the two kinds the screen decides itself,
 // "connection lost", a map that could not be sent, and why a map cannot be replaced while a
-// trace runs. With them, the one sentence that states what is accepted as a map.
+// trace runs. With them, the one sentence that states what is accepted as a map, and what
+// the Grid, Model and Export steps and the status area say of themselves.
 //
 // Refusals are told apart by `kind` only. Every value in a sentence comes from the Problem
 // (its `limit`, its `nearest_columns`) or from an argument; none is written here, so a
@@ -10,9 +11,16 @@
 
 import type { ConfirmedGrid, Limit, Problem, Settings } from "../contract/generated/api";
 import type { RefusedGrid } from "../grid/grid";
-import type { EndedStatus, FeedEntry, ItemIgnoredEntry, ToolCallEntry, TraceReason } from "../trace/machine";
+import type {
+  EndedStatus,
+  FeedEntry,
+  ItemIgnoredEntry,
+  ToolCallEntry,
+  TraceCounts,
+  TraceReason,
+} from "../trace/machine";
 import { formatFileSize, formatList, formatNumber, formatPixels } from "./format";
-import type { StartTraceUnavailable } from "./state";
+import type { ExportState, StartTraceUnavailable } from "./state";
 
 /** What the screen knows about the refused action and the backend does not repeat. */
 export interface MessageContext {
@@ -475,4 +483,74 @@ export function traceNotStartedProblem(): Problem {
     message:
       "The trace could not be started: the backend did not answer. Check that it is running, then start again.",
   };
+}
+
+// The export.
+
+/** What the downloaded file will contain (FR-054): the three counts, each with its word. */
+export function exportContentsMessage(counts: TraceCounts): string {
+  const parts = (["walls", "portals", "lights"] as const).map(
+    (kind) => `${formatNumber(counts[kind])} ${itemCountLabel(kind, counts[kind])}`,
+  );
+  return `The file will contain ${formatList(parts, "and")}.`;
+}
+
+/** Nothing is on the map (FR-056). */
+export function exportNothingMessage(): string {
+  return "There is nothing to export yet. Once a trace has placed walls, portals or light sources on the map, the download appears here.";
+}
+
+/** A trace is running: what is on the map is not finished. */
+export function exportRunningMessage(): string {
+  return "A trace is running. The download appears here when the trace ends.";
+}
+
+/** The title of the notice that the download is a sample (FR-058). */
+export function exportSampleTitle(): string {
+  return "The download is a sample";
+}
+
+/**
+ * What a simulated backend gives for download (FR-058): a fixed sample, not the geometry on
+ * the map. Shown in every state of the step while the backend is simulated.
+ */
+export function exportSampleMessage(): string {
+  return "This backend is simulated. The download is a fixed sample file: it does not contain the walls, portals and light sources on the map.";
+}
+
+/**
+ * The Export step in one line (FR-003). "Downloaded" is about the result on the map, so it
+ * is said only while there is one and no trace is running.
+ */
+export function exportSummaryMessage(state: ExportState, downloaded: boolean): string {
+  switch (state) {
+    case "nothing_to_export":
+      return "Nothing to export";
+    case "running":
+      return "After the trace";
+    case "complete":
+      return downloaded ? "Downloaded" : "Ready";
+    case "incomplete":
+      return downloaded ? "Downloaded" : "Incomplete trace";
+  }
+}
+
+/** The title of a failed download (FR-059). */
+export function downloadFailedTitle(): string {
+  return "The file was not downloaded";
+}
+
+/** A download that got no usable answer from the backend (FR-059). */
+export function downloadNotReceivedMessage(): string {
+  return "The backend did not answer, or its answer could not be read. Check that it is running, then download again.";
+}
+
+/** The file arrived and the browser did not take it (FR-059). */
+export function downloadNotSavedMessage(): string {
+  return "The file arrived and could not be saved by the browser. Download again.";
+}
+
+/** A download succeeded. It can be repeated (the specification's edge cases). */
+export function downloadDoneMessage(): string {
+  return "The file was downloaded. You can download it again.";
 }

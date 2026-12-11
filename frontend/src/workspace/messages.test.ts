@@ -11,8 +11,16 @@ import {
   connectionLostMessage,
   cropConsentLabel,
   cropOfferMessage,
+  downloadDoneMessage,
+  downloadNotReceivedMessage,
+  downloadNotSavedMessage,
   exactFitLabel,
   exactFitsHeading,
+  exportContentsMessage,
+  exportNothingMessage,
+  exportRunningMessage,
+  exportSampleMessage,
+  exportSummaryMessage,
   gridChangeNote,
   gridCellsMessage,
   gridConfirmedMessage,
@@ -562,5 +570,68 @@ describe("the trace", () => {
     expect(KNOWN_KINDS).not.toContain(notStarted.kind);
     expect(problemMessage(notStarted)).toBe(notStarted.message);
     expect(notStarted.message).toMatch(/did not answer/);
+  });
+});
+
+describe("the export (FR-054 to FR-059)", () => {
+  it("lists what the file will contain, each count with its own word", () => {
+    expect(exportContentsMessage({ walls: 9, portals: 2, lights: 3 })).toBe(
+      "The file will contain 9 wall segments, 2 portals, and 3 light sources.",
+    );
+    expect(exportContentsMessage({ walls: 1, portals: 1, lights: 1 })).toBe(
+      "The file will contain 1 wall segment, 1 portal, and 1 light source.",
+    );
+  });
+
+  it("states a count of zero as zero, and groups the digits of a large one", () => {
+    expect(exportContentsMessage({ walls: 1200, portals: 0, lights: 0 })).toBe(
+      "The file will contain 1,200 wall segments, 0 portals, and 0 light sources.",
+    );
+  });
+
+  it("says there is nothing to export, and what would change that (FR-056)", () => {
+    expect(exportNothingMessage()).toMatch(/nothing to export/i);
+    expect(exportNothingMessage()).toMatch(/trace/i);
+  });
+
+  it("says, while a trace runs, that the download appears when it ends", () => {
+    expect(exportRunningMessage()).toMatch(/download/i);
+    expect(exportRunningMessage()).toMatch(/when the trace ends/);
+  });
+
+  it("says plainly that a simulated download is a fixed sample without the map's geometry (FR-058)", () => {
+    const text = exportSampleMessage();
+    expect(text).toMatch(/fixed sample file/);
+    expect(text).toMatch(/does not contain/);
+    expect(text).toMatch(/on the map/);
+    expect(text).toMatch(/simulated/i);
+  });
+
+  it("states the export in one line, differently for each state (FR-003)", () => {
+    const lines = [
+      exportSummaryMessage("nothing_to_export", false),
+      exportSummaryMessage("running", false),
+      exportSummaryMessage("complete", false),
+      exportSummaryMessage("incomplete", false),
+      exportSummaryMessage("complete", true),
+    ];
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(exportSummaryMessage("complete", false)).toBe("Ready");
+    expect(exportSummaryMessage("complete", true)).toBe("Downloaded");
+    expect(exportSummaryMessage("incomplete", true)).toBe("Downloaded");
+    expect(exportSummaryMessage("incomplete", false)).toMatch(/incomplete/i);
+  });
+
+  it("says a download is only a download once there is something to download", () => {
+    // "Downloaded" is about the result on the map: with none, or a trace running, it is not said.
+    expect(exportSummaryMessage("nothing_to_export", true)).toBe(exportSummaryMessage("nothing_to_export", false));
+    expect(exportSummaryMessage("running", true)).toBe(exportSummaryMessage("running", false));
+  });
+
+  it("has its own sentences for a file that did not arrive and one that could not be saved (FR-059)", () => {
+    expect(downloadNotReceivedMessage()).toMatch(/did not answer/);
+    expect(downloadNotSavedMessage()).toMatch(/could not be saved/);
+    expect(downloadNotSavedMessage()).not.toBe(downloadNotReceivedMessage());
+    expect(downloadDoneMessage()).toMatch(/downloaded/i);
   });
 });
