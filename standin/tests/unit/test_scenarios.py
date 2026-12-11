@@ -700,7 +700,7 @@ def test_the_committed_scenarios_load_with_the_committed_configuration() -> None
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
 
     assert started.active.name == started.config.scenario
-    assert {"success", "failure", "capped"} <= set(started.scenarios)
+    assert {"success", "failure", "capped", "no-key"} <= set(started.scenarios)
 
 
 def test_the_sample_trace_has_everything_fr_081_asks_for() -> None:
@@ -799,7 +799,47 @@ def test_a_scenario_that_ends_partway_changes_nothing_else_of_the_sample(name: s
     assert partway.upload_reject == success.upload_reject
 
 
-@pytest.mark.parametrize("name", ["success", "failure", "capped"])
+def test_the_no_key_scenario_leaves_only_the_last_provider_without_a_key() -> None:
+    """The last, so that the model the screen selects first, the first listed, has a key."""
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    providers = started.config.providers
+    assert len(providers) >= 2, "with one provider, no model could start a trace"
+
+    assert started.scenarios["no-key"].providers_without_key == (providers[-1].id,)
+    assert providers[-1].models, "the provider without a key has no model to refuse"
+
+
+def test_the_no_key_scenario_plays_the_sample_trace() -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    success = started.scenarios["success"]
+    no_key = started.scenarios["no-key"]
+
+    assert no_key.events == success.events
+    assert no_key.cost == success.cost
+    assert no_key.ending == success.ending
+
+
+def test_the_no_key_file_differs_from_the_sample_only_in_who_has_a_key() -> None:
+    """The file holds a copy of the sample trace: this is what keeps the two from drifting."""
+    its_own = {"description", "providers_without_key"}
+    success: File = json.loads((COMMITTED_FOLDER / "success.json").read_text(encoding="utf-8"))
+    no_key: File = json.loads((COMMITTED_FOLDER / "no-key.json").read_text(encoding="utf-8"))
+
+    assert set(no_key) == set(success)
+    for field in set(success) - its_own:
+        assert no_key[field] == success[field], field
+    assert no_key["providers_without_key"] != success["providers_without_key"]
+    assert no_key["description"] != success["description"]
+
+
+def test_every_committed_scenario_has_a_description_of_its_own() -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    descriptions = [scenario.description for scenario in started.scenarios.values()]
+
+    assert len(set(descriptions)) == len(descriptions)
+
+
+@pytest.mark.parametrize("name", ["success", "failure", "capped", "no-key"])
 @pytest.mark.parametrize(("columns", "rows"), [(1, 1), (2, 9), (40, 30), (60, 7), (33, 47)])
 def test_the_sample_trace_keeps_its_shape_in_any_grid(name: str, columns: int, rows: int) -> None:
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)

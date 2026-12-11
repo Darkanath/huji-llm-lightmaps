@@ -1,12 +1,31 @@
-"""Request 1, ``GET /api/v1/settings``: every value is the configuration's (FR-084, FR-085)."""
+"""Request 1, ``GET /api/v1/settings``: every value is the configuration's (FR-084, FR-085).
 
+The last tests run the committed ``no-key`` scenario: what the settings say of a provider
+without a key, and what starting a trace with one of its models answers.
+"""
+
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
 import pytest
 from PIL import Image
 
-from tests.contract.conftest import API, OPENAPI, Backend, validate_body
+from tests.contract.conftest import (
+    API,
+    OPENAPI,
+    SCENARIO_FOLDER,
+    Backend,
+    StartBackend,
+    read_json,
+    read_stream,
+    validate_body,
+    validate_problem,
+)
+from tests.contract.test_traces import start, started, with_grid
+
+NO_KEY_SCENARIO = "no-key"
+"""The committed scenario in which one provider has no key (data-model.md, section 4)."""
 
 BYTES_PER_MEGABYTE = 1_048_576
 """data-model.md, section 5: megabytes of 1,048,576 bytes."""
@@ -156,3 +175,122 @@ def test_no_field_holds_a_key(client: httpx.Client) -> None:
             assert set(model) <= allowed["Model"]
     assert "api_key" not in str(body).lower()
     assert "secret" not in str(body).lower()
+
+
+# The scenario with a provider without a key
+
+
+@pytest.fixture
+def no_key_backend(start_backend: StartBackend) -> Backend:
+    return start_backend(scenario=NO_KEY_SCENARIO)
+
+
+@pytest.fixture
+def no_key_client(no_key_backend: Backend) -> Iterator[httpx.Client]:
+    with no_key_backend.client() as http:
+        yield http
+
+
+def provider_without_key() -> str:
+    """The id of the one provider the committed scenario file leaves without a key."""
+    without_key: list[str] = read_json(SCENARIO_FOLDER / f"{NO_KEY_SCENARIO}.json")[
+        "providers_without_key"
+    ]
+    assert len(without_key) == 1, without_key
+    return without_key[0]
+
+
+def models_by_key(backend: Backend) -> tuple[list[str], list[str]]:
+    """The ids of the configured models: those of the provider without a key, then the rest."""
+    keyless = provider_without_key()
+    providers = backend.configuration["workspace"]["providers"]
+    without = [m["id"] for p in providers if p["id"] == keyless for m in p["models"]]
+    others = [m["id"] for p in providers if p["id"] != keyless for m in p["models"]]
+    assert without, f"the configuration has no model of {keyless}"
+    assert others, "every configured model is of the provider without a key"
+    return without, others
+
+
+def test_the_settings_of_the_no_key_scenario_validate(no_key_client: httpx.Client) -> None:
+    validate_body("Settings", settings(no_key_client))
+
+
+def test_only_the_provider_of_the_no_key_scenario_has_no_key(
+    no_key_backend: Backend, no_key_client: httpx.Client
+) -> None:
+    keyless = provider_without_key()
+    configured = [p["id"] for p in no_key_backend.configuration["workspace"]["providers"]]
+    assert keyless in configured
+
+    served = settings(no_key_client)["providers"]
+
+    assert [p["id"] for p in served] == configured
+    for provider in served:
+        # A boolean, so that neither null nor an absent field passes for "no key".
+        assert provider["key_present"] is (provider["id"] != keyless), provider["id"]
+    assert [p["id"] for p in served if not p["key_present"]] == [keyless]
+
+
+def test_the_models_of_a_provider_without_a_key_are_still_listed(
+    no_key_backend: Backend, no_key_client: httpx.Client
+) -> None:
+    """The screen shows them, disabled: they are not left out of the settings."""
+    keyless = provider_without_key()
+    (configured,) = [
+        p for p in no_key_backend.configuration["workspace"]["providers"] if p["id"] == keyless
+    ]
+
+    (served,) = [p for p in settings(no_key_client)["providers"] if p["id"] == keyless]
+
+    assert served["name"] == configured["name"]
+    assert served["models"], "the provider without a key lists no model"
+    assert [(m["id"], m["name"]) for m in served["models"]] == [
+        (m["id"], m["name"]) for m in configured["models"]
+    ]
+
+
+def test_a_start_with_each_model_of_the_provider_without_a_key_is_refused(
+    no_key_backend: Backend, no_key_client: httpx.Client
+) -> None:
+    without, others = models_by_key(no_key_backend)
+    keyless = provider_without_key()
+    (name,) = [
+        p["name"]
+        for p in no_key_backend.configuration["workspace"]["providers"]
+        if p["id"] == keyless
+    ]
+    map_id = with_grid(no_key_backend, no_key_client)
+
+    for model_id in without:
+        problem = validate_problem(
+            start(no_key_client, map_id, model_id), 409, "provider_key_missing"
+        )
+        assert name in problem["message"], model_id
+
+    # Nothing was started: the first start that is taken is not refused as trace_running.
+    started(start(no_key_client, map_id, others[0]))
+
+
+def test_a_start_with_each_model_of_a_provider_with_a_key_is_accepted(
+    no_key_backend: Backend, no_key_client: httpx.Client
+) -> None:
+    _, others = models_by_key(no_key_backend)
+    map_id = with_grid(no_key_backend, no_key_client)
+
+    ids = {started(start(no_key_client, map_id, model_id))["trace_id"] for model_id in others}
+
+    assert len(ids) == len(others), "each trace has an id of its own"
+
+
+def test_a_trace_of_the_no_key_scenario_completes(
+    no_key_backend: Backend, no_key_client: httpx.Client
+) -> None:
+    """The scenario changes who has a key and nothing of the trace."""
+    _, others = models_by_key(no_key_backend)
+    map_id = with_grid(no_key_backend, no_key_client)
+    trace = started(start(no_key_client, map_id, others[0]))
+
+    events = read_stream(no_key_client, trace["events_url"])
+
+    assert events[-1].event == "completed"
+    assert events[-1].data["model"]["id"] == others[0]
