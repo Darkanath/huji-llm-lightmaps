@@ -280,3 +280,66 @@ Not limits of the product, and not settings: the contract version and the `/api/
 addresses (the contract); the ports inside the containers and the host port in
 `compose.yaml`; nginx's read timeout on the event stream; the design tokens, including the
 width at which the panel becomes a drawer (FR-095 makes it a token).
+
+None of the values below is a limit of the backend or of the product, and none is a
+setting: each is how the screen or the stand-in is made. `frontend/tests/fixed-values-listed.test.ts`
+and `standin/tests/unit/test_fixed_values.py` fail when a named numeric constant, an odd
+percentage or opacity in a style file, a timeout of `nginx.conf`, or the theme the page
+starts in is not accounted for here (SC-015, T119). Each name below is written in code
+format because the tests look for it.
+
+**The screen's code**
+
+| Name | Value | Why it is fixed |
+|------|-------|-----------------|
+| `ZOOM_STEP` | 1.5 | One zoom step multiplies or divides the zoom by 1.5. The range of the zoom is the setting (`max_zoom_percent`); the step is how fast the buttons and keys move through it |
+| `WHEEL_NOTCH` | 100 | The pixels of one notch of a mouse wheel as Chromium reports them; a wheel or pinch delta of this size is one zoom step |
+| `PERCENT` | 100 | 100 is one image pixel on one screen pixel (`max_zoom_percent`); the conversion between a ratio and a percentage |
+| `KEY_STEP_OF_AREA` | 0.1 | An arrow key moves the view by a tenth of the visible area |
+| `PORTAL_BAR_OF_CELL` | 0.5 | The bar across the end of a portal is half a cell long; the map draws in image pixels, so the size follows the grid |
+| `LIGHT_OF_CELL` | 0.5 | A light source's marker is half a cell across; the contract carries no range (plan.md, "Notes for Feature 3") |
+| `END_TOLERANCE` | 2 | The feed counts as at its end within 2 scroll units of the bottom, so that rounding of a fractional scroll position does not stop it following |
+| `BYTES_PER_KILOBYTE` | 1024 | A kilobyte; the megabyte is 1,048,576 bytes by the plan's decision |
+| `SECONDS_PER_MINUTE`, `MINUTES_PER_HOUR` | 60 | Units of time in the elapsed-time text |
+| `SMALL_AMOUNT_DECIMALS` | 4 | Decimal places of a cost below 1; the contract carries the amount and the currency, not how to show them |
+| `NAME_ENDING_CHARACTERS` | 4 | When a file name is shortened, this many characters before the end stay visible, so that the extension does |
+| `LONGEST_EXTENSION` | 10 | The last part of a name after a dot is taken as an extension if it is no longer than this, the dot included |
+
+Also fixed in the screen, with no constant of its own: the language of number formatting
+(English, the same output on every machine); one decimal place for megabytes and seconds;
+the key under which preferences are stored in the browser (`lightmaps.preferences`); the
+four steps of the panel; the drawing of icons in their own box (viewBox coordinates and
+stroke widths) and of the legend's samples in theirs; the HTML input types that carry a
+caret (`TEXT_TYPES` of the confirmation dialog: the five types for which the HTML standard
+allows a selection).
+
+**Style files other than the tokens.** Shares of a box, not lengths on the screen: the
+indeterminate progress bar's moving segment.
+
+| Name | Why it is fixed |
+|------|-----------------|
+| `Progress.module.css: 0.4` | Opacity of the moving segment |
+| `Progress.module.css: 120%` | Width of the track of segments, wider than the bar so that the pattern slides without a gap |
+| `Progress.module.css: 10%` | Share of the track one segment fills, with the gap that follows (`16.6667%`, a sixth) |
+| `Progress.module.css: 16.6667%` | One sixth of the track: the distance after which the pattern repeats |
+
+**The page.** `index.html` starts in `data-theme="dark"` so that it is readable before the
+settings arrive; a test requires it to equal `default_theme` of the configuration.
+
+**`nginx.conf`.**
+
+| Name | Value | Why it is fixed |
+|------|-------|-----------------|
+| `proxy_read_timeout` | 1 hour | The event stream's read timeout, as listed above |
+| `proxy_connect_timeout` | 3 seconds | Reaching the backend; a backend that does not answer is reported as unreachable, not waited for |
+| `resolver_timeout` | 3 seconds | A stopped backend has no address; the screen is told so within seconds, not after a minute |
+| `resolver valid` | 5 seconds | How long the looked-up address is kept, so that a restarted or replaced backend is found without restarting the proxy |
+| `client_max_body_size` | 0 (no limit) | The size limit of an upload is the backend's (`max_file_size_mb`); the proxy must not state a second one |
+
+**The stand-in.**
+
+| Name | Value | Why it is fixed |
+|------|-------|-----------------|
+| `SERVE_PORT` | 8000 | The port inside the container, as listed above |
+| `BYTES_PER_MEGABYTE` | 1,048,576 | The plan's megabyte; the contract carries bytes |
+| `CANCEL_CHECK_SECONDS` | 0.05 | How often the player looks for a cancel while it waits between events; far under SC-008's 2 seconds. Stand-in only: the real backend decides its own |
