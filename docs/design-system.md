@@ -441,9 +441,12 @@ Keyboard: the message takes no focus; the only stop is the `action`.
 | `ok` | `boolean` | Which state holds |
 | `okText` | `string` | The words when `ok` |
 | `notOkText` | `string` | The words when not |
+| `compact?` | `boolean` | Shows the mark and the name alone; the words stay in the text, out of sight |
 
 Reads as one phrase, "name · words". States: ok (check mark, green edge and text), not ok
-(dash mark, neutral). Not a control. Keyboard: none.
+(dash mark, neutral); each also compact, where the mark alone shows the state in view. The
+top bar uses compact below `--layout-switch-width`, so that it stays on one line. Not a
+control. Keyboard: none.
 
 ### Progress
 

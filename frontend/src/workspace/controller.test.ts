@@ -1657,3 +1657,30 @@ describe("the layers of the map (FR-008)", () => {
     expect(context.controller.getState().workspace.layers.grid).toBe(false);
   });
 });
+
+describe("the drawer (FR-095, FR-096)", () => {
+  it("opens and closes when asked, and tells the subscribers only of a change", async () => {
+    const context = await startWith(ok(settingsWith()));
+    let told = 0;
+    context.controller.subscribe(() => {
+      told += 1;
+    });
+    expect(context.controller.getState().workspace.drawerOpen).toBe(false);
+    context.controller.setDrawerOpen(true);
+    expect(context.controller.getState().workspace.drawerOpen).toBe(true);
+    expect(told).toBe(1);
+    context.controller.setDrawerOpen(true);
+    expect(told).toBe(1);
+    context.controller.setDrawerOpen(false);
+    expect(context.controller.getState().workspace.drawerOpen).toBe(false);
+    expect(told).toBe(2);
+  });
+
+  it("closed by the user after a map loaded, it stays closed, and is not written to the preferences", async () => {
+    const context = await withMap();
+    expect(context.controller.getState().workspace.drawerOpen).toBe(true);
+    context.controller.setDrawerOpen(false);
+    expect(context.controller.getState().workspace.drawerOpen).toBe(false);
+    expect(context.storage.writes()).toBe(0);
+  });
+});

@@ -41,3 +41,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Compact: the mark and the name, for a line with no room for the words. */
+.indicator[data-compact] {
+  padding-inline: var(--space-2);
+}

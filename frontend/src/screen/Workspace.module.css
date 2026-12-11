@@ -5,19 +5,28 @@
  * centred in their column and no wider than the map's largest width. Tokens only.
  *
  * The page is as tall as the window: the map column and the panel each scroll on their
- * own, so the top bar and the panel stay in place. Below --layout-switch-width the panel
- * becomes a drawer; that layout is added with the drawer.
+ * own, so the top bar and the panel stay in place.
+ *
+ * Below --layout-switch-width the page carries data-layout="drawer" (a media query cannot
+ * use the token, so the screen reads it and says which layout this is). The map column
+ * then takes the full width, and the panel is a drawer that slides over it from the right,
+ * beneath the top bar, with a scrim over the map column while it is open.
  */
 
+/* One column, never wider than the window whatever a row holds. */
 .page {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
 }
 
+/* What the drawer and its scrim are placed in; the closed drawer waits outside its edge. */
 .columns {
+  position: relative;
   display: flex;
   min-height: 0;
+  overflow: hidden;
 }
 
 .main {
@@ -110,4 +119,35 @@
   overflow-y: auto;
   border-left: var(--border-width) solid var(--color-line);
   background-color: var(--color-panel);
+}
+
+/* ---------- The drawer layout ---------- */
+
+[data-layout="drawer"] .panel {
+  position: absolute;
+  z-index: var(--z-drawer);
+  inset-block: 0;
+  inset-inline-end: 0;
+  max-width: 100%;
+  box-shadow: var(--shadow-overlay);
+  transition:
+    transform var(--motion-duration-slow) var(--motion-easing),
+    visibility 0s linear;
+}
+
+/* Closed: beyond the right edge, and gone once it has slid there, so that nothing in it
+   is seen, read out or reached. */
+[data-layout="drawer"] .panel[data-open="false"] {
+  transform: translateX(100%);
+  visibility: hidden;
+  box-shadow: none;
+  transition-delay: 0s, var(--motion-duration-slow);
+}
+
+/* Beneath the drawer, which comes after it, and over everything else in the column. */
+.scrim {
+  position: absolute;
+  z-index: var(--z-drawer);
+  inset: 0;
+  background-color: var(--color-scrim);
 }

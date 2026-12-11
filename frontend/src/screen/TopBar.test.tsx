@@ -35,6 +35,21 @@ function setup(given: Settings | null = settings(), theme: Theme | null = "dark"
   return { ...view, onThemeChange, user: userEvent.setup() };
 }
 
+/** The top bar as it is below the layout's switch width: with the drawer's button. */
+function setupWithDrawer(open: boolean, given: Settings | null = settings()) {
+  const onThemeChange = vi.fn<(theme: Theme) => void>();
+  const onToggle = vi.fn<() => void>();
+  const view = render(
+    <TopBar
+      settings={given}
+      theme="dark"
+      onThemeChange={onThemeChange}
+      drawer={{ open, panelId: "the-panel", onToggle }}
+    />,
+  );
+  return { ...view, onThemeChange, onToggle, user: userEvent.setup() };
+}
+
 const indicators = (): HTMLElement[] =>
   within(screen.getByRole("list", { name: "Provider keys" })).getAllByRole("listitem");
 
@@ -133,6 +148,94 @@ describe("TopBar", () => {
       setup(null, null);
       const theme = screen.getByRole("switch", { name: "Dark theme" });
       expect(theme.getAttribute("aria-checked") ?? String((theme as HTMLInputElement).checked)).toBe("false");
+    });
+  });
+
+  describe("the drawer's button (FR-095, FR-096)", () => {
+    it("is not there when the panel is fixed beside the map", () => {
+      setup();
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(screen.getByRole("banner").hasAttribute("data-compact")).toBe(false);
+    });
+
+    it("names the panel it opens and says whether it is open", () => {
+      const closed = setupWithDrawer(false);
+      const button = screen.getByRole("button", { name: "Steps" });
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.getAttribute("aria-controls")).toBe("the-panel");
+      closed.unmount();
+      setupWithDrawer(true);
+      expect(screen.getByRole("button", { name: "Steps" }).getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("asks for the drawer to be opened or closed, by pointer and by keyboard", async () => {
+      const { onToggle, user } = setupWithDrawer(false);
+      const button = screen.getByRole("button", { name: "Steps" });
+      await user.click(button);
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      button.focus();
+      await user.keyboard("{Enter}");
+      expect(onToggle).toHaveBeenCalledTimes(2);
+      await user.keyboard(" ");
+      expect(onToggle).toHaveBeenCalledTimes(3);
+    });
+
+    it("comes last in the bar, after the theme switch", async () => {
+      const { user } = setupWithDrawer(false);
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole("switch", { name: "Dark theme" }));
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Steps" }));
+    });
+
+    it("is given to the caller through `drawerButtonRef`, to return focus to", () => {
+      const ref = { current: null as HTMLButtonElement | null };
+      render(
+        <TopBar
+          settings={settings()}
+          theme="dark"
+          onThemeChange={() => undefined}
+          drawer={{ open: false, panelId: "the-panel", onToggle: () => undefined }}
+          drawerButtonRef={ref}
+        />,
+      );
+      expect(ref.current).toBe(screen.getByRole("button", { name: "Steps" }));
+    });
+  });
+
+  describe("on one line below the layout's switch width", () => {
+    it("is compact: each indicator shows its mark and its name, and still says its state", () => {
+      setupWithDrawer(false);
+      expect(screen.getByRole("banner").getAttribute("data-compact")).toBe("true");
+      expect(indicators().map((item) => item.textContent)).toEqual([
+        "Second House · key set",
+        "Third House · no key",
+        "First House · key set",
+      ]);
+      for (const item of indicators()) {
+        expect(item.querySelector("[data-compact=true]")).not.toBeNull();
+        expect(item.querySelector(".visually-hidden")?.textContent).toMatch(/^ · (key set|no key)$/);
+      }
+    });
+
+    it("keeps the theme switch's name, with its words out of sight", async () => {
+      const { onThemeChange, user } = setupWithDrawer(false);
+      const theme = screen.getByRole<HTMLInputElement>("switch", { name: "Dark theme" });
+      expect(theme.getAttribute("aria-label")).toBe("Dark theme");
+      expect(screen.queryByText("Dark theme")).toBeNull();
+      await user.click(theme);
+      expect(onThemeChange).toHaveBeenCalledExactlyOnceWith("light");
+    });
+
+    it("keeps the Simulated marker whole", () => {
+      setupWithDrawer(false, settings({ simulated: true }));
+      expect(screen.getByText("Simulated")).not.toBeNull();
+    });
+
+    it("beside a fixed panel the indicators and the theme switch say everything in view", () => {
+      setup();
+      for (const item of indicators()) expect(item.querySelector(".visually-hidden")).toBeNull();
+      expect(screen.getByText("Dark theme")).not.toBeNull();
     });
   });
 });

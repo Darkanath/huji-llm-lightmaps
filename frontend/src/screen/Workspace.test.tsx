@@ -132,6 +132,7 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
+    setDrawerOpen: () => undefined,
   };
 }
 

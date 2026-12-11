@@ -264,6 +264,12 @@ export interface Controller {
   setLayer(layer: Layer, shown: boolean): void;
   /** Opens a step of the panel, which closes the others. An unavailable step stays closed. */
   openStep(step: Step): void;
+  /**
+   * Opens or closes the drawer the panel is below the layout's switch width (FR-095): the
+   * button of the top bar, and Escape. It also opens and closes by itself (FR-096). Kept
+   * for as long as the page is open, and not remembered.
+   */
+  setDrawerOpen(open: boolean): void;
 }
 
 /** The attribute of the document's root element that the tokens are chosen by. */
@@ -1049,6 +1055,10 @@ export function createController(dependencies: ControllerDependencies = {}): Con
 
     openStep(step) {
       dispatch({ type: "step_opened", step });
+    },
+
+    setDrawerOpen(open) {
+      dispatch({ type: open ? "drawer_opened" : "drawer_closed" });
     },
   };
 }

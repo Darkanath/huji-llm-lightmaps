@@ -962,12 +962,23 @@ describe("the drawer (FR-095, FR-096)", () => {
   });
 
   it.each(["cancelled", "failed", "capped"] as const)(
-    "stays as it is, with the step, when a trace ends %s",
+    "opens by itself, on the step that was open, when a trace ends %s (FR-096)",
     (status) => {
       const running = run(prepared, [{ type: "step_opened", step: 3 }, { type: "trace_started" }]);
+      expect(running.drawerOpen).toBe(false);
       const state = reduceWorkspace(running, { type: "trace_ended", status }, traceIn(status, 1));
       expect(state.openStep).toBe(3);
-      expect(state.drawerOpen).toBe(false);
+      expect(state.drawerOpen).toBe(true);
+    },
+  );
+
+  it.each(["cancelled", "failed", "capped"] as const)(
+    "opens when a trace ends %s having placed nothing, too",
+    (status) => {
+      const running = run(prepared, [{ type: "step_opened", step: 3 }, { type: "trace_started" }]);
+      const state = reduceWorkspace(running, { type: "trace_ended", status }, traceIn(status, 0));
+      expect(state.openStep).toBe(3);
+      expect(state.drawerOpen).toBe(true);
     },
   );
 });

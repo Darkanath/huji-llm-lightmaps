@@ -487,6 +487,10 @@ function StatusIndicators() {
         <StatusIndicator name="Service one" ok okText="key set" notOkText="no key" />
         <StatusIndicator name="Service two" ok={false} okText="key set" notOkText="no key" />
       </div>
+      <div className={styles.bar}>
+        <StatusIndicator name="Service one" ok compact okText="key set" notOkText="no key" />
+        <StatusIndicator name="Service two" ok={false} compact okText="key set" notOkText="no key" />
+      </div>
     </Section>
   );
 }

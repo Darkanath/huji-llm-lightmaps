@@ -75,3 +75,33 @@ describe("StatusIndicator", () => {
     expect(document.activeElement?.textContent).toBe("After");
   });
 });
+
+describe("StatusIndicator, compact", () => {
+  it("shows the name alone and keeps the words of the state out of sight, in the same phrase", () => {
+    const { container } = render(<StatusIndicator name="Provider A" ok compact {...words} />);
+    expect(pill(container).textContent).toBe("Provider A · key set");
+    expect(pill(container).getAttribute("data-compact")).toBe("true");
+    const hidden = pill(container).querySelector(".visually-hidden");
+    expect(hidden?.textContent).toBe(" · key set");
+    // What is seen is the name, whole, and nothing else.
+    const seen = [...pill(container).querySelectorAll("span")].filter(
+      (span) => !span.classList.contains("visually-hidden") && span.children.length === 0,
+    );
+    expect(seen.map((span) => span.textContent)).toEqual(["Provider A"]);
+  });
+
+  it("still tells the two states apart by the shape of the mark", () => {
+    const ok = render(<StatusIndicator name="Provider A" ok compact {...words} />);
+    expect(mark(ok.container).getAttribute("data-shape")).toBe("check");
+    ok.unmount();
+    const missing = render(<StatusIndicator name="Provider B" ok={false} compact {...words} />);
+    expect(mark(missing.container).getAttribute("data-shape")).toBe("dash");
+    expect(pill(missing.container).textContent).toBe("Provider B · no key");
+  });
+
+  it("is not compact unless asked", () => {
+    const { container } = render(<StatusIndicator name="Provider A" ok {...words} />);
+    expect(pill(container).hasAttribute("data-compact")).toBe(false);
+    expect(pill(container).querySelector(".visually-hidden")).toBeNull();
+  });
+});

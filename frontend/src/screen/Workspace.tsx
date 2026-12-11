@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { AccordionStep, type AccordionStepState } from "../design/components/AccordionStep/AccordionStep";
 import { Button } from "../design/components/Button/Button";
@@ -27,6 +27,7 @@ import {
   type WorkspaceState,
 } from "../workspace/state";
 import { DropZone } from "./DropZone";
+import { useDrawerLayout } from "./layout";
 import { MapHeader } from "./MapHeader";
 import { GeometryLayer } from "./map/GeometryLayer";
 import { GridLayer } from "./map/GridLayer";
@@ -46,6 +47,12 @@ import styles from "./Workspace.module.css";
  * keeps itself is what was last dropped on the map that could not be a map at all (several
  * files, or no file): nothing was sent, so the controller has nothing to know.
  *
+ * Below the layout's switch width the panel is a drawer over the map column, opened and
+ * closed by a button of the top bar and closed by Escape (FR-095, FR-096). Whether it is
+ * open is the controller's state, which also opens and closes it by itself. While it is
+ * open the map column behind it takes no focus and no pointer; while it is closed the
+ * panel takes none. Opened, it takes the focus on the header of the open step; closed, it
+ * returns the focus to its button.
  */
 
 /** The four steps, in order, with their names (FR-002). */
@@ -230,6 +237,14 @@ export function Workspace({ controller }: WorkspaceProps) {
   /** The header of each step, by its number, for moving focus to the one that opened. */
   const stepHeaders = useRef(new Map<Step, HTMLButtonElement>());
   const [invalidDrop, setInvalidDrop] = useState<InvalidDrop | null>(null);
+  const panelId = useId();
+  const drawerButton = useRef<HTMLButtonElement>(null);
+  const drawerLayout = useDrawerLayout();
+  /** The drawer is on the screen: the layout has one, and the state says it is open. */
+  const drawerShown = drawerLayout && workspace.drawerOpen;
+  /** Whether it was on the screen at the last look, to tell an opening from a closing. */
+  const drawerWasShown = useRef(drawerShown);
+  const asking = workspace.pendingConfirmation !== null;
 
   // A new map takes away the control the file was chosen with (the drop zone's button, or
   // Replace image as its step closes), and a confirmed grid takes away Confirm grid as its
@@ -241,6 +256,26 @@ export function Workspace({ controller }: WorkspaceProps) {
     if (active !== null && active !== document.body) return;
     stepHeaders.current.get(openStep)?.focus();
   }, [map, openStep]);
+
+  // The drawer takes the focus when it opens and gives it to its button when it closes
+  // (FR-096), whoever opened or closed it. A change of layout moves nothing.
+  useEffect(() => {
+    const was = drawerWasShown.current;
+    drawerWasShown.current = drawerShown;
+    if (!drawerLayout || was === drawerShown) return;
+    if (drawerShown) stepHeaders.current.get(openStep)?.focus();
+    else drawerButton.current?.focus();
+  }, [drawerLayout, drawerShown, openStep]);
+
+  // Escape closes the open drawer (FR-096). One that answers a confirmation is the dialog's.
+  useEffect(() => {
+    if (!drawerShown || asking) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) controller.setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawerShown, asking, controller]);
 
   const retry = () => {
     // The button is about to leave the page; focus stays where it was, on the map area.
@@ -266,14 +301,24 @@ export function Workspace({ controller }: WorkspaceProps) {
   const question = confirmationWords(workspace.pendingConfirmation);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-layout={drawerLayout ? "drawer" : "fixed"}>
       <TopBar
         settings={settings.status === "loaded" ? settings.settings : null}
         theme={workspace.theme}
         onThemeChange={controller.setTheme}
+        drawer={
+          drawerLayout
+            ? {
+                open: workspace.drawerOpen,
+                panelId,
+                onToggle: () => controller.setDrawerOpen(!workspace.drawerOpen),
+              }
+            : undefined
+        }
+        drawerButtonRef={drawerButton}
       />
       <div className={styles.columns}>
-        <main className={styles.main}>
+        <main className={styles.main} inert={drawerShown}>
           <section className={styles.mapHeader} aria-labelledby="map-header-heading">
             <h2 id="map-header-heading" className="visually-hidden">
               Map details
@@ -358,7 +403,24 @@ export function Workspace({ controller }: WorkspaceProps) {
           </section>
         </main>
 
-        <aside className={styles.panel} aria-labelledby="panel-heading">
+        {/* Over the map column while the drawer is open: pressing it closes the drawer.
+            The keyboard's ways are the button and Escape. */}
+        {drawerShown ? (
+          <div
+            role="presentation"
+            className={styles.scrim}
+            data-drawer-scrim=""
+            onPointerDown={() => controller.setDrawerOpen(false)}
+          />
+        ) : null}
+
+        <aside
+          id={panelId}
+          className={styles.panel}
+          aria-labelledby="panel-heading"
+          data-open={drawerLayout ? (workspace.drawerOpen ? "true" : "false") : undefined}
+          inert={drawerLayout && !workspace.drawerOpen}
+        >
           <h2 id="panel-heading" className="visually-hidden">
             Steps
           </h2>

@@ -492,11 +492,12 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       };
     case "trace_ended":
       // "Downloaded" counts from here. On completion the panel opens the Export step
-      // (FR-046), and the drawer with it, as the step changed on the user's behalf (FR-096).
+      // (FR-046). However the trace ended, the drawer opens: what can be done next (the
+      // download, or Start trace again) is in the panel (FR-096).
       // A cancel that failed is over with the trace: there is nothing left to cancel.
       return action.status === "completed"
         ? { ...state, traceCancel: notCancelling, downloaded: false, openStep: 4, drawerOpen: true }
-        : { ...state, traceCancel: notCancelling, downloaded: false };
+        : { ...state, traceCancel: notCancelling, downloaded: false, drawerOpen: true };
 
     case "trace_cancel_requested":
       return state.traceCancel === notCancelling ? state : { ...state, traceCancel: notCancelling };

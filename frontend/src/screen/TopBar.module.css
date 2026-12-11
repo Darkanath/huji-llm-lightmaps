@@ -39,3 +39,33 @@
 .providers > li {
   display: inline-flex;
 }
+
+/* ---------- Compact: below the layout's switch width, on one line ---------- */
+
+.bar[data-compact] {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+}
+
+.bar[data-compact] .side {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The indicators give way last of all: a name too long for the line is cut short in its
+   pill, and everything else in the bar stays whole. */
+.bar[data-compact] .providers {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bar[data-compact] .providers > li {
+  min-width: 0;
+}
+
+.bar[data-compact] .side > :not(.providers) {
+  flex: none;
+}
