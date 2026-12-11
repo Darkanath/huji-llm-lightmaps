@@ -13,21 +13,36 @@
   min-height: var(--size-zoom-button);
 }
 
+/* One line: the name in a column that gives way, then one column per detail, each as wide
+   as it is. The line is never narrower than its details, so in a narrow column the
+   controls move beneath it and nothing runs under them. */
 .details {
-  display: flex;
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, auto);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   align-items: baseline;
-  gap: var(--space-1);
-  min-width: 0;
+  justify-content: start;
+  column-gap: var(--space-1);
+  min-width: min-content;
   white-space: nowrap;
 }
 
-/* The name gives way first: the size is always shown whole. */
+/* The name gives way first: the size and the grid are always shown whole. */
 .name {
   min-width: 0;
   overflow: hidden;
   font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
+}
+
+/* A dot and what it introduces: never parted. */
+.detail {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-1);
 }
 
 .separator,

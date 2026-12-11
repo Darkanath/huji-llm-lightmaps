@@ -71,6 +71,18 @@ describe("MapHeader", () => {
     expect(screen.queryByText(/cells/)).toBeNull();
   });
 
+  it("keeps each detail together with the dot before it, so that neither is ever parted from the other", () => {
+    render(
+      <MapHeader fileName="cave.png" width={1680} height={1120} grid={{ columns: 12, rows: 8, cell_size_px: 140 }} />,
+    );
+
+    for (const text of ["1,680 × 1,120 px", "12 × 8 cells · 140 px"]) {
+      const detail = screen.getByText(text).parentElement;
+      expect(detail?.textContent).toBe(`·${text}`);
+      expect(detail?.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+    }
+  });
+
   it("holds the grid switch at the right, before the other controls, showing what it is given", () => {
     const { rerender } = render(
       <MapHeader fileName="cave.png" width={10} height={10} gridShown onGridShownChange={() => undefined}>

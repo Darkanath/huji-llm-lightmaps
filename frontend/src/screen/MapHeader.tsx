@@ -44,17 +44,19 @@ export function MapHeader({
         <span className={styles.name} title={fileName}>
           {fileName}
         </span>
-        <span className={styles.separator} aria-hidden="true">
-          ·
+        <span className={styles.detail}>
+          <span className={styles.separator} aria-hidden="true">
+            ·
+          </span>
+          <span className={styles.size}>{`${formatNumber(width)} × ${formatPixels(height)}`}</span>
         </span>
-        <span className={styles.size}>{`${formatNumber(width)} × ${formatPixels(height)}`}</span>
         {grid === null ? null : (
-          <>
+          <span className={styles.detail}>
             <span className={styles.separator} aria-hidden="true">
               ·
             </span>
             <span className={styles.size}>{gridCellsMessage(grid)}</span>
-          </>
+          </span>
         )}
       </p>
       {onGridShownChange === undefined && !hasChildren ? null : (
