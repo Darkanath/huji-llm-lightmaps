@@ -395,7 +395,11 @@ check the screen reaches the state it is for.
   | US7.3 each scenario's state | scen/success, scen/failure, scen/capped, scen/no-key, scen/estimated-grid, scen/rejected-upload |
   | US7.4 changed file size, no rebuild: drop zone and rejection | us7 "with the largest file size changed" |
   | US7.5 not simulated: no marker | states "with a backend that does not report itself as simulated" (new) |
-  | US8.1 to US8.5 keyboard alone; both widths; contrast; zoom; drawer | **Not built yet: Phase 10** (T111 to T116). Contrast is already held by `frontend/tests/tokens.test.ts` and the axe check of every test above, in both themes and at both widths |
+  | US8.1 keyboard alone: every step, a visible focus marker, confirmations answered and dismissed | us8-keyboard "the whole flow, from the file picker to the download, is completed with keys alone"; the three "the question before …" tests; "with a result on the screen, Tab goes once round every control"; "a file name too long for one line is read in full" (Phase 10) |
+  | US8.2 at 768 and 1280 px everything reachable, nothing cut off or overlapped but by the open drawer | us8-layout "in every state of the flow nothing is cut off or overlapped except by the open drawer"; "at or above the switch width the panel is fixed on the right" (Phase 10) |
+  | US8.3 contrast in either theme; geometry distinguishable | `frontend/tests/tokens.test.ts` (every pair of the tokens, both themes); the axe check of every state of every test, in both themes at both widths; accessibility "the gallery" in both themes (Phase 10) |
+  | US8.4 zoom in, zoom out, fit, move around | us8-layout "the zoom controls zoom in step by step from the fitted view up to the largest zoom of the Settings"; "a map zoomed in beyond its area is moved with the arrow keys, by dragging and with the wheel"; "the grid overlay and the traced geometry stay on the image" (Phase 10) |
+  | US8.5 at 768 px the map takes the full width; the drawer and its button; it opens by itself | us8-layout "below the switch width the map column takes the full width, and the panel is a drawer"; "the drawer is opened and closed with the keyboard"; "the drawer opens by itself after a map is loaded and after a trace ends, and Start trace closes it"; "during a trace the drawer opened again reaches Cancel trace" (Phase 10) |
 
   | Edge case (spec.md) | Reached by |
   |---|---|
@@ -433,9 +437,10 @@ check the screen reaches the state it is for.
   | `trace_not_found` | states "a cancel refused because the backend no longer has the trace" (new) |
 
   *Read off for SC-002.* 56 acceptance scenarios, 18 edge cases and 11 rows of failures:
-  85 states listed. 80 are reached by an end-to-end test that runs offline. The 5 that are
-  not are the acceptance scenarios of User Story 8, whose screen (drawer, zoom, the
-  keyboard run) is Phase 10's to build and test; they are not counted as covered.
+  85 states listed. All 85 are reached by an end-to-end test that runs offline. At T110
+  it was 80: the 5 acceptance scenarios of User Story 8 had no screen yet (drawer, zoom,
+  the keyboard run). Phase 10 built it and its tests (T111 to T115), named in the five
+  rows of User Story 8 above.
 
   *Defects found and fixed.*
 
@@ -482,7 +487,7 @@ theme.
 - [X] T112 [US8] Implement zoom and pan in `frontend/src/screen/map/MapView.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): zoom in, zoom out and a button that returns to fit and shows the current zoom, from fit up to `max_zoom_percent` of `Settings` (FR-009); pan by dragging, scrolling and arrow keys when the map has focus; plus and minus keys; all layers move together; the view resets to fit when the map or working size changes
 - [X] T113 [P] [US8] Write `frontend/e2e/stories/us8-keyboard.spec.ts`: the whole flow from the file picker to the download using only keyboard events, at both widths and in both themes, asserting after every step that the focused element is visible and has a visible focus ring, and that each confirmation can be answered and dismissed (SC-011)
 - [X] T114 [P] [US8] Write `frontend/e2e/stories/us8-layout.spec.ts`: at 768 and 1280 pixels no element is cut off or overlapped except by the open drawer, checked by bounding boxes in every state of the flow; the drawer behaviour of User Story 8 scenario 5, and that during a trace reopening the drawer reaches Cancel trace (FR-096); zoom controls of scenario 4
-- [ ] T115 [P] [US8] Write `frontend/e2e/stories/accessibility.spec.ts`: the axe check on the gallery page in both themes and on every screen state reached in the scenario and story tests (add the check call to each of those tests' steps); status changes are exposed through the live region
+- [X] T115 [P] [US8] Write `frontend/e2e/stories/accessibility.spec.ts`: the axe check on the gallery page in both themes and on every screen state reached in the scenario and story tests (add the check call to each of those tests' steps); status changes are exposed through the live region
 - [X] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
 
   **Note from the Phase 9 checkpoint.** A feed line out of view is sized by an estimate of
@@ -525,6 +530,13 @@ theme.
   (median; 5.5 to 6.2). At that rate, about 3,500 events a second, the screen falls behind
   the stream by up to 3.7 seconds, which is more than the 1 second SC-007 gives a placed
   item. T085 holds that second at the rate of the six scenarios.
+
+  *A second set, from the run of the whole suite at the Phase 10 checkpoint (the same day,
+  after an hour of other tests on the same machine).* Medians at 1280 px / 768 px: columns
+  typed 36.2 / 40.9 ms; geometry off 37.8 / 48.4 ms; geometry on 62.0 / 60.9 ms; longest
+  frame 83.4 / 83.3 ms; 5,000 lines kept. Every threshold is met again, the longest frame
+  with 17 ms to spare where the first set had 33 ms. The trace was shown after 5.6 s at
+  1280 px and after 15 s at 768 px, where the first set was not measured.
 
 **Checkpoint**: the interface standard of the constitution is met and tested.
 

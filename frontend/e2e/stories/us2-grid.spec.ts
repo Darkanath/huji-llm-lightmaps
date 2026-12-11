@@ -264,6 +264,7 @@ test("on 2800 × 2100, a typed value updates rows, cell size and overlay; 40 col
     "Confirming it removes 20 pixels from the bottom edge, leaving an image of 2,800 × 2,080 px.",
   );
   await expect(gridStep(page)).not.toContainText("right edge");
+  await expectNoAxeViolations(page);
 
   // 40 columns: cell = 2800 / 40 = 70; rows = 2100 / 70 = 30; nothing is left over.
   await columnsField(page).fill("40");
@@ -274,6 +275,7 @@ test("on 2800 × 2100, a typed value updates rows, cell size and overlay; 40 col
   // 40 by 30 cells: 2800 / 70 across, 2100 / 70 down.
   await expectOverlay(page, map, { cell: 70, width: 2800, height: 2100 });
   await expect(mapHeader(page)).toContainText("40 × 30 cells · 70 px");
+  await expectNoAxeViolations(page);
 
   const answer = await confirm(page);
 
@@ -293,6 +295,7 @@ test("on 2800 × 2100, a typed value updates rows, cell size and overlay; 40 col
   await expect(mapHeader(page)).toContainText("40 × 30 cells · 70 px");
   await expectVisibleArea(page, map, 2800, 2100);
   await expectOverlay(page, map, { cell: 70, width: 2800, height: 2100 });
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -348,6 +351,7 @@ test("on 2800 × 2100, sizes that fill the image exactly are offered, at most th
   await expect(fitPills(page)).toHaveText(offered(from30));
   expect(await fitPills(page).count()).toBeLessThanOrEqual(settings.suggestion_count);
   await expect(fitPills(page).filter({ hasText: /^28 × 21$/ })).toHaveCount(1);
+  await expectNoAxeViolations(page);
 
   // Choosing one sets the field, which takes the focus; the value is then no suggestion.
   await fitPills(page).filter({ hasText: /^40 × 30$/ }).click();
@@ -363,6 +367,7 @@ test("on 2800 × 2100, sizes that fill the image exactly are offered, at most th
   await expect(stated(page, "Cell size")).toHaveText("100 px");
   await expectOverlay(page, map, { cell: 100, width: 2800, height: 2100 });
   await expect(fitPills(page).filter({ hasText: /^28 × 21$/ })).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -453,6 +458,7 @@ test("on 2000 × 1500, 30 columns offer the crop in the exact words; without con
   expect(sent.map((request) => request.postDataJSON() as unknown)).toEqual([{ columns: 30, crop_consent: true }]);
   expect(answer).toEqual(CROPPED_GRID);
   await expectCropConfirmed(page, map);
+  await expectNoAxeViolations(page);
 
   // The image shown is still the user's own, whole: only less of it is in view (FR-028).
   const image = drawing(page, map.name).locator("image");
@@ -503,6 +509,7 @@ test("the crop of scenario 4 is typed, accepted and confirmed with the keyboard 
   await expectCropConfirmed(page, map);
   // The button is gone with its step; focus is on something in the page, not lost.
   await expect(page.locator("body")).not.toBeFocused();
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -542,6 +549,7 @@ test("changing a confirmed grid returns it to not confirmed, and the next grid i
   await expect(gridStep(page).getByText(FILLS_EXACTLY, { exact: true })).toBeVisible();
   await expect(consentBox(page)).toHaveCount(0);
   await expectOverlay(page, map, { cell: 50, width: 2000, height: 1500 });
+  await expectNoAxeViolations(page);
 
   const answer = await confirm(page);
 
@@ -564,6 +572,7 @@ test("changing a confirmed grid returns it to not confirmed, and the next grid i
   await expect(mapHeader(page)).toContainText("40 × 30 cells · 50 px");
   await expectVisibleArea(page, map, 2000, 1500);
   await expectOverlay(page, map, { cell: 50, width: 2000, height: 1500 });
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -630,12 +639,14 @@ test("on 1000 × 800, 60 columns are refused with the reason and cannot be confi
     right: { x: 986, y: 0, width: 14, height: 800 },
     bottom: { x: 0, y: 799, width: 986, height: 1 },
   });
+  await expectNoAxeViolations(page);
 
   await consentBox(page).check();
   const answer = await confirm(page);
   expect(answer).toMatchObject({ columns: 58, rows: 47, cell_size_px: 17, working_width_px: 986, working_height_px: 799 });
   await expect(mapHeader(page)).toContainText("986 × 799 px");
   await expect(mapHeader(page)).toContainText("58 × 47 cells · 17 px");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -665,6 +676,7 @@ test("a value typed before the proposal arrives is kept when it does, and is the
   // Awaited, and the field is usable meanwhile (FR-065).
   await expect(gridStep(page).getByRole("progressbar", { name: "Looking for a grid in the image" })).toBeVisible();
   await expect(columnsField(page)).toHaveValue("");
+  await expectNoAxeViolations(page);
   await columnsField(page).fill("35");
 
   const proposed = page.waitForResponse((response) => response.url().endsWith("/grid-proposal"));
@@ -673,6 +685,7 @@ test("a value typed before the proposal arrives is kept when it does, and is the
   expect(await (await proposed).json()).toEqual({ available: true, source: "detected", columns: 40 });
   await expect(gridStep(page).getByText("Detected", { exact: true })).toBeVisible();
   await expect(columnsField(page)).toHaveValue("35");
+  await expectNoAxeViolations(page);
 
   // 35 columns: cell 80, 26 rows, 20 pixels off the bottom (worked in the test above).
   await expect(stated(page, "Rows")).toHaveText("26");
@@ -691,6 +704,7 @@ test("a value typed before the proposal arrives is kept when it does, and is the
   await expect(gridStep(page).getByText("Detected", { exact: true })).toBeVisible();
   await expect(columnsField(page)).toHaveValue("35");
   await expect(gridStep(page).getByTestId("grid-confirmed")).toContainText("35 × 26 cells of 80 px.");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -709,6 +723,7 @@ test("while the grid is not confirmed, Start trace in the Model step is unavaila
   const start = panel(page).getByRole("region", { name: "Model" }).getByRole("button", { name: "Start trace" });
   await expect(start).toHaveAttribute("aria-disabled", "true");
   await expect(start).toHaveAccessibleDescription("Confirm the grid before starting a trace.");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -751,9 +766,11 @@ test("a value below 1, above the configured maximum or not a whole number is ref
     "With this many columns a cell is taller than the image, so no complete row fits. Enter more columns.",
   );
   await expect(refusal).not.toContainText(range);
+  await expectNoAxeViolations(page);
   await columnsField(page).fill(String(max));
   await expect(columnsField(page)).toHaveValue(String(max));
   await expect(gridStep(page).getByText(range, { exact: true })).toHaveCount(0);
+  await expectNoAxeViolations(page);
 
   // Empty: no value and no error.
   await columnsField(page).fill("");
@@ -789,6 +806,7 @@ test("the Grid switch of the map header hides and shows the overlay, which is on
   await expect(gridSwitch(page)).not.toBeChecked();
   await expect(overlay(page, map)).toHaveCount(0);
   await expect(mapHeader(page)).toContainText("40 × 30 cells · 70 px");
+  await expectNoAxeViolations(page);
   // It stays hidden while the value changes. 28 columns: 100 px cells, 21 rows.
   await showPanel(page);
   await columnsField(page).fill("28");
@@ -799,6 +817,7 @@ test("the Grid switch of the map header hides and shows the overlay, which is on
   await gridSwitch(page).click();
   await expect(gridSwitch(page)).toBeChecked();
   await expectOverlay(page, map, { cell: 100, width: 2800, height: 2100 });
+  await expectNoAxeViolations(page);
   await showPanel(page);
 
   // One pattern on one rectangle: 4 × 3 = 12 cells and 56 × 42 = 2,352 cells are drawn
@@ -836,6 +855,7 @@ test("the Grid switch of the map header hides and shows the overlay, which is on
   });
   expect(await elements(), "elements drawn for 2,596 cells and for 24").toBe(fewCropped);
   expect(fewCropped).toBeLessThanOrEqual(10);
+  await expectNoAxeViolations(page);
 });
 
 /** The longest the overlay may take to follow a changed value (SC-006), in milliseconds. */
@@ -920,6 +940,7 @@ test("on an image of the largest size accepted, the overlay follows a changed nu
   await expect(columnsField(page)).toHaveValue(String(last.columns));
   await expect(stated(page, "Cell size")).toContainText(" px");
   await expect(overlay(page, map).locator("pattern").first()).toHaveAttribute("width", String(last.cell));
+  await expectNoAxeViolations(page);
 });
 
 /** The strips of a square image of the side given at this many columns, as the rule gives them. */

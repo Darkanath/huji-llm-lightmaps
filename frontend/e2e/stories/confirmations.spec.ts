@@ -211,6 +211,7 @@ test("Replace image over a result that is not downloaded asks first: keeping cha
   const second = mapOf(images.map2000x1500);
   await trace(page, first);
   await open(page, "Map image");
+  await expectNoAxeViolations(page);
   const was = await everything(page, first);
   const sent = changes(page);
 
@@ -241,6 +242,7 @@ test("Replace image over a result that is not downloaded asks first: keeping cha
   await choose(page, replaceButton(page), first);
   await expect(drawing(page, first.name)).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 test("an image dropped on the map over a result that is not downloaded asks the same question: Escape keeps everything; replacing clears", async ({
@@ -250,6 +252,7 @@ test("an image dropped on the map over a result that is not downloaded asks the 
   const first = mapOf(images.map1000x800);
   const second = mapOf(images.map2800x2100);
   await trace(page, first);
+  await expectNoAxeViolations(page);
   const was = await everything(page, first);
   const sent = changes(page);
 
@@ -267,6 +270,7 @@ test("an image dropped on the map over a result that is not downloaded asks the 
   await expectAsked(page, ...REPLACE);
   await dialog(page).getByRole("button", { name: "Replace the map" }).click();
   await expectReplacedBy(page, first, second);
+  await expectNoAxeViolations(page);
 });
 
 test("after the download the map is replaced with no question, by the picker and by a drop", async ({
@@ -277,11 +281,13 @@ test("after the download the map is replaced with no question, by the picker and
   const second = mapOf(images.map2000x1500);
   await trace(page, first);
   await download(page);
+  await expectNoAxeViolations(page);
 
   await open(page, "Map image");
   await choose(page, replaceButton(page), second);
   await expectReplacedBy(page, first, second);
   await expect(dialog(page)).toHaveCount(0);
+  await expectNoAxeViolations(page);
 
   // The same by a drop, on a second downloaded result: the workspace is opened again.
   await trace(page, first);
@@ -306,6 +312,7 @@ test("changing a confirmed grid over a result that is not downloaded asks first:
   await open(page, "Grid");
   await expect(columnsField(page)).toHaveValue(COLUMNS);
   await expect(stepHeader(page, "Grid")).toContainText(CONFIRMED);
+  await expectNoAxeViolations(page);
   const was = await everything(page, map);
   const sent = changes(page);
 
@@ -333,6 +340,7 @@ test("changing a confirmed grid over a result that is not downloaded asks first:
   await columnsField(page).fill(COLUMNS);
   await expect(dialog(page)).toHaveCount(0);
   await expect(columnsField(page)).toHaveValue(COLUMNS);
+  await expectNoAxeViolations(page);
 });
 
 test("after the download a confirmed grid is changed with no question, and the geometry and the feed are cleared", async ({
@@ -347,6 +355,7 @@ test("after the download a confirmed grid is changed with no question, and the g
   await columnsField(page).fill(OTHER_COLUMNS);
   await expectGridChanged(page, map);
   await expect(dialog(page)).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -362,6 +371,7 @@ test("Start trace over a result that is not downloaded asks first: keeping start
   const map = mapOf(images.map1000x800);
   await trace(page, map);
   await open(page, "Model");
+  await expectNoAxeViolations(page);
   const was = await everything(page, map);
   const items = await geometry(page, map).count();
   const lines = await feedLines(page).count();
@@ -393,6 +403,7 @@ test("Start trace over a result that is not downloaded asks first: keeping start
   await expect(liveStatus(page)).toContainText("Trace complete");
   await expect(geometry(page, map)).toHaveCount(items);
   await expect(feedLines(page)).toHaveCount(lines);
+  await expectNoAxeViolations(page);
 });
 
 test("after the download Start trace starts the next trace with no question", async ({ page, images }) => {
@@ -422,6 +433,7 @@ test("over what a cancelled trace placed, each of the three asks first, and the 
   const map = mapOf(images.map1000x800);
   const other = mapOf(images.map2000x1500);
   await traceCancelledPartway(page, map);
+  await expectNoAxeViolations(page);
   const was = await everything(page, map);
   const sent = changes(page);
 
@@ -451,4 +463,5 @@ test("over what a cancelled trace placed, each of the three asks first, and the 
   await dialog(page).getByRole("button", { name: "Start a new trace" }).click();
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   await expect(liveStatus(page)).toContainText("Trace complete");
+  await expectNoAxeViolations(page);
 });

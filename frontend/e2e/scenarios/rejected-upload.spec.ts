@@ -239,11 +239,13 @@ test.describe("the stand-in's scenario of a rejected upload", { tag: "@scenario:
     ).not.toContain(extname(gif.name));
     expect(kind, "the scenario's reason is not this limit").not.toBe("format_not_accepted");
     await expectRejected(page, settings, gif, "format_not_accepted", () => choose(page, chooseButton(page), gif));
+    await expectNoAxeViolations(page);
 
     // An image within the limits, given next, gets the scenario's reason; and a file over a
     // limit after it gets the limit's again.
     const map = mapOf(images.map1000x800);
     await expectRejected(page, settings, map, kind, () => choose(page, chooseButton(page), map));
+    await expectNoAxeViolations(page);
     await expectRejected(page, settings, tooLarge, "dimension_too_large", () =>
       choose(page, chooseButton(page), tooLarge),
     );

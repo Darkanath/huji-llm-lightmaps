@@ -233,12 +233,14 @@ test.describe("the stand-in's scenario of an estimated grid", { tag: "@scenario:
     await expect(gridStep(page).getByText("Estimated", { exact: true })).toBeVisible();
     await expectGridShown(page, map, proposed);
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
 
     // Typed over the proposal: the step, the header and the overlay follow the user's value.
     await columnsField(page).fill(String(typed.columns));
     await expectGridShown(page, map, typed);
     await expect(stepHeader(page, "Grid")).toContainText(`${summaryOf(typed)} · not confirmed`);
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
 
     // Confirmed: what is sent and what the backend confirms is the user's value.
     const answered = page.waitForResponse((response) => isConfirmation(response.request()));
@@ -268,6 +270,7 @@ test.describe("the stand-in's scenario of an estimated grid", { tag: "@scenario:
     if (model === undefined) throw new Error("The settings offer no model of a provider with a key.");
     await modelList(page).getByRole("radio", { name: model.name }).check();
     await expect(startButton(page)).not.toHaveAttribute("aria-disabled", "true");
+    await expectNoAxeViolations(page);
     await startButton(page).click();
     await expect(cancelButton(page)).toBeVisible();
     await expectSimulatedMarker(page);
@@ -286,5 +289,6 @@ test.describe("the stand-in's scenario of an estimated grid", { tag: "@scenario:
     expect(readFileSync(await saved.path()).equals(SAMPLE), "the bytes saved are standin/fixtures/sample.dd2vtt").toBe(true);
     await expect(stepHeader(page, "Export")).toContainText("Downloaded");
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
   });
 });

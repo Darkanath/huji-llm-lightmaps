@@ -313,6 +313,7 @@ test("Start trace becomes Cancel trace in the same place, the model list is lock
   const seen = shown.map((state) => names.find((name) => state.status.includes(name))).filter((name) => name !== undefined);
   expect(seen.filter((name, index) => name !== seen[index - 1])).toEqual(names);
   expect(await drawn(page, map).count()).toBeGreaterThan(0);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -382,6 +383,7 @@ test("events arrive one by one through nginx; each item is on the map within a s
     expect(state.feed.map(unspaced)).toEqual(finalFeed.slice(0, state.feed.length).map(unspaced));
   }
   expect(await drawn(page, map).count()).toBe(items.length);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -394,6 +396,7 @@ test("with the tool-call checkbox off the feed shows reasoning only; turned on d
 }) => {
   await prepare(page, mapOf(images.map1000x800));
   await toolCallsBox(page).uncheck();
+  await expectNoAxeViolations(page);
   await start(page);
 
   // During the trace, once something has been said.
@@ -434,6 +437,7 @@ test("with the tool-call checkbox off the feed shows reasoning only; turned on d
   await expect(feedLines(page)).toHaveCount(reasoning.length);
   const without = await feedLines(page).allInnerTexts();
   reasoning.forEach((text, index) => expect(without[index] ?? "").toContain(text));
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -484,6 +488,7 @@ test("on completion the status area shows the counts, the model, the time and th
   await expect(cancelButton(page)).toHaveCount(0);
   await expect(modelList(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(modelList(page).getByRole("radio", { name: model.name })).toBeChecked();
+  await expectNoAxeViolations(page);
 });
 
 test("the geometry switch hides and shows the traced geometry, the grid switch the grid; and the legend names walls, portals and light sources with marks of different shapes", async ({
@@ -503,12 +508,14 @@ test("the geometry switch hides and shows the traced geometry, the grid switch t
   await geometrySwitch(page).click();
   await expect(geometrySwitch(page)).not.toBeChecked();
   await expect(drawn(page, map)).toHaveCount(0);
+  await expectNoAxeViolations(page);
   await expect(grid).toHaveCount(1);
   await geometrySwitch(page).click();
   await expect(drawn(page, map)).toHaveCount(all);
 
   await gridSwitch(page).click();
   await expect(grid).toHaveCount(0);
+  await expectNoAxeViolations(page);
   await expect(drawn(page, map)).toHaveCount(all);
   await gridSwitch(page).click();
   await expect(grid).toHaveCount(1);
@@ -523,6 +530,7 @@ test("the geometry switch hides and shows the traced geometry, the grid switch t
   for (const kind of ["wall", "portal", "light"] as const) {
     expect(await drawn(page, map, kind).count(), `${kind}s on the map`).toBeGreaterThan(0);
   }
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -547,6 +555,7 @@ test("a file dropped on the map while the trace runs sends no request, leaves th
   await expect(progress(page)).toBeVisible();
   await expect(drawing(page, map.name)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectNoAxeViolations(page);
 
   // The trace goes on to its end, on the same map.
   await ended(page);
@@ -555,6 +564,7 @@ test("a file dropped on the map while the trace runs sends no request, leaves th
   expect(await drawn(page, map).count()).toBe(events.filter(({ event }) => placed(event)).length);
   await expect(drawing(page, map.name)).toBeVisible();
   expect(submissions).toEqual([]);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------

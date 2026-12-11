@@ -86,8 +86,8 @@ const zoomInButton = (page: Page) => mapHeader(page).getByRole("button", { name:
 const fitButton = (page: Page) => mapHeader(page).getByRole("button", { name: /^Fit the whole map/ });
 
 /** The name of the middle button while the whole map is shown, and while it is not. */
-const FITTED_NAME = /^Fit the whole map \(shown\b/;
-const ZOOMED_NAME = /^Fit the whole map \(now at ([\d,]+)%\)$/;
+const FITTED_NAME = /^Fit the whole map, shown\b/;
+const ZOOMED_NAME = /^Fit the whole map, now at ([\d,]+)%$/;
 
 // ---------------------------------------------------------------------------------------
 // Sideways scrolling, watched all the time

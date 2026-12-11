@@ -191,6 +191,7 @@ test("a backend of a later minor version of the same contract is worked with as 
   await expect(dropZone(page)).toBeVisible();
   await expect(chooseButton(page)).toBeEnabled();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -208,8 +209,10 @@ test("with a backend that does not report itself as simulated there is no Simula
   expect(settings.simulated).toBe(false);
   await expect(simulatedMarker(page)).toHaveCount(0);
   await expect(page.getByText("Simulated")).toHaveCount(0);
+  await expectNoAxeViolations(page);
   await load(page, map);
   await expect(simulatedMarker(page)).toHaveCount(0);
+  await expectNoAxeViolations(page);
   await confirmGrid(page, "10");
   await chooseModel(page, settings);
   await startButton(page).click();
@@ -251,6 +254,7 @@ test("with no proposal available the Grid step says so with the backend's reason
 
   await confirmGrid(page, "10");
   await expect(stepHeader(page, "Grid")).toContainText("10 × 8 · 100 px · confirmed");
+  await expectNoAxeViolations(page);
 });
 
 test("a proposal that could not be fetched leaves the field empty and says the columns are to be entered", async ({
@@ -271,6 +275,7 @@ test("a proposal that could not be fetched leaves the field empty and says the c
 
   await confirmGrid(page, "10");
   await expect(stepHeader(page, "Grid")).toContainText("· confirmed");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -303,6 +308,7 @@ test("on an image of a prime width no exact-fit size is offered, and the columns
   await confirmButton(page).click();
   await expect(stepHeader(page, "Grid")).toContainText("10 × 8 · 99 px · confirmed");
   await expect(mapHeader(page)).toContainText("990 × 792 px");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -351,6 +357,7 @@ test("while a trace runs the grid and the map cannot be changed, each step sayin
   await expect(downloadButton(page)).toBeVisible();
   await stepHeader(page, "Grid").click();
   await expect(columnsField(page)).toBeEnabled();
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -387,13 +394,14 @@ test("a start the backend refuses is explained beside the Start trace button, in
     await expect(cancelButton(page)).toHaveCount(0);
     await expect(statusArea(page)).toContainText("No trace yet");
     await expect(loadAgainButton(page)).toHaveCount(0);
+    await expectNoAxeViolations(page);
   }
-  await expectNoAxeViolations(page);
 
   // A kind this version of the screen does not know: the backend's own message is shown.
   await page.route(TRACES_ADDRESS, (route) => refuse(route, 409, "quota_spent"), { times: 1 });
   await startButton(page).click();
   await expect(modelStep(page).getByRole("alert")).toContainText("The backend's own words for quota_spent.");
+  await expectNoAxeViolations(page);
 
   // No answer at all.
   await page.route(TRACES_ADDRESS, (route) => route.abort("connectionfailed"), { times: 1 });
@@ -401,12 +409,14 @@ test("a start the backend refuses is explained beside the Start trace button, in
   await expect(modelStep(page).getByRole("alert")).toContainText(
     "The trace could not be started: the backend did not answer.",
   );
+  await expectNoAxeViolations(page);
 
   // In place, with no reload: the next start is taken, and the notice goes.
   await startButton(page).click();
   await expect(cancelButton(page)).toBeVisible();
   await expect(modelStep(page).getByRole("alert")).toHaveCount(0);
   await completed(page);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -432,6 +442,7 @@ test("a cancel the backend does not answer is said beside the Cancel trace butto
   // The trace was not ended by it: either it still runs, or it ran to its own end.
   await expect(liveStatus(page)).not.toContainText("Trace cancelled");
   await expect(liveStatus(page)).not.toContainText("Trace failed");
+  await expectNoAxeViolations(page);
 
   // Cancel again, if the trace is still there to cancel; whichever ending comes is the one shown.
   if ((await cancelButton(page).count()) === 1) await cancelButton(page).click({ timeout: 2_000 }).catch(() => undefined);
@@ -439,6 +450,7 @@ test("a cancel the backend does not answer is said beside the Cancel trace butto
   await expect(cancelButton(page)).toHaveCount(0);
   const outcomes = ((await liveStatus(page).textContent()) ?? "").match(/Trace cancelled|Trace complete|Trace failed/g);
   expect(outcomes, "one outcome for one trace").toHaveLength(1);
+  await expectNoAxeViolations(page);
 });
 
 test("a cancel refused because the backend no longer has the trace ends the trace on the screen as connection lost, and a new trace starts", async ({
@@ -472,6 +484,7 @@ test("a cancel refused because the backend no longer has the trace ends the trac
     await expect(cancelButton(page)).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await completed(page);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -510,6 +523,7 @@ test("when the backend no longer has the map, the Grid step says so where it ask
   await expectNoAxeViolations(page);
   await loadsAgain(page, map);
   await expect(gridStep(page).getByText("Detected", { exact: true })).toBeVisible();
+  await expectNoAxeViolations(page);
 
   // Asked to confirm the grid.
   await page.route(GRID_ADDRESS, (route) => refuse(route, 404, "map_not_found"), { times: 1 });
@@ -523,6 +537,7 @@ test("when the backend no longer has the map, the Grid step says so where it ask
   // And then it works: the grid is confirmed on the map loaded again.
   await confirmGrid(page, "10");
   await expect(stepHeader(page, "Grid")).toContainText("10 × 8 · 100 px · confirmed");
+  await expectNoAxeViolations(page);
 });
 
 test("when the backend no longer has the map, Start trace says so beside the button and one button loads the map again", async ({
@@ -539,12 +554,14 @@ test("when the backend no longer has the map, Start trace says so beside the but
   await expect(notice.getByRole("button", { name: "Load the map again" })).toBeVisible();
   await expectNoAxeViolations(page);
   await loadsAgain(page, map);
+  await expectNoAxeViolations(page);
 
   // On from there with no reload: grid, model, and a trace that runs.
   await confirmGrid(page, "10");
   await chooseModel(page, settings);
   await startButton(page).click();
   await completed(page);
+  await expectNoAxeViolations(page);
 });
 
 test("when the backend no longer has the map, the download says so in the Export step, and loading the map again asks nothing though the result was not downloaded", async ({
@@ -567,6 +584,7 @@ test("when the backend no longer has the map, the download says so in the Export
   await loadsAgain(page, map);
   await expect(drawn(page, map, "wall")).toHaveCount(0);
   await expect(statusArea(page)).toContainText("No trace yet");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -648,6 +666,7 @@ test("a trace that completes having placed nothing shows zero counts in the stat
   await startButton(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await completed(page);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -676,6 +695,7 @@ test("the feed follows the lines of a trace as they arrive, whether or not they 
     return last === null ? Number.NaN : last.getBoundingClientRect().bottom - element.getBoundingClientRect().bottom;
   });
   expect(lastLineBelowBox).toBeLessThanOrEqual(2);
+  await expectNoAxeViolations(page);
 });
 
 test("a feed of more than a thousand lines keeps every line, can be scrolled, and stays where the user reads unless they are at its end", async ({
@@ -716,6 +736,7 @@ test("a feed of more than a thousand lines keeps every line, can be scrolled, an
   // It followed the lines to its end, and there is far more than fits.
   expect((await place()).overflows).toBe(true);
   await expect.poll(async () => (await place()).fromEnd).toBeLessThanOrEqual(2);
+  await expectNoAxeViolations(page);
 
   // At the end, a change to the lines keeps the end in view.
   const toolCalls = modelStep(page).getByRole("checkbox", { name: "Show tool calls in the thinking feed" });
@@ -723,6 +744,7 @@ test("a feed of more than a thousand lines keeps every line, can be scrolled, an
   await toolCalls.uncheck();
   await expect(feedLines(page)).not.toHaveCount(own + LONG);
   await expect.poll(async () => (await place()).fromEnd).toBeLessThanOrEqual(2);
+  await expectNoAxeViolations(page);
 
   // Reading further up, by the keyboard: the feed is a stop of its own and scrolls.
   // Where the first lines are, give or take what they grow by as they are drawn.
@@ -739,6 +761,7 @@ test("a feed of more than a thousand lines keeps every line, can be scrolled, an
   await toolCalls.check();
   await expect(feedLines(page)).toHaveCount(own + LONG);
   expect(await farFromEnd()).toBeGreaterThan(LONG / 100);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -771,6 +794,7 @@ test("leaving the page while a trace runs reopens the workspace with no map, and
   for (const title of ["Grid", "Model", "Export"]) {
     await expect(stepHeader(page, title)).toHaveAttribute("aria-disabled", "true");
   }
+  await expectNoAxeViolations(page);
 
   // The trace left behind is not in the way: a new map is taken and a new trace runs.
   await load(page, map);
@@ -779,6 +803,7 @@ test("leaving the page while a trace runs reopens the workspace with no map, and
   await startButton(page).click();
   await expect(modelStep(page).getByRole("alert")).toHaveCount(0);
   await completed(page);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------

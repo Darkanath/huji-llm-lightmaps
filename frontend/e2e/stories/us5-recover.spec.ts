@@ -198,6 +198,7 @@ async function downloadsWhatThereIs(
   await expect(warning).toBeVisible();
   // Nothing on the map changed for it.
   expect(await drawnCounts(page, map)).toEqual(counts);
+  await expectNoAxeViolations(page);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -265,6 +266,7 @@ test("Cancel trace stops the trace within two seconds, keeps everything received
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   await expect(liveStatus(page)).toContainText("Trace complete");
   await expect(incompleteWarning(page)).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });
 
 test("while the cancel is awaited the button is busy and the status area says the trace is being cancelled", async ({
@@ -304,6 +306,7 @@ test("while the cancel is awaited the button is busy and the status area says th
   }
   await expect(startButton(page)).toBeVisible();
   await expect(startButton(page)).not.toHaveAttribute("aria-busy", "true");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -384,6 +387,7 @@ for (const { tag, scenario, ending: expected, outcome } of STOPPED) {
       // The new result is not downloaded.
       await expect(stepHeader(page, "Export")).toContainText("Incomplete trace");
       expect(loads).toBe(0);
+      await expectNoAxeViolations(page);
     });
 
     test("starting again before any download asks first, and then replaces the geometry and the feed", async ({
@@ -408,6 +412,7 @@ for (const { tag, scenario, ending: expected, outcome } of STOPPED) {
       await expect(cancelButton(page)).toBeVisible();
       await expect(liveStatus(page)).toContainText(outcome, { timeout: 15_000 });
       expect(await drawnCounts(page, map)).toEqual(counts);
+      await expectNoAxeViolations(page);
     });
   });
 }
@@ -466,6 +471,7 @@ test("a stream that is cut partway ends the trace as connection lost with what w
   await expect(liveStatus(page)).toContainText("Trace complete");
   expect(await statedCounts(page)).toEqual(await drawnCounts(page, map));
   expect((await drawnCounts(page, map)).lights).toBeGreaterThan(0);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -487,6 +493,7 @@ test("a trace stopped before it placed anything leaves nothing to export, and th
   await expect(liveStatus(page)).toContainText(CONNECTION_LOST);
   expect(await drawnCounts(page, map)).toEqual({ walls: 0, portals: 0, lights: 0 });
   expect(await statedCounts(page)).toEqual({ walls: 0, portals: 0, lights: 0 });
+  await expectNoAxeViolations(page);
 
   await stepHeader(page, "Export").click();
   await expect(stepHeader(page, "Export")).toContainText("Nothing to export");
@@ -498,6 +505,7 @@ test("a trace stopped before it placed anything leaves nothing to export, and th
   await expectNoAxeViolations(page);
   await exportStep(page).getByRole("button", { name: "Trace again with another model" }).click();
   await expect(stepHeader(page, "Model")).toHaveAttribute("aria-expanded", "true");
+  await expectNoAxeViolations(page);
 
   // Nothing would be lost, so nothing is asked; the backend takes the new trace at once.
   await page.unroute(EVENTS_ADDRESS);
@@ -505,4 +513,5 @@ test("a trace stopped before it placed anything leaves nothing to export, and th
   await expect(dialog(page)).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   await expect(liveStatus(page)).toContainText("Trace complete");
+  await expectNoAxeViolations(page);
 });

@@ -124,6 +124,7 @@ test("with the largest file size changed in the configuration and the stand-in r
     const atLimit = fileOf(changedBytes, "at-the-new-limit.png");
     await choose(page, chooseButton(page), atLimit);
     await expect(drawing(page, atLimit.name)).toBeVisible();
+    await expectNoAxeViolations(page);
 
     // Nothing was rebuilt and the frontend was not touched: the same container, made from
     // the same image, running since before the change.
@@ -136,6 +137,7 @@ test("with the largest file size changed in the configuration and the stand-in r
   const restored = await settingsDuring(page, () => page.reload());
   expect(restored).toEqual(before);
   await expect(limits).toContainText(formatFileSize(before.max_file_size_bytes));
+  await expectNoAxeViolations(page);
 });
 
 // Each a setting the stand-in cannot use, with what its message must name besides the file.

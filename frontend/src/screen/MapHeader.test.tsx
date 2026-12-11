@@ -170,7 +170,7 @@ describe("MapHeader, the zoom controls (FR-009)", () => {
   it("the middle button shows the zoom as a whole percentage while zoomed in", () => {
     withZoom({ percent: 150 });
     expect(fitButton().textContent).toBe("150%");
-    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (now at 150%)");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map, now at 150%");
   });
 
   it("rounds the zoom it shows, with a separator in the thousands", () => {
@@ -181,7 +181,7 @@ describe("MapHeader, the zoom controls (FR-009)", () => {
   it("shows Fit while the whole map is in view, and says the zoom that is", () => {
     withZoom({ percent: 28.4, fitted: true, canZoomOut: false });
     expect(fitButton().textContent).toBe("Fit");
-    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (shown at 28%)");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map, shown at 28%");
   });
 
   it("shows Fit alone while the zoom cannot be worked out", () => {

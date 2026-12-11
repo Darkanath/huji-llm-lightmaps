@@ -200,6 +200,7 @@ export async function startTrace(
   await expect(overlayCell(page, map)).toHaveAttribute("width", "140");
   await expect(mapHeader(page)).toContainText("20 × 15 cells · 140 px");
   await expectSimulatedMarker(page);
+  await expectNoAxeViolations(page);
 
   // The grid is confirmed: the Model step opens.
   await gridStep(page).getByRole("button", { name: "Confirm grid" }).click();
@@ -218,6 +219,7 @@ export async function startTrace(
   await expect(stepHeader(page, "Model")).toContainText(model.name);
   await expect(startButton(page)).not.toHaveAttribute("aria-disabled", "true");
   await expectSimulatedMarker(page);
+  await expectNoAxeViolations(page);
 
   // The trace is running: Cancel trace stands where Start trace was. The marker is looked at
   // first, and the phase after it, so that the trace is known to have been running still when

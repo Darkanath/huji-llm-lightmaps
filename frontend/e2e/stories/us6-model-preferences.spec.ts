@@ -235,11 +235,13 @@ test.describe("with a provider that has no key", { tag: "@scenario:no-key" }, ()
     await expect(lastUsed(page)).toHaveCount(0);
     await expect(startButton(page)).toHaveAttribute("aria-disabled", "true");
     await expect(startButton(page)).toHaveAccessibleDescription(/model/i);
+    await expectNoAxeViolations(page);
 
     const chosen = selectable(settings)[0];
     if (chosen === undefined) throw new Error("The settings offer no model that can be selected.");
     await modelList(page).getByRole("radio", { name: chosen.name }).check();
     await expect(startButton(page)).not.toHaveAttribute("aria-disabled", "true");
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -254,6 +256,7 @@ test("a remembered model that is no longer offered is not selected", async ({ pa
   await expect(modelList(page).getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(lastUsed(page)).toHaveCount(0);
   await expect(startButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -275,6 +278,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   const otherTheme = colorScheme === "dark" ? "light" : "dark";
   await themeSwitch(page).click();
   await expect(html(page)).toHaveAttribute("data-theme", otherTheme);
+  await expectNoAxeViolations(page);
   await withGrid(page, map);
   await expect(toolCalls(page)).toBeChecked({ checked: settings.default_show_tool_calls });
   await toolCalls(page).click();
@@ -285,6 +289,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   await trace(page, model.name);
   expect(await drawn(page, map).count()).toBeGreaterThan(0);
   await expect(statusArea(page).getByRole("listitem").first()).toBeVisible();
+  await expectNoAxeViolations(page);
 
   // Exactly three things are kept, under one key (FR-089).
   expect(await stored(page)).toEqual({
@@ -319,6 +324,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   // The theme is as it was left, from the first moment.
   await expect(html(page)).toHaveAttribute("data-theme", otherTheme);
   await expect(themeSwitch(page)).toBeChecked({ checked: otherTheme === "dark" });
+  await expectNoAxeViolations(page);
   // Nothing to lose now: leaving is not asked about.
   await reload(page);
   expect(questionsAsked).toEqual(["beforeunload"]);
@@ -353,10 +359,12 @@ test.describe("on a first visit", () => {
     await expect(toolCalls(page)).toBeChecked({ checked: settings.default_show_tool_calls });
     await expect(startButton(page)).toHaveAttribute("aria-disabled", "true");
     expect(await stored(page)).toEqual({ keys: [], preferences: null });
+    await expectNoAxeViolations(page);
 
     await themeSwitch(page).click();
     const other = settings.default_theme === "dark" ? "light" : "dark";
     expect((await stored(page)).preferences).toEqual({ lastModelId: null, showToolCalls: null, theme: other });
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -380,6 +388,7 @@ test("leaving is not asked about with nothing to lose: an empty workspace, a map
   await reload(page);
   await expect(dropZone(page)).toBeVisible();
   expect(asked).toEqual([]);
+  await expectNoAxeViolations(page);
 });
 
 test("leaving is asked about while a trace runs, and staying keeps the trace", async ({ page, images }) => {
@@ -402,6 +411,7 @@ test("leaving is asked about while a trace runs, and staying keeps the trace", a
   await expect(liveStatus(page)).toContainText("Trace complete", { timeout: 15_000 });
   expect(await drawn(page, map).count()).toBeGreaterThan(0);
   expect(asked).toEqual(["beforeunload"]);
+  await expectNoAxeViolations(page);
 });
 
 test("leaving is asked about while a result is not downloaded, on reload and on closing, and not once it is downloaded", async ({
@@ -435,6 +445,7 @@ test("leaving is asked about while a result is not downloaded, on reload and on 
   await reload(page);
   await expect(dropZone(page)).toBeVisible();
   expect(asked).toEqual(["beforeunload", "beforeunload"]);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -483,6 +494,7 @@ test.describe("with the browser's storage disabled", () => {
     await expect(toolCalls(page)).toBeChecked({ checked: settings.default_show_tool_calls });
     await expect(modelList(page).getByRole("radio", { checked: true })).toHaveCount(0);
     await expect(lastUsed(page)).toHaveCount(0);
+    await expectNoAxeViolations(page);
 
     // Everything works for this visit: the theme, the setting, a trace, the mark.
     const other = settings.default_theme === "dark" ? "light" : "dark";
@@ -505,6 +517,7 @@ test.describe("with the browser's storage disabled", () => {
     await withGrid(page, map);
     await expect(toolCalls(page)).toBeChecked({ checked: settings.default_show_tool_calls });
     await expect(modelList(page).getByRole("radio", { checked: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
     expect(errors).toEqual([]);
   });
 });
@@ -562,4 +575,5 @@ test("no control and no screen anywhere asks for an API key or a budget cap", as
   await nothingAsksHere("with the Export step open, after a trace");
   // The cost is stated beneath the map, and that is all there is of money on the screen.
   await expect(page.getByText(/budget/i)).toHaveCount(0);
+  await expectNoAxeViolations(page);
 });

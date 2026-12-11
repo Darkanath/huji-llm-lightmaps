@@ -142,6 +142,7 @@ test.describe("the stand-in's scenario of a provider without a key", { tag: "@sc
       }
       await expect(group.locator("legend")).toHaveText(hasKey ? provider.name : `${provider.name} · no API key`);
     }
+    await expectNoAxeViolations(page);
 
     // Not by the pointer: a click on any of their rows, or on the option itself, selects nothing.
     for (const provider of without) {
@@ -201,6 +202,7 @@ test.describe("the stand-in's scenario of a provider without a key", { tag: "@sc
     await modelList(page).getByRole("radio", { name: model.name }).check();
     await expect(startButton(page)).not.toHaveAttribute("aria-disabled", "true");
     await expect(stepHeader(page, "Model")).toContainText(model.name);
+    await expectNoAxeViolations(page);
     await startButton(page).click();
     await expect(cancelButton(page)).toBeVisible();
     await expectSimulatedMarker(page);
@@ -222,5 +224,6 @@ test.describe("the stand-in's scenario of a provider without a key", { tag: "@sc
     expect(readFileSync(await saved.path()).equals(SAMPLE), "the bytes saved are standin/fixtures/sample.dd2vtt").toBe(true);
     await expect(stepHeader(page, "Export")).toContainText("Downloaded");
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
   });
 });

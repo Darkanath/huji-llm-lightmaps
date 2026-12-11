@@ -306,6 +306,7 @@ test("an image dropped on the drop zone gives the same result as one chosen", as
     // Held over the zone: it says in words what releasing does.
     await expect(dropZone(page)).toHaveAttribute("data-dragging", "true");
     await expect(dropZone(page)).toContainText("Release to load this image");
+    await expectNoAxeViolations(page);
   });
 
   await expectLoaded(page, map);
@@ -333,6 +334,7 @@ for (const fixture of ["map1000x800", "jpeg", "webp"] as const) {
     await expect(body).toContainText(
       [format.label, pixelSize(map.width, map.height), formatFileSize(map.buffer.length)].join(" · "),
     );
+    await expectNoAxeViolations(page);
   });
 }
 
@@ -355,6 +357,7 @@ test("an image whose longer side is exactly the largest accepted is loaded", asy
   await choose(page, chooseButton(page), map);
 
   await expectLoaded(page, map);
+  await expectNoAxeViolations(page);
 });
 
 test("a file name with spaces and letters outside ASCII is shown unchanged", async ({ page, images }) => {
@@ -369,6 +372,7 @@ test("a file name with spaces and letters outside ASCII is shown unchanged", asy
   // In the Map step too.
   await stepHeader(page, "Map image").click();
   await expect(panel(page).getByRole("region", { name: "Map image" }).getByText(map.name, { exact: true })).toBeVisible();
+  await expectNoAxeViolations(page);
 });
 
 test("a name too long for the step's summary is shortened in the middle, and its ending and extension stay in view", async ({
@@ -402,6 +406,7 @@ test("a name too long for the step's summary is shortened in the middle, and its
   await expect(start).toHaveCSS("text-overflow", "ellipsis");
   expect((await end.textContent())?.endsWith(".png")).toBe(true);
   expect(ending.endsWith((await end.textContent()) ?? "?")).toBe(true);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -425,13 +430,14 @@ for (const rejection of REJECTIONS) {
     const notice = dropZone(page).getByRole("status").filter({ hasText: "This image was not loaded" });
     await expectNames(notice, file, rejection, settings);
     await expectNoMap(page);
-    if (rejection.kind === "not_an_image") await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page);
 
     // Still usable: an accepted image loads, and the notice goes with the zone.
     const map = mapOf(images.map1000x800);
     await loadByPicker(page, map);
     await expectLoaded(page, map);
     await expect(page.getByText("This image was not loaded")).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 }
 
@@ -454,6 +460,7 @@ test("with no map, two files at once or something that is not a file send nothin
   await dropText(page, dropZone(page));
   await expect(notice).toContainText("not a file");
   await expectNoMap(page);
+  await expectNoAxeViolations(page);
   expect(sent, "nothing was sent").toHaveLength(0);
 
   // Still usable, by a drop of one file.
@@ -462,6 +469,7 @@ test("with no map, two files at once or something that is not a file send nothin
   await drop(page, dropZone(page), [map]);
   await expectLoaded(page, map);
   expect(sent).toHaveLength(1);
+  await expectNoAxeViolations(page);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -492,8 +500,8 @@ test("with a map loaded, a file rejected through Replace image is named with its
     expect(await shownAddress(page, map.name), "the same image is drawn").toBe(address);
     await expect(stepHeader(page, "Map image")).toHaveAttribute("aria-expanded", "true");
     await expect(stepHeader(page, "Grid")).not.toHaveAttribute("aria-disabled", "true");
+    await expectNoAxeViolations(page);
   }
-  await expectNoAxeViolations(page);
 });
 
 test("with a map loaded, a rejected file or two files dropped on the map leave the map, header and summary as they were", async ({
@@ -521,8 +529,8 @@ test("with a map loaded, a rejected file or two files dropped on the map leave t
     await expectNames(notice, file, rejection, settings);
     await expect(notice).toContainText(`${map.name} is still loaded`);
     await unchanged();
+    await expectNoAxeViolations(page);
   }
-  await expectNoAxeViolations(page);
 
   // Two files: nothing is sent.
   const before = sent.length;
@@ -576,6 +584,7 @@ test("with no result yet, Replace image in the Map step replaces the map without
   await expect(mapHeader(page)).not.toContainText(first.name);
   await expect(mapHeader(page)).not.toContainText(pixelSize(first.width, first.height));
   await expect(stepHeader(page, "Map image")).not.toContainText(first.name);
+  await expectNoAxeViolations(page);
 });
 
 test("with no result yet, an image dropped on the map replaces it without a confirmation", async ({ page, images }) => {
@@ -587,6 +596,7 @@ test("with no result yet, an image dropped on the map replaces it without a conf
 
   await drop(page, drawing(page, first.name), [second], async () => {
     await expect(mapArea(page)).toContainText("Drop to replace the map");
+    await expectNoAxeViolations(page);
   });
 
   await expectLoaded(page, second);

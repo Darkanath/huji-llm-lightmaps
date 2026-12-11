@@ -73,5 +73,6 @@ test.describe("the scenario of a trace that fails partway", { tag: "@scenario:fa
     expect(await expectStoppedPartway(page, map, played, OUTCOME)).toEqual(first);
     expect(await drawnCounts(page, map)).toEqual(first);
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
   });
 });

@@ -150,6 +150,7 @@ test("the download saves the sample file, byte for byte, under the map's name, a
   await stepHeader(page, "Model").click();
   await startButton(page).click();
   await expect(dialog(page)).toBeVisible();
+  await expectNoAxeViolations(page);
   await dialog(page).getByRole("button", { name: "Keep this result" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await stepHeader(page, "Export").click();
@@ -179,11 +180,13 @@ test("the download saves the sample file, byte for byte, under the map's name, a
   await traceAgainButton(page).click();
   await expect(stepHeader(page, "Model")).toHaveAttribute("aria-expanded", "true");
   await expect(stepHeader(page, "Model")).toBeFocused();
+  await expectNoAxeViolations(page);
   await startButton(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   // The new result is not downloaded.
   await expect(stepHeader(page, "Export")).toContainText("Ready");
+  await expectNoAxeViolations(page);
 });
 
 test("the file name derives from the map's: the last extension is replaced, whatever else the name holds", async ({
@@ -192,6 +195,7 @@ test("the file name derives from the map's: the last extension is replaced, what
 }) => {
   const map = mapOf(images.map1000x800, "Großer Saal, v2.final.png");
   await trace(page, map);
+  await expectNoAxeViolations(page);
 
   const { saved, bytes } = await download(page);
 
@@ -265,6 +269,7 @@ test("a failed download shows the reason in the Export step, the result is still
   expect(bytes.equals(SAMPLE)).toBe(true);
   await expect(reason).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toContainText("Downloaded");
+  await expectNoAxeViolations(page);
 
   // A repeated download that fails: the summary says so while the error is shown, and the
   // result still counts as downloaded, so starting again does not ask (FR-052).
@@ -273,6 +278,7 @@ test("a failed download shows the reason in the Export step, the result is still
   await expect(reason).toBeVisible();
   await expect(stepHeader(page, "Export")).toContainText("Download failed");
   await expect(stepHeader(page, "Export")).not.toContainText("Downloaded");
+  await expectNoAxeViolations(page);
   await page.unroute(EXPORT_ADDRESS);
   const retried = await download(page);
   expect(retried.bytes.equals(SAMPLE)).toBe(true);
@@ -284,6 +290,7 @@ test("a failed download shows the reason in the Export step, the result is still
   await startButton(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
+  await expectNoAxeViolations(page);
 });
 
 test("a refusal by the backend is shown in the screen's words, and the download can be tried again", async ({
@@ -303,6 +310,7 @@ test("a refusal by the backend is shown in the screen's words, and the download 
   await downloadButton(page).click();
   await expect(exportStep(page).getByRole("alert")).toContainText("The file could not be produced. Try the download again.");
   await expect(stepHeader(page, "Export")).toContainText("Download failed");
+  await expectNoAxeViolations(page);
 
   await page.unroute(EXPORT_ADDRESS);
   const { bytes } = await download(page);

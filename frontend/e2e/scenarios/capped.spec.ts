@@ -76,5 +76,6 @@ test.describe("the scenario of a trace stopped at the budget cap", { tag: "@scen
     expect(await expectStoppedPartway(page, map, played, OUTCOME)).toEqual(first);
     expect(await drawnCounts(page, map)).toEqual(first);
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
   });
 });

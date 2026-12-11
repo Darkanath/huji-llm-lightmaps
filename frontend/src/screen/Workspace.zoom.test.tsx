@@ -144,7 +144,7 @@ describe("the zoom controls of the map header (FR-008, FR-009)", () => {
   it("fitted: Fit with the fitted zoom, zoom out unavailable, zoom in available", () => {
     open();
     expect(fitButton().textContent).toBe("Fit");
-    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (shown at 63%)");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map, shown at 63%");
     expect(zoomOut().getAttribute("aria-disabled")).toBe("true");
     expect(zoomIn().hasAttribute("aria-disabled")).toBe(false);
   });
@@ -206,7 +206,7 @@ describe("the zoom controls of the map header (FR-008, FR-009)", () => {
     open();
     resize?.(400, 150);
     // 800 × 600 in 400 × 150 fits at 25%.
-    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (shown at 25%)");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map, shown at 25%");
   });
 
   it("after a crop, works on the working size", () => {
@@ -221,7 +221,7 @@ describe("the zoom controls of the map header (FR-008, FR-009)", () => {
       working_image_url: null,
     };
     open({ grid });
-    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (shown at 100%)");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map, shown at 100%");
   });
 });
 

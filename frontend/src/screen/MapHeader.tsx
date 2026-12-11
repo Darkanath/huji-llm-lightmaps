@@ -43,10 +43,14 @@ function ZoomMark({ d }: { d: string }) {
   );
 }
 
-/** What the middle button is called: what it does, and the zoom as it is. */
+/**
+ * What the middle button is called: what it does, and the zoom as it is. The zoom is part
+ * of the name itself and not an aside in brackets: while zoomed in it is the text the
+ * button shows, and a name must hold the text that is seen (speech input says what it reads).
+ */
 function fitName({ percent, fitted }: MapHeaderZoom): string {
   if (percent === null) return "Fit the whole map";
-  return `Fit the whole map (${fitted ? "shown" : "now"} at ${formatZoom(percent)})`;
+  return `Fit the whole map, ${fitted ? "shown" : "now"} at ${formatZoom(percent)}`;
 }
 
 function ZoomControls({ zoom }: { zoom: MapHeaderZoom }) {

@@ -103,5 +103,6 @@ test.describe("the scenario of a trace that completes", { tag: "@scenario:succes
     expect(await statedCounts(page)).toEqual(first);
     await expect(incompleteWarning(page)).toHaveCount(0);
     await expectSimulatedMarker(page);
+    await expectNoAxeViolations(page);
   });
 });
