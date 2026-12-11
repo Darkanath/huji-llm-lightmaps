@@ -700,7 +700,7 @@ def test_the_committed_scenarios_load_with_the_committed_configuration() -> None
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
 
     assert started.active.name == started.config.scenario
-    assert "success" in started.scenarios
+    assert {"success", "failure", "capped"} <= set(started.scenarios)
 
 
 def test_the_sample_trace_has_everything_fr_081_asks_for() -> None:
@@ -731,11 +731,80 @@ def test_the_sample_trace_has_everything_fr_081_asks_for() -> None:
     assert success.upload_reject is None
 
 
-@pytest.mark.parametrize(("columns", "rows"), [(1, 1), (2, 9), (40, 30), (60, 7), (33, 47)])
-def test_the_sample_trace_keeps_its_shape_in_any_grid(columns: int, rows: int) -> None:
+def test_the_failure_scenario_ends_partway_with_failed_after_some_walls() -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    failure = started.scenarios["failure"]
+    scripted = [timed.event for timed in failure.events]
+
+    ending = scripted[-1]
+    assert isinstance(ending, scenarios.ScriptedFailed)
+    assert ending.reason_kind
+    assert ending.reason
+    assert failure.events[-1].at < 1
+    assert any(isinstance(event, scenarios.ScriptedWall) for event in scripted)
+
+
+def test_the_capped_scenario_ends_partway_with_capped_after_some_items_and_has_a_cost() -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    capped = started.scenarios["capped"]
+    scripted = [timed.event for timed in capped.events]
+
+    ending = scripted[-1]
+    assert isinstance(ending, scenarios.ScriptedCapped)
+    assert ending.reason
+    assert capped.events[-1].at < 1
+    assert any(
+        isinstance(
+            event, scenarios.ScriptedWall | scenarios.ScriptedPortal | scenarios.ScriptedLight
+        )
+        for event in scripted
+    )
+    assert capped.cost is not None
+
+
+def test_the_failure_and_capped_scenarios_place_different_things() -> None:
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
 
-    for timed in started.scenarios["success"].events:
+    def placed(name: str) -> tuple[int, int, int]:
+        scripted = [timed.event for timed in started.scenarios[name].events]
+        return (
+            sum(isinstance(event, scenarios.ScriptedWall) for event in scripted),
+            sum(isinstance(event, scenarios.ScriptedPortal) for event in scripted),
+            sum(isinstance(event, scenarios.ScriptedLight) for event in scripted),
+        )
+
+    assert placed("failure") != placed("capped")
+
+
+@pytest.mark.parametrize("name", ["failure", "capped"])
+def test_a_scenario_that_ends_partway_is_the_sample_trace_cut_short(name: str) -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    success = started.scenarios["success"]
+    partway = started.scenarios[name]
+
+    before_the_ending = partway.events[:-1]
+    assert len(partway.events) < len(success.events)
+    assert before_the_ending == success.events[: len(before_the_ending)]
+    assert partway.events[-1].at >= before_the_ending[-1].at
+
+
+@pytest.mark.parametrize("name", ["failure", "capped"])
+def test_a_scenario_that_ends_partway_changes_nothing_else_of_the_sample(name: str) -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    success = started.scenarios["success"]
+    partway = started.scenarios[name]
+
+    assert partway.proposal == success.proposal
+    assert partway.providers_without_key == success.providers_without_key
+    assert partway.upload_reject == success.upload_reject
+
+
+@pytest.mark.parametrize("name", ["success", "failure", "capped"])
+@pytest.mark.parametrize(("columns", "rows"), [(1, 1), (2, 9), (40, 30), (60, 7), (33, 47)])
+def test_the_sample_trace_keeps_its_shape_in_any_grid(name: str, columns: int, rows: int) -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+
+    for timed in started.scenarios[name].events:
         event = timed.event
         if isinstance(event, scenarios.ScriptedWall | scenarios.ScriptedPortal):
             a, b = event.a.in_grid(columns, rows), event.b.in_grid(columns, rows)
