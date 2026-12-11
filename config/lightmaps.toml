@@ -71,7 +71,9 @@ max_columns = 60
 # How many exact-fit grid sizes are suggested at most. 0 suggests none.
 exact_fit_suggestions = 6
 
-# How far the map can be zoomed in, as a percentage of its fitted size. At least 100.
+# How far the map can be zoomed in, as a percentage where 100 shows one pixel of the image
+# on one pixel of the screen. At least 100. A map that is fitted at more than this is not
+# zoomed further.
 max_zoom_percent = 800
 
 # The theme on a first visit: "dark" or "light". The user's own choice is remembered after.

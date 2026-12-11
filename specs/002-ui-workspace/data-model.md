@@ -244,7 +244,7 @@ One file, `config/lightmaps.toml` (research R4). No value below exists in code.
 | `max_file_size_mb` | `25` | Whole number above 0; megabytes of 1,048,576 bytes | `max_file_size_bytes` |
 | `max_columns` | `60` | Whole number above 0 | `max_columns` |
 | `exact_fit_suggestions` | `6` | Whole number, 0 or more | `suggestion_count` |
-| `max_zoom_percent` | `800` | Whole number, 100 or more | `max_zoom_percent` |
+| `max_zoom_percent` | `800` | Whole number, 100 or more; 100 shows one image pixel on one screen pixel (not a share of the fitted size) | `max_zoom_percent` |
 | `default_theme` | `"dark"` | `dark` or `light` | `default_theme` |
 | `show_tool_calls` | `true` | Boolean | `default_show_tool_calls` |
 | `providers` | Three tables | Each with `id`, `name` and a list of models, each with `id`, `name` and an optional `description` (text, not empty when given); ids unique | `providers` |
