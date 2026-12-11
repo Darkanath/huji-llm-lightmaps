@@ -497,6 +497,11 @@ export function modelsLockedMessage(): string {
 }
 
 /** Why the models of a provider without a key cannot be chosen (FR-036), after its name. */
+/** The mark on the model of the most recent trace (FR-037). */
+export function lastUsedLabel(): string {
+  return "Last used";
+}
+
 export function providerWithoutKeyReason(): string {
   return "no API key";
 }

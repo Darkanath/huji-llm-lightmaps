@@ -212,6 +212,7 @@ const FIELDS = [
   "traceStart",
   "traceCancel",
   "selectedModelId",
+  "lastUsedModelId",
   "showToolCalls",
   "theme",
   "openStep",
@@ -248,6 +249,7 @@ describe("the workspace state", () => {
       traceStart: { status: "idle" },
       traceCancel: { status: "idle" },
       selectedModelId: null,
+      lastUsedModelId: null,
       showToolCalls: null,
       theme: null,
       openStep: 1,
@@ -430,6 +432,47 @@ describe("the selected model (FR-037)", () => {
 
   it("is none when the provider of the remembered model has no key", () => {
     expect(loadedWith("m-3").selectedModelId).toBeNull();
+  });
+
+  describe("the model marked as last used (FR-037)", () => {
+    it("is the remembered one when it is still offered and its provider has a key", () => {
+      expect(loadedWith("m-2").lastUsedModelId).toBe("m-2");
+    });
+
+    it("is none on a first visit", () => {
+      expect(loadedWith(null).lastUsedModelId).toBeNull();
+      expect(fresh.lastUsedModelId).toBeNull();
+    });
+
+    it("is none when the remembered model is no longer offered, or its provider has no key", () => {
+      expect(loadedWith("m-gone").lastUsedModelId).toBeNull();
+      expect(loadedWith("m-3").lastUsedModelId).toBeNull();
+    });
+
+    it("is not known before the settings are: what is remembered may no longer be offered", () => {
+      expect(initialWorkspace({ lastModelId: "m-2", showToolCalls: null, theme: null }).lastUsedModelId).toBeNull();
+    });
+
+    it("stays on that model when the user selects another", () => {
+      const state = reduceWorkspace(loadedWith("m-2"), { type: "model_selected", modelId: "m-1" }, idleTrace);
+      expect(state.selectedModelId).toBe("m-1");
+      expect(state.lastUsedModelId).toBe("m-2");
+    });
+
+    it("moves to the model a trace was started with, and to nothing else", () => {
+      const before = loadedWith("m-2");
+      const used = reduceWorkspace(before, { type: "model_used", modelId: "m-1" }, idleTrace);
+      expect(used.lastUsedModelId).toBe("m-1");
+      expect(changed(before, used)).toEqual(["lastUsedModelId"]);
+      // The same model again changes nothing.
+      expect(reduceWorkspace(used, { type: "model_used", modelId: "m-1" }, idleTrace)).toBe(used);
+    });
+
+    it("is kept when the map is replaced and when the grid changes", () => {
+      const used = reduceWorkspace(withMap, { type: "model_used", modelId: "m-1" }, idleTrace);
+      const replaced = run(used, [{ type: "map_loaded", file: otherFile, objectUrl: "blob:other", details: otherDetails }]);
+      expect(replaced.lastUsedModelId).toBe("m-1");
+    });
   });
 
   it("becomes the model the user selects", () => {

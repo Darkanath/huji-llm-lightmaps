@@ -149,6 +149,12 @@ export interface WorkspaceState {
   readonly traceStart: TraceStartState;
   readonly traceCancel: TraceCancelState;
   readonly selectedModelId: string | null;
+  /**
+   * The model of the most recent trace, which the list marks as last used (FR-037): the
+   * remembered one when the settings arrive, if it can still be selected, and then the
+   * model of each trace started here. Null when there is none to mark.
+   */
+  readonly lastUsedModelId: string | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly showToolCalls: boolean | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
@@ -207,6 +213,8 @@ export type WorkspaceAction =
   | { readonly type: "trace_start_refused"; readonly problem: Problem }
   /** The backend's answer to "start a trace". The trace machine has been started by then. */
   | { readonly type: "trace_started" }
+  /** A trace was started with this model: it is the one last used from now on. */
+  | { readonly type: "model_used"; readonly modelId: string }
   | { readonly type: "trace_ended"; readonly status: EndedStatus }
   /** "Cancel a trace" was sent. */
   | { readonly type: "trace_cancel_requested" }
@@ -266,6 +274,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     traceStart: notStarting,
     traceCancel: notCancelling,
     selectedModelId: null,
+    lastUsedModelId: null,
     showToolCalls: remembered?.showToolCalls ?? null,
     theme: remembered?.theme ?? null,
     openStep: 1,
@@ -334,14 +343,16 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       if (state.settings.status === "loaded") return state;
       const { settings, preferences } = action;
       const { lastModelId } = preferences;
+      // Selected and marked together, or neither (FR-037).
+      const lastUsed = lastModelId !== null && isSelectable(settings, lastModelId) ? lastModelId : null;
       return {
         ...state,
         settings: { status: "loaded", settings },
         theme: state.theme ?? preferences.theme ?? settings.default_theme,
         showToolCalls:
           state.showToolCalls ?? preferences.showToolCalls ?? settings.default_show_tool_calls,
-        selectedModelId:
-          lastModelId !== null && isSelectable(settings, lastModelId) ? lastModelId : null,
+        selectedModelId: lastUsed,
+        lastUsedModelId: lastUsed,
       };
     }
     case "theme_changed":
@@ -466,6 +477,8 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         : { ...state, traceStart: { status: "starting" }, traceCancel: notCancelling };
     case "trace_start_refused":
       return { ...state, traceStart: { status: "refused", problem: action.problem } };
+    case "model_used":
+      return action.modelId === state.lastUsedModelId ? state : { ...state, lastUsedModelId: action.modelId };
     case "trace_started":
       // Start trace closes the drawer, so that the map and the status area are seen (FR-096).
       return {

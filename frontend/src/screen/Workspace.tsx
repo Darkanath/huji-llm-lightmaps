@@ -425,6 +425,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                   <ModelStep
                     settings={settings.settings}
                     selectedModelId={workspace.selectedModelId}
+                    lastUsedModelId={workspace.lastUsedModelId}
                     showToolCalls={workspace.showToolCalls ?? true}
                     running={running}
                     cancelling={isRunning(trace) && trace.cancelRequested}

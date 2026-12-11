@@ -86,6 +86,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `traceStart` | idle, starting, refused (the `Problem`) | Starting while the answer to "start a trace" is awaited (FR-065). A refusal of the start or of the stream is held for the Model step (FR-066). Back to idle when the trace starts, on a new map, on a change of the grid, and (a refusal only) when another model is chosen; the controller ignores a late answer then |
 | `traceCancel` | idle, refused (the `Problem`) | A cancel that got no answer or was refused, held for the Model step (FR-066). That a cancel is awaited is the trace's `cancelRequested`. Back to idle when the cancel is asked for again, when the trace ends or another starts, on a new map and on a change of the grid |
 | `selectedModelId` | none or id | From Preferences if still offered and its provider has a key (FR-037) |
+| `lastUsedModelId` | none or id | The model the list marks "Last used" (FR-037). From Preferences on the same condition as `selectedModelId`, so the two are set together or not at all; then the model of each trace started. Not changed by selecting another model |
 | `showToolCalls` | boolean | From Preferences, else the settings default |
 | `theme` | `dark`, `light` | From Preferences, else the settings default |
 | `openStep` | 1 to 4 | One step open at a time |

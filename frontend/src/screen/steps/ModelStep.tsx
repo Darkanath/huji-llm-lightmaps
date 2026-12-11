@@ -1,11 +1,13 @@
 import { useId } from "react";
 
 import type { Problem, Settings } from "../../contract/generated/api";
+import { Badge } from "../../design/components/Badge/Badge";
 import { Button } from "../../design/components/Button/Button";
 import { Checkbox } from "../../design/components/Checkbox/Checkbox";
 import { Message } from "../../design/components/Message/Message";
 import { RadioGroup, type RadioGroupProps } from "../../design/components/RadioGroup/RadioGroup";
 import {
+  lastUsedLabel,
   loadMapAgainLabel,
   mapMustBeLoadedAgain,
   modelsLockedMessage,
@@ -36,6 +38,8 @@ export type ModelStepProps = {
   settings: Settings;
   /** The selected model, or null while none is. */
   selectedModelId: string | null;
+  /** The model of the most recent trace, marked "Last used" (FR-037); null when there is none. */
+  lastUsedModelId: string | null;
   /** Whether tool calls are shown in the thinking feed. */
   showToolCalls: boolean;
   /** A trace is running: the button cancels it and the list is locked (FR-040). */
@@ -70,7 +74,7 @@ export function modelStepSummary(settings: Settings, selectedModelId: string | n
 }
 
 /** The providers and their models as the groups of the list, exactly as received. */
-function groupsOf(settings: Settings): RadioGroupProps["groups"] {
+function groupsOf(settings: Settings, lastUsedModelId: string | null): RadioGroupProps["groups"] {
   return settings.providers.map((provider) => ({
     id: provider.id,
     legend: provider.name,
@@ -80,6 +84,7 @@ function groupsOf(settings: Settings): RadioGroupProps["groups"] {
       value: model.id,
       label: model.name,
       description: model.description,
+      trailing: model.id === lastUsedModelId ? <Badge tone="accent">{lastUsedLabel()}</Badge> : undefined,
     })),
   }));
 }
@@ -87,6 +92,7 @@ function groupsOf(settings: Settings): RadioGroupProps["groups"] {
 export function ModelStep({
   settings,
   selectedModelId,
+  lastUsedModelId,
   showToolCalls,
   running,
   cancelling,
@@ -119,7 +125,7 @@ export function ModelStep({
       <RadioGroup
         name={LIST_NAME}
         label="Model"
-        groups={groupsOf(settings)}
+        groups={groupsOf(settings, lastUsedModelId)}
         value={selectedModelId}
         onChange={onSelectModel}
         locked={running}

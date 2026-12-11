@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Problem, Settings } from "../../contract/generated/api";
 import {
+  lastUsedLabel,
   loadMapAgainLabel,
   modelsLockedMessage,
   problemMessage,
@@ -68,6 +69,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
   const all: ModelStepProps = {
     settings: settings(),
     selectedModelId: null,
+    lastUsedModelId: null,
     showToolCalls: true,
     running: false,
     cancelling: false,
@@ -158,6 +160,100 @@ describe("ModelStep", () => {
       expect(deep.closest("fieldset")?.querySelector("legend")?.textContent).toMatch(/First House.*no API key/i);
       await user.click(deep);
       expect(onSelectModel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a provider without a key (FR-036)", () => {
+    const keyless = (): Settings => {
+      const given = settings();
+      (given.providers[0] as { key_present: boolean }).key_present = false;
+      return given;
+    };
+    const legendOf = (radio: HTMLElement): string => radio.closest("fieldset")?.querySelector("legend")?.textContent ?? "";
+
+    it("keeps every one of its models listed, by name and in order, with its description", () => {
+      setup({ settings: keyless() });
+      expect(radios().map((radio) => radio.value)).toEqual(["sh-swift", "sh-plain", "fh-deep"]);
+      expect(row(screen.getByRole("radio", { name: "Swift" })).textContent).toContain("Quickest");
+    });
+
+    it("lets none of them be selected, by pointer or by keyboard", async () => {
+      const { user, onSelectModel } = setup({ settings: keyless() });
+      for (const name of ["Swift", "Plain"]) {
+        const radio = screen.getByRole<HTMLInputElement>("radio", { name });
+        expect(radio.matches(":disabled")).toBe(true);
+        await user.click(radio);
+      }
+      expect(onSelectModel).not.toHaveBeenCalled();
+      // Tab goes to the first model that can be selected, and the arrows stay among those.
+      await user.tab();
+      expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Deep" }));
+      await user.keyboard("{ArrowDown}{ArrowUp}");
+      expect(onSelectModel.mock.calls.every(([modelId]) => modelId === "fh-deep")).toBe(true);
+    });
+
+    it("states the reason in the group's legend, in words, and each model is described by it", () => {
+      setup({ settings: keyless() });
+      const swift = screen.getByRole("radio", { name: "Swift" });
+      expect(legendOf(swift)).toBe("Second House · no API key");
+      expect(describedBy(swift)).toContain("no API key");
+    });
+
+    it("leaves the models of the other providers selectable, with no reason", async () => {
+      const { user, onSelectModel } = setup({ settings: keyless() });
+      const deep = screen.getByRole<HTMLInputElement>("radio", { name: "Deep" });
+      expect(legendOf(deep)).toBe("First House");
+      await user.click(deep);
+      expect(onSelectModel).toHaveBeenCalledExactlyOnceWith("fh-deep");
+    });
+
+    it("lists every provider all the same when none has a key, and nothing can be selected", () => {
+      const none = settings();
+      for (const provider of none.providers) (provider as { key_present: boolean }).key_present = false;
+      setup({ settings: none });
+      expect(radios()).toHaveLength(3);
+      expect(radios().every((radio) => radio.matches(":disabled"))).toBe(true);
+    });
+  });
+
+  describe("the model marked as last used (FR-037)", () => {
+    const marks = (): HTMLElement[] => screen.queryAllByText(lastUsedLabel());
+
+    it("marks that model's row, once, in words", () => {
+      setup({ selectedModelId: "sh-plain", lastUsedModelId: "sh-plain" });
+      expect(marks()).toHaveLength(1);
+      expect(row(screen.getByRole("radio", { name: "Plain" })).contains(marks()[0] as HTMLElement)).toBe(true);
+    });
+
+    it("is a badge at the far right of the row, after the description", () => {
+      setup({ selectedModelId: "sh-swift", lastUsedModelId: "sh-swift" });
+      const mark = marks()[0] as HTMLElement;
+      expect(mark.closest("[data-tone]")?.getAttribute("data-tone")).toBe("accent");
+      const description = within(row(screen.getByRole("radio", { name: "Swift" }))).getByText("Quickest");
+      expect(description.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("is read with the model: the radio is described by it, and still named by the model alone", () => {
+      setup({ selectedModelId: "sh-plain", lastUsedModelId: "sh-plain" });
+      const plain = screen.getByRole("radio", { name: "Plain" });
+      expect(describedBy(plain)).toContain(lastUsedLabel());
+    });
+
+    it("marks no row when there is none", () => {
+      setup({ selectedModelId: "sh-swift", lastUsedModelId: null });
+      expect(marks()).toHaveLength(0);
+    });
+
+    it("stays on that model when another is selected", () => {
+      setup({ selectedModelId: "fh-deep", lastUsedModelId: "sh-plain" });
+      expect(row(screen.getByRole("radio", { name: "Plain" })).contains(marks()[0] as HTMLElement)).toBe(true);
+      expect(screen.getByRole<HTMLInputElement>("radio", { name: "Deep" }).checked).toBe(true);
+      expect(marks()).toHaveLength(1);
+    });
+
+    it("stays while a trace is running", () => {
+      setup({ selectedModelId: "sh-plain", lastUsedModelId: "sh-plain", running: true });
+      expect(marks()).toHaveLength(1);
     });
   });
 

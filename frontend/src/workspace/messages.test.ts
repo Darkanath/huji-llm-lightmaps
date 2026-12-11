@@ -45,6 +45,7 @@ import {
   feedLabel,
   itemCountLabel,
   itemIgnoredMessage,
+  lastUsedLabel,
   loadMapAgainLabel,
   mapGoneMessage,
   mapMustBeLoadedAgain,
@@ -373,6 +374,10 @@ describe("the grid proposal (FR-020)", () => {
   it("says of a proposal refused for a lost map what every such refusal says", () => {
     expect(mapGoneMessage()).toBe("The backend no longer has this map. Load the map again.");
     expect(mapGoneMessage()).toBe(problemMessage({ kind: "map_not_found", message: "m" }));
+  });
+
+  it("has the words of the mark on the model of the most recent trace (FR-037)", () => {
+    expect(lastUsedLabel()).toBe("Last used");
   });
 
   it("says that a proposal is awaited, that there is none, and that it could not be fetched", () => {
