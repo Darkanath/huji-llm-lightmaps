@@ -20,6 +20,22 @@ const scenario = process.env["E2E_SCENARIO"] ?? "success";
 const ONE_PROJECT_TAG = "@one-project";
 const ONE_PROJECT = { width: 1280, theme: "dark" } as const;
 
+/**
+ * A test tagged with this runs in that project's theme only, at both widths. It is for
+ * tests of what depends on the width and not on the theme and is slow, as the timings of
+ * e2e/stories/performance.spec.ts are.
+ */
+const ONE_THEME_TAG = "@one-theme";
+
+/** The tags a project of this width and theme leaves out; null when it runs everything. */
+function leftOut(width: number, theme: Theme): RegExp | null {
+  const tags = [
+    ...(width === ONE_PROJECT.width && theme === ONE_PROJECT.theme ? [] : [ONE_PROJECT_TAG]),
+    ...(theme === ONE_PROJECT.theme ? [] : [ONE_THEME_TAG]),
+  ];
+  return tags.length === 0 ? null : new RegExp(tags.join("|"));
+}
+
 /** The height of the window; the widths are the two of the plan. */
 const HEIGHT = 800;
 
@@ -29,9 +45,10 @@ const HEIGHT = 800;
  */
 function project(width: number, theme: Theme): Project {
   const remembered: Preferences = { lastModelId: null, showToolCalls: null, theme };
+  const grepInvert = leftOut(width, theme);
   return {
     name: `${width}-${theme}`,
-    ...(width === ONE_PROJECT.width && theme === ONE_PROJECT.theme ? {} : { grepInvert: new RegExp(ONE_PROJECT_TAG) }),
+    ...(grepInvert === null ? {} : { grepInvert }),
     use: {
       ...devices["Desktop Chrome"],
       viewport: { width, height: HEIGHT },

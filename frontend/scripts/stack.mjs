@@ -18,6 +18,33 @@ export const FRONTEND = "frontend";
 /** The variable of compose.yaml that names the configuration file, relative to config/. */
 export const CONFIG_FILE_VARIABLE = "LIGHTMAPS_CONFIG_FILE";
 
+/**
+ * The compose file that is for the end-to-end tests only: it mounts the test-only scenario
+ * of the performance test beside the six of the image. Relative to the repository root.
+ */
+export const E2E_COMPOSE_FILE = "compose.e2e.yaml";
+/** The one scenario that needs it (e2e/fixtures/long-feed.mjs). */
+const MOUNTED_SCENARIO = "long-feed";
+/** Docker Compose's own variable: the compose files, in order, separated by colons. */
+const COMPOSE_FILE_VARIABLE = "COMPOSE_FILE";
+const DEFAULT_COMPOSE_FILE = "compose.yaml";
+
+/**
+ * The value of `COMPOSE_FILE` to start the stand-in with for a scenario. For the test-only
+ * scenario, the end-to-end file after whatever the caller's environment already names (an
+ * override of the caller's own stays in force); for every other, what the caller names,
+ * unchanged, which is `undefined` when it names nothing.
+ *
+ * @param {string | undefined} scenario
+ * @param {string | undefined} named The caller's `COMPOSE_FILE`.
+ * @returns {string | undefined}
+ */
+export function composeFilesFor(scenario, named) {
+  if (scenario !== MOUNTED_SCENARIO) return named;
+  const files = (named ?? DEFAULT_COMPOSE_FILE).split(":");
+  return files.includes(E2E_COMPOSE_FILE) ? files.join(":") : [...files, E2E_COMPOSE_FILE].join(":");
+}
+
 const sleep = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -25,14 +52,18 @@ const sleep = (/** @type {number} */ ms) => new Promise((done) => setTimeout(don
  * Throws when the command fails, with what it wrote to the error stream.
  *
  * @param {readonly string[]} args
- * @param {{ configFile?: string | undefined }} [options] `configFile` names the stand-in's
- *   configuration; left out, the committed file is read whatever the caller's environment says.
+ * @param {{ configFile?: string | undefined, scenario?: string | undefined }} [options]
+ *   `configFile` names the stand-in's configuration; left out, the committed file is read
+ *   whatever the caller's environment says. `scenario` is the scenario the stand-in is being
+ *   started for: the test-only one adds the end-to-end compose file.
  * @returns {string}
  */
 export function compose(args, options = {}) {
   const env = { ...process.env };
   delete env[CONFIG_FILE_VARIABLE];
   if (options.configFile !== undefined) env[CONFIG_FILE_VARIABLE] = options.configFile;
+  const files = composeFilesFor(options.scenario, env[COMPOSE_FILE_VARIABLE]);
+  if (files !== undefined) env[COMPOSE_FILE_VARIABLE] = files;
   return execFileSync("docker", ["compose", ...args], {
     cwd: REPO_ROOT,
     env,
@@ -87,10 +118,11 @@ export async function waitHealthy(service, timeoutMs = 60_000) {
  * config/), or the committed one when none is named, and waits until it is healthy.
  *
  * @param {string} [configFile]
+ * @param {string} [scenario] The scenario of that file; the test-only one is mounted for it.
  * @returns {Promise<void>}
  */
-export async function recreateStandin(configFile) {
-  compose(["up", "-d", "--no-deps", "--force-recreate", STANDIN], { configFile });
+export async function recreateStandin(configFile, scenario) {
+  compose(["up", "-d", "--no-deps", "--force-recreate", STANDIN], { configFile, scenario });
   await waitHealthy(STANDIN);
 }
 

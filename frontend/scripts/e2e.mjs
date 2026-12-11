@@ -14,8 +14,13 @@
 // `tag` option; a describe block can carry the tag for all its tests. A test with no such
 // tag runs under "success". The scenarios run are the ones some test file names.
 //
-// A test tagged `@one-project` runs at 1280 px in the dark theme only: playwright.config.ts
-// leaves it out of the other three projects, so nothing here treats it differently.
+// A test tagged `@one-project` runs at 1280 px in the dark theme only, and one tagged
+// `@one-theme` in the dark theme at both widths: playwright.config.ts leaves them out of
+// the other projects, so nothing here treats them differently.
+//
+// One scenario is not one of the stand-in's six: "long-feed", for the performance test. Its
+// file is made here (e2e/fixtures/long-feed.mjs) and mounted into the stand-in by
+// compose.e2e.yaml, which is used for that scenario only (scripts/stack.mjs).
 //
 // The images are never built here unless `--build` is given: after a change to the screen or
 // to the stand-in, pass it once (or run `docker compose build standin frontend`). The
@@ -29,6 +34,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { LONG_FEED, writeLongFeed } from "../e2e/fixtures/long-feed.mjs";
 import { CONFIG_COPY_VARIABLE, writeConfiguration } from "./configuration.mjs";
 import { announce } from "./notice.mjs";
 import { compose, ensureFrontend, FRONTEND, recreateStandin, STANDIN } from "./stack.mjs";
@@ -135,7 +141,9 @@ async function main() {
       }
       console.log(`e2e: scenario "${scenario}": starting the stand-in`);
       const configFile = writeConfiguration(scenario);
-      await recreateStandin(configFile);
+      // The one scenario the image does not hold: made now, and mounted for this start only.
+      if (scenario === LONG_FEED) writeLongFeed();
+      await recreateStandin(configFile, scenario);
       ensureFrontend();
       ran += 1;
       if (playwright(filter, "inherit", scenario, configFile).status !== 0) {

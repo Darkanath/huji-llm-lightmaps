@@ -479,11 +479,11 @@ check the screen reaches the state it is for.
 theme.
 
 - [X] T111 [US8] Implement the two layouts in `frontend/src/screen/Workspace.tsx` and `frontend/src/screen/TopBar.tsx` (tests first): read `layout-switch-width` from the tokens and watch it with `matchMedia`; at or above it the panel is fixed at the right; below it the map and status area take the full width and the panel is a drawer from the right, opened and closed by a top-bar button with `aria-expanded`; it opens by itself after a map is loaded and after a trace ends in any way (the reducer of T052 opens it only on completion; extend it here to the cancelled, failed and capped endings, FR-096), closes on Start trace and on Escape, and returns focus to its button (FR-095, FR-096)
-- [ ] T112 [US8] Implement zoom and pan in `frontend/src/screen/map/MapView.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): zoom in, zoom out and a button that returns to fit and shows the current zoom, from fit up to `max_zoom_percent` of `Settings` (FR-009); pan by dragging, scrolling and arrow keys when the map has focus; plus and minus keys; all layers move together; the view resets to fit when the map or working size changes
+- [X] T112 [US8] Implement zoom and pan in `frontend/src/screen/map/MapView.tsx` and `frontend/src/screen/MapHeader.tsx` (tests first): zoom in, zoom out and a button that returns to fit and shows the current zoom, from fit up to `max_zoom_percent` of `Settings` (FR-009); pan by dragging, scrolling and arrow keys when the map has focus; plus and minus keys; all layers move together; the view resets to fit when the map or working size changes
 - [ ] T113 [P] [US8] Write `frontend/e2e/stories/us8-keyboard.spec.ts`: the whole flow from the file picker to the download using only keyboard events, at both widths and in both themes, asserting after every step that the focused element is visible and has a visible focus ring, and that each confirmation can be answered and dismissed (SC-011)
 - [ ] T114 [P] [US8] Write `frontend/e2e/stories/us8-layout.spec.ts`: at 768 and 1280 pixels no element is cut off or overlapped except by the open drawer, checked by bounding boxes in every state of the flow; the drawer behaviour of User Story 8 scenario 5, and that during a trace reopening the drawer reaches Cancel trace (FR-096); zoom controls of scenario 4
 - [ ] T115 [P] [US8] Write `frontend/e2e/stories/accessibility.spec.ts`: the axe check on the gallery page in both themes and on every screen state reached in the scenario and story tests (add the check call to each of those tests' steps); status changes are exposed through the live region
-- [ ] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
+- [X] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
 
   **Note from the Phase 9 checkpoint.** A feed line out of view is sized by an estimate of
   one line (`FeedLine.module.css`, `contain-intrinsic-block-size`). Where lines wrap, as at
@@ -492,6 +492,39 @@ theme.
   the one-line estimate here, at 768 px as well as at 1280 px, with the other measures of
   this task. Replace it with an estimate that depends on the width only if a threshold of
   SC-007 is missed; otherwise leave it and record the figures.
+
+  **Measured (2026-12-11).** `e2e/stories/performance.spec.ts`, tagged `@scenario:long-feed`
+  and `@one-theme` (1280 px and 768 px, dark theme; headless Chromium), on the trace of
+  `e2e/fixtures/long-feed.mjs`: 2,000 items, 5,000 feed lines of one to six sentences. Five
+  runs of the whole flow, a new page and a new trace each; the median is held to the
+  threshold. No threshold of SC-007 is missed, so the feed's rendering and its one-line
+  estimate are left as they are.
+
+  | Measure | Threshold | 1280 px: median (the five runs) | 768 px: median (the five runs) |
+  |---|---|---|---|
+  | Columns typed → overlay drawn | 200 ms | 35.3 ms (35.2, 35.5, 33.5, 37.8, 35.3) | 32.4 ms (39.5, 32.4, 31.0, 31.3, 39.5) |
+  | Traced geometry switched off → drawn | 200 ms | 34.2 ms (32.5, 33.6, 35.9, 34.2, 36.0) | 39.4 ms (46.1, 39.4, 36.0, 47.8, 39.1) |
+  | Traced geometry switched on → drawn | 200 ms | 55.8 ms (55.8, 54.1, 58.5, 53.4, 59.8) | 56.2 ms (62.0, 52.8, 77.0, 56.2, 52.7) |
+  | Longest frame of the feed's scroll, top to end | 100 ms | 66.7 ms (66.6, 233.4, 66.7, 66.8, 66.7) | 66.8 ms (66.7, 66.8, 66.7, 83.3, 66.8) |
+  | Feed lines in the document after the scroll | 5,000 | 5,000 in every run | 5,000 in every run |
+
+  Each time is from the browser's stamp of the key or the click to the end of the frame in
+  which the drawing first differed. The scroll moves one height of the feed (240 px) in each
+  frame, so every line comes into view once: 1,194 frames at 1280 px, 1,356 at 768 px. One
+  run of the ten had one frame of 233 ms (1280 px, second run); the median is what SC-007 is
+  held to here, and that run is recorded, not hidden.
+
+  *The one-line estimate.* The feed's length with the lines out of view sized by the
+  estimate, against its length once every line had been drawn: at 1280 px about 204,000 px
+  against 286,654 px (71%); at 768 px about 201,000 px against 325,654 px (62%). The feed
+  therefore grows under the scroll by 40% at 1280 px and by 62% at 768 px on this trace;
+  the scroll's frames stay within the threshold at both widths all the same.
+
+  *Not a threshold of this task, recorded.* The stand-in sends this trace's 7,005 events in
+  the tests' 2 seconds; the screen had shown all of them 5.7 seconds after Start trace
+  (median; 5.5 to 6.2). At that rate, about 3,500 events a second, the screen falls behind
+  the stream by up to 3.7 seconds, which is more than the 1 second SC-007 gives a placed
+  item. T085 holds that second at the rate of the six scenarios.
 
 **Checkpoint**: the interface standard of the constitution is met and tested.
 
