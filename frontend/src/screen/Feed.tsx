@@ -84,11 +84,7 @@ export function Feed({ entries, showToolCalls }: FeedProps) {
       <h3 id={headingId} className={styles.heading}>
         Model thinking
       </h3>
-      {/* A region of its own, named by the heading. It scrolls, so it must be a stop for the
-          keyboard, or the lines above the fold could not be reached without a pointer (FR-067);
-          that is the one case the lint rule against a stop on something that is not a control
-          does not know. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a named region that scrolls must be a keyboard stop, or its lines cannot be reached without a pointer (FR-067) */}
       <section ref={box} className={styles.box} aria-labelledby={headingId} tabIndex={0} onScroll={onScroll}>
         <ul className={styles.lines}>{shown.map(line)}</ul>
       </section>

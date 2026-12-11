@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { FeedEntry } from "../trace/machine";
@@ -129,6 +130,24 @@ describe("Feed", () => {
       expect(screen.getByRole("heading", { name: "Model thinking" })).toBeTruthy();
       expect(box.tabIndex).toBe(0);
       expect(within(box).getByRole("list")).toBeTruthy();
+    });
+
+    it("is, as the one stop for the keyboard, a region with a name: the heading's", async () => {
+      // What justifies the stop on something that is not a control: whoever lands on it by
+      // Tab is told what it is (a region) and which (its name), not left on a nameless box.
+      const user = userEvent.setup();
+      const { container } = render(<Feed entries={ENTRIES} showToolCalls />);
+      await user.tab();
+      const stop = document.activeElement as HTMLElement;
+      expect(stop).toBe(screen.getByRole("region", { name: "Model thinking" }));
+      expect(stop.tagName).toBe("SECTION");
+      const heading = screen.getByRole("heading", { name: "Model thinking" });
+      expect(heading.id).not.toBe("");
+      expect(stop.getAttribute("aria-labelledby")).toBe(heading.id);
+      // And the only stop: no line of the feed is one.
+      expect(container.querySelectorAll("[tabindex]")).toHaveLength(1);
+      await user.tab();
+      expect(document.activeElement).toBe(document.body);
     });
 
     it("announces nothing: feed lines are not read out as they arrive (FR-069)", () => {
