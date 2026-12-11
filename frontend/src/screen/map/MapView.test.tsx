@@ -64,6 +64,45 @@ describe("MapView", () => {
       expect(image?.getAttribute("height")).toBe("1120");
     });
 
+    it("after a crop shows the visible size, and the image keeps the size of the original (FR-027)", () => {
+      const { svg } = setup({ width: 2000, height: 1500, visibleWidth: 1980, visibleHeight: 1452 });
+      expect(svg.getAttribute("viewBox")).toBe("0 0 1980 1452");
+      const image = svg.querySelector("image");
+      expect(image?.getAttribute("href")).toBe(URL_OF_MAP);
+      expect(image?.getAttribute("width")).toBe("2000");
+      expect(image?.getAttribute("height")).toBe("1500");
+    });
+
+    it("draws nothing outside the visible area: the image and the layers are clipped to it", () => {
+      const { svg } = setup({
+        width: 2000,
+        height: 1500,
+        visibleWidth: 1980,
+        visibleHeight: 1452,
+        children: <rect data-testid="layer" />,
+      });
+      const clip = svg.querySelector("clipPath");
+      const edge = clip?.querySelector("rect");
+      expect(["x", "y", "width", "height"].map((name) => edge?.getAttribute(name))).toEqual([
+        "0",
+        "0",
+        "1980",
+        "1452",
+      ]);
+      const clipped = svg.querySelector("g[clip-path]");
+      expect(clipped?.getAttribute("clip-path")).toBe(`url(#${clip?.id})`);
+      expect(clipped?.contains(svg.querySelector("image"))).toBe(true);
+      expect(clipped?.contains(screen.getByTestId("layer"))).toBe(true);
+    });
+
+    it("with no visible size given shows the whole image", () => {
+      const { svg } = setup({ width: 300, height: 900 });
+      expect(svg.getAttribute("viewBox")).toBe("0 0 300 900");
+      const edge = svg.querySelector("clipPath rect");
+      expect(edge?.getAttribute("width")).toBe("300");
+      expect(edge?.getAttribute("height")).toBe("900");
+    });
+
     it("draws the layers it is given inside the same svg, after the image", () => {
       const { svg } = setup({ children: <rect data-testid="layer" /> });
       const layer = screen.getByTestId("layer");

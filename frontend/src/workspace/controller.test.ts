@@ -1621,3 +1621,29 @@ describe("the grid while a trace is running (FR-034)", () => {
     expect(trace.status).toBe("running");
   });
 });
+
+describe("the layers of the map (FR-008)", () => {
+  it("the grid is shown until it is switched off, and again when switched on", async () => {
+    const context = await withMap();
+    expect(context.controller.getState().workspace.layers).toEqual({ grid: true, geometry: true });
+    context.controller.setLayer("grid", false);
+    expect(context.controller.getState().workspace.layers).toEqual({ grid: false, geometry: true });
+    context.controller.setLayer("grid", true);
+    expect(context.controller.getState().workspace.layers.grid).toBe(true);
+  });
+
+  it("the choice is kept when the map is replaced, and is not written to the preferences", async () => {
+    const context = await withMap();
+    context.controller.setLayer("grid", false);
+    await load(context, fileNamed("second.f1"));
+    expect(context.controller.getState().workspace.layers.grid).toBe(false);
+    expect(context.storage.writes()).toBe(0);
+  });
+
+  it("can be switched while a trace is running", async () => {
+    const context = await withMap();
+    context.trace([traceStarted]);
+    context.controller.setLayer("grid", false);
+    expect(context.controller.getState().workspace.layers.grid).toBe(false);
+  });
+});

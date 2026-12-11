@@ -1,12 +1,15 @@
 import type { ReactNode } from "react";
 
+import { Switch } from "../design/components/Switch/Switch";
 import { formatNumber, formatPixels } from "../workspace/format";
+import { gridCellsMessage } from "../workspace/messages";
 import styles from "./MapHeader.module.css";
 
 /*
- * The map header (FR-008): at the left the file name and the size of the image; at the
- * right whatever it is given (the layer switches and the zoom controls). It shows what it
- * is passed: after a crop that is the working size.
+ * The map header (FR-008): at the left the file name, the size of the image and the grid
+ * as columns by rows with the cell size; at the right the grid switch, then whatever it is
+ * given (the other switch and the zoom controls). It shows what it is passed: after a crop
+ * the size is the working size, and the grid is the one drawn on the map.
  */
 
 export type MapHeaderProps = {
@@ -14,11 +17,26 @@ export type MapHeaderProps = {
   /** The size shown, in pixels. */
   width: number;
   height: number;
-  /** The controls at the right. */
+  /** The grid drawn on the map; null or left out while there is none. */
+  grid?: { readonly columns: number; readonly rows: number; readonly cell_size_px: number } | null | undefined;
+  /** Whether the grid is shown on the map: the state of the switch. */
+  gridShown?: boolean | undefined;
+  /** The user asked to show or hide the grid. Left out, there is no switch. */
+  onGridShownChange?: ((shown: boolean) => void) | undefined;
+  /** The controls at the right, after the grid switch. */
   children?: ReactNode;
 };
 
-export function MapHeader({ fileName, width, height, children }: MapHeaderProps) {
+export function MapHeader({
+  fileName,
+  width,
+  height,
+  grid = null,
+  gridShown = true,
+  onGridShownChange,
+  children,
+}: MapHeaderProps) {
+  const hasChildren = children !== undefined && children !== null;
   return (
     <div className={styles.header}>
       <p className={styles.details}>
@@ -30,8 +48,23 @@ export function MapHeader({ fileName, width, height, children }: MapHeaderProps)
           ·
         </span>
         <span className={styles.size}>{`${formatNumber(width)} × ${formatPixels(height)}`}</span>
+        {grid === null ? null : (
+          <>
+            <span className={styles.separator} aria-hidden="true">
+              ·
+            </span>
+            <span className={styles.size}>{gridCellsMessage(grid)}</span>
+          </>
+        )}
       </p>
-      {children === undefined || children === null ? null : <div className={styles.controls}>{children}</div>}
+      {onGridShownChange === undefined && !hasChildren ? null : (
+        <div className={styles.controls}>
+          {onGridShownChange === undefined ? null : (
+            <Switch label="Grid" checked={gridShown} onChange={onGridShownChange} />
+          )}
+          {children}
+        </div>
+      )}
     </div>
   );
 }

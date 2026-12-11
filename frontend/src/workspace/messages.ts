@@ -225,6 +225,11 @@ export function gridSummaryMessage(grid: GridSize | null, confirmed: boolean): s
   return `${size} · ${confirmed ? "confirmed" : "not confirmed"}`;
 }
 
+/** The grid as the map header states it (FR-008): "12 × 8 cells · 140 px". */
+export function gridCellsMessage(grid: GridSize): string {
+  return `${exactFitLabel(grid.columns, grid.rows)} cells · ${formatPixels(grid.cell_size_px)}`;
+}
+
 /** The heading of the exact-fit suggestions (FR-025). */
 export function exactFitsHeading(): string {
   return "Sizes that fit this image exactly";

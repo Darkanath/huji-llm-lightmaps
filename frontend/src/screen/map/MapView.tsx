@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import styles from "./MapView.module.css";
 
@@ -8,6 +8,13 @@ export type MapViewProps = {
   /** The size of the original image, in its pixels: the units of the drawing. */
   width: number;
   height: number;
+  /**
+   * The part of the image that is shown, from its top-left corner: the working size after
+   * a confirmed crop (FR-027). Left out, the whole image. The image itself is never
+   * changed: what the crop removed is only not drawn (R8).
+   */
+  visibleWidth?: number | undefined;
+  visibleHeight?: number | undefined;
   /** The accessible name of the drawing, such as the file name. */
   label: string;
   /** The layers drawn over the image in the same units: the grid, then the geometry. */
@@ -36,13 +43,15 @@ function viewBoxOf(width: number, height: number): string {
 
 /**
  * The map (FR-016): one drawing in pixels of the original image, holding the image and
- * the layers it is given, fitted whole into its area. A file dropped on it replaces the
+ * the layers it is given, the visible part of it fitted whole into its area. A file dropped on it replaces the
  * map. It only shows and reports: what happens to a file is the caller's business.
  */
 export function MapView({
   imageUrl,
   width,
   height,
+  visibleWidth = width,
+  visibleHeight = height,
   label,
   children,
   onFile,
@@ -51,6 +60,7 @@ export function MapView({
 }: MapViewProps) {
   // Entering a child fires before leaving the parent, so the drags are counted.
   const depth = useRef(0);
+  const visibleId = useId();
   const [dragging, setDragging] = useState(false);
   // The reason a drop was refused, kept in view after the drop until the next action here.
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -118,11 +128,18 @@ export function MapView({
         className={styles.drawing}
         role="img"
         aria-label={label}
-        viewBox={viewBoxOf(width, height)}
+        viewBox={viewBoxOf(visibleWidth, visibleHeight)}
         preserveAspectRatio="xMidYMid meet"
       >
-        <image href={imageUrl} x={0} y={0} width={width} height={height} />
-        {children}
+        {/* The viewBox fits the visible part into the area but draws what lies beside it
+            too, wherever the area is wider or taller; so everything is clipped to it. */}
+        <clipPath id={visibleId}>
+          <rect x={0} y={0} width={visibleWidth} height={visibleHeight} />
+        </clipPath>
+        <g clipPath={`url(#${visibleId})`}>
+          <image href={imageUrl} x={0} y={0} width={width} height={height} />
+          {children}
+        </g>
       </svg>
       <div className={styles.overlay} data-shown={dragging || reason !== null ? "true" : undefined}>
         {dragging && !locked && <p className={styles.words}>{INVITATION}</p>}

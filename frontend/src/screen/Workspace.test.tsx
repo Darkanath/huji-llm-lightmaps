@@ -87,6 +87,7 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     setColumns: () => undefined,
     setCropConsent: () => undefined,
     confirmGrid: () => Promise.resolve(),
+    setLayer: () => undefined,
     openStep: () => undefined,
   };
 }

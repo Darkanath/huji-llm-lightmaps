@@ -13,7 +13,7 @@
  *
  * So far it loads the settings, keeps the theme, loads and replaces the map, asks for the
  * grid proposal, keeps the columns field and the consent to a crop, confirms the grid,
- * answers a confirmation and opens a step. It holds no limit, default or name: the settings bring
+ * answers a confirmation, switches a layer of the map and opens a step. It holds no limit, default or name: the settings bring
  * them (SC-015). It holds no sentence either: what the screen says is built in
  * `messages.ts` from the state.
  */
@@ -43,6 +43,7 @@ import {
   initialWorkspace,
   reduceWorkspace,
   resultNotDownloaded,
+  type Layer,
   type Step,
   type WorkspaceAction,
   type WorkspaceState,
@@ -139,6 +140,11 @@ export interface Controller {
    * has been taken or dropped, or at once when nothing was sent; it never rejects.
    */
   confirmGrid(): Promise<void>;
+  /**
+   * Shows or hides a layer of the map: a switch of the map header (FR-008). Kept for as long
+   * as the page is open, whatever map is loaded; available while a trace is running.
+   */
+  setLayer(layer: Layer, shown: boolean): void;
   /** Opens a step of the panel, which closes the others. An unavailable step stays closed. */
   openStep(step: Step): void;
 }
@@ -558,6 +564,10 @@ export function createController(dependencies: ControllerDependencies = {}): Con
         columns: grid.columns,
         crop_consent: workspace.cropConsent,
       });
+    },
+
+    setLayer(layer, shown) {
+      dispatch({ type: "layer_switched", layer, shown });
     },
 
     openStep(step) {

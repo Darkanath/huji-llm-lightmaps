@@ -14,6 +14,7 @@ import {
   exactFitLabel,
   exactFitsHeading,
   gridChangeNote,
+  gridCellsMessage,
   gridConfirmedMessage,
   gridNotConfirmedProblem,
   gridFillsImageMessage,
@@ -307,6 +308,13 @@ describe("a map that could not be sent (FR-066)", () => {
     );
     // Shown through the same function as a refusal, it reads as written.
     expect(problemMessage(notSent, { fileName: "cellar.png" })).toBe(notSent.message);
+  });
+});
+
+describe("the grid in the map header (FR-008)", () => {
+  it("is columns by rows with the cell size", () => {
+    expect(gridCellsMessage({ columns: 12, rows: 8, cell_size_px: 140 })).toBe("12 × 8 cells · 140 px");
+    expect(gridCellsMessage({ columns: 1200, rows: 1, cell_size_px: 1500 })).toBe("1,200 × 1 cells · 1,500 px");
   });
 });
 
