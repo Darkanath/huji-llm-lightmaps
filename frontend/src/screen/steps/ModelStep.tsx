@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import type { Problem, Settings } from "../../contract/generated/api";
 import { Button } from "../../design/components/Button/Button";
 import { Checkbox } from "../../design/components/Checkbox/Checkbox";
@@ -81,6 +83,7 @@ export function ModelStep({
   onStart,
   onCancel,
 }: ModelStepProps) {
+  const lockedReasonId = useId();
   const starting = !start.available && start.reason === "start_in_flight";
   // While the start is awaited the button is busy, which says so itself.
   const unavailableReason = start.available || starting ? undefined : startUnavailableMessage(start.reason);
@@ -94,7 +97,9 @@ export function ModelStep({
         value={selectedModelId}
         onChange={onSelectModel}
         locked={running}
-        lockedReason={running ? modelsLockedMessage() : undefined}
+        // Stated beneath the button, where the reasons of this step are: a line added to
+        // the list would push the button down as the trace starts (FR-040).
+        lockedReasonId={lockedReasonId}
       />
 
       <Checkbox checked={showToolCalls} onChange={onShowToolCallsChange} label={showToolCallsLabel()} />
@@ -117,6 +122,11 @@ export function ModelStep({
             Start trace
           </Button>
         )}
+        {running ? (
+          <p id={lockedReasonId} className="unavailable-reason">
+            {modelsLockedMessage()}
+          </p>
+        ) : null}
         {startProblem === null || running ? null : (
           <Message tone="error" title="The trace was not started" announce="assertive">
             {problemMessage(startProblem)}

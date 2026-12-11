@@ -265,6 +265,15 @@ describe("ModelStep", () => {
       expect(onSelectModel).not.toHaveBeenCalled();
     });
 
+    it("states the reason beneath the button, so that locking the list does not move the button", () => {
+      setup({ running: true, selectedModelId: "sh-swift" });
+      const cancel = screen.getByRole("button", { name: "Cancel trace" });
+      const reason = screen.getByText(modelsLockedMessage());
+      expect(screen.getAllByText(modelsLockedMessage())).toHaveLength(1);
+      expect(screen.getByRole("radiogroup").contains(reason)).toBe(false);
+      expect(cancel.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("returns to Start trace, with the list unlocked, when the trace has ended", () => {
       const { rerender, props } = setup({ running: true, selectedModelId: "sh-swift" });
       rerender(<ModelStep {...props} running={false} selectedModelId="sh-swift" />);

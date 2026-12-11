@@ -206,6 +206,28 @@ describe("RadioGroup", () => {
     expect(radio("Beta One").checked).toBe(false);
   });
 
+  it("locked, with the reason shown elsewhere: is described by that element and adds no line of its own", () => {
+    render(
+      <>
+        <RadioGroup
+          name="choice"
+          label="Choices"
+          groups={groups}
+          value="a2"
+          onChange={() => undefined}
+          locked
+          lockedReasonId="shown-elsewhere"
+        />
+        <p id="shown-elsewhere">Busy for now</p>
+      </>,
+    );
+    const list = screen.getByRole("radiogroup", { name: "Choices" });
+    expect(list.getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(list)).toBe("Busy for now");
+    expect(list.querySelector("p")).toBeNull();
+    expect(describedBy(radio("Alpha Two"))).toContain("Busy for now");
+  });
+
   it("locked: shows the reason, keeps the selection reachable and changes nothing", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

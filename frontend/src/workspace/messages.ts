@@ -425,7 +425,7 @@ export function itemIgnoredMessage(cause: ItemIgnoredEntry["cause"]): string {
 export function startUnavailableMessage(reason: StartTraceUnavailable): string {
   switch (reason) {
     case "grid_not_confirmed":
-      return "Confirm the grid first.";
+      return "Confirm the grid before starting a trace.";
     case "no_model_selected":
       return "Choose a model first.";
     case "start_in_flight":

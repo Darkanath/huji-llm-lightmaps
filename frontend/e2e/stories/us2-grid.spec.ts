@@ -695,9 +695,7 @@ test("a value typed before the proposal arrives is kept when it does, and is the
 // Scenario 9: no trace before the grid is confirmed
 // ---------------------------------------------------------------------------------------
 
-// The Model step has no body yet: Start trace arrives with T082. Until then there is no
-// button to find, so this cannot run; remove the mark when the step is built.
-test.fixme("while the grid is not confirmed, Start trace in the Model step is unavailable and says why", async ({
+test("while the grid is not confirmed, Start trace in the Model step is unavailable and says why", async ({
   page,
   images,
 }) => {

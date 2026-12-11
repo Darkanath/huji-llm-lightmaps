@@ -26,6 +26,11 @@ export type RadioGroupProps = {
   /** The whole list cannot be changed. The selection stays reachable and readable. */
   locked?: boolean | undefined;
   lockedReason?: string | undefined;
+  /**
+   * The element that states why the list is locked, when the reason is shown elsewhere:
+   * the list is described by it and adds no line of its own, so locking it moves nothing.
+   */
+  lockedReasonId?: string | undefined;
 };
 
 const STEP_BY_KEY: Record<string, 1 | -1> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -35,10 +40,20 @@ const STEP_BY_KEY: Record<string, 1 | -1> = { ArrowDown: 1, ArrowRight: 1, Arrow
  * in a fieldset with its legend. Tab enters and leaves the list once; the arrow keys move
  * and select across the groups, skipping what cannot be selected, and wrap at the ends.
  */
-export function RadioGroup({ name, label, groups, value, onChange, locked = false, lockedReason }: RadioGroupProps) {
+export function RadioGroup({
+  name,
+  label,
+  groups,
+  value,
+  onChange,
+  locked = false,
+  lockedReason,
+  lockedReasonId: reasonElsewhereId,
+}: RadioGroupProps) {
   const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const lockedReasonId = locked && lockedReason ? `${id}-locked` : undefined;
+  const ownReasonId = locked && lockedReason && reasonElsewhereId === undefined ? `${id}-locked` : undefined;
+  const lockedReasonId = locked ? (reasonElsewhereId ?? ownReasonId) : undefined;
 
   const selectable = groups.flatMap((group) => (group.disabledReason === undefined ? group.options : []));
   // The one Tab stop: the selected option, or the first selectable one when none is.
@@ -66,8 +81,8 @@ export function RadioGroup({ name, label, groups, value, onChange, locked = fals
       data-locked={locked ? "true" : undefined}
       className={styles.list}
     >
-      {lockedReasonId === undefined ? null : (
-        <p id={lockedReasonId} className={`unavailable-reason ${styles.lockedReason}`}>
+      {ownReasonId === undefined ? null : (
+        <p id={ownReasonId} className={`unavailable-reason ${styles.lockedReason}`}>
           <svg className={styles.lockIcon} viewBox="0 0 20 20" aria-hidden="true">
             <path
               d="M6 9V6.5a4 4 0 0 1 8 0V9m-9 0h10v8H5z"
