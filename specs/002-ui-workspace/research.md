@@ -427,6 +427,14 @@ colour alone (FR-067, SC-012), except the last, which follows FR-062:
 | An unavailable primary button as a dimmed fill | No fill, a dashed edge, and the reason beneath | "Unavailable" looks the same on every control and is not a paler "available" |
 | A "Light mode" button in the top bar | A switch labelled "Dark theme" | The theme is an on/off setting, and switches are the shared component for those |
 
+Accepted on 2026-12-11 after User Story 1 was seen in a browser:
+
+| Screenshots show | Built | Why |
+|------------------|-------|-----|
+| The map's frame hugging the image | The frame fills the map area and the image is fitted inside it, letterboxed on the map surface | The frame keeps its place and size when a map is replaced or cropped, and the drop zone, the map and the notices beneath share one area |
+| Step 1's summary as the file name | The file name, shortened in the middle when it does not fit, so that its ending and extension stay visible; the size is in the map header and inside the step (FR-003) | Names that differ only at the end stay told apart |
+| Nothing about changing theme | The change is instant: no transition runs while the theme changes, so no frame mixes the two themes. Other changes of state keep their transitions | Colours with a transition lagged behind text, which has none |
+
 `docs/design-system.md` describes the components as built, not the screenshots.
 
 **What no screenshot shows**, and is therefore designed from the tokens, the component
