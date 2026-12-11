@@ -8,7 +8,7 @@ import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
 import { Switch } from "../design/components/Switch/Switch";
 import { calculateGrid, parseColumns, type UsableGrid } from "../grid/grid";
-import { isRunning, type TraceState } from "../trace/machine";
+import { isRunning, shownCounts, type TraceState } from "../trace/machine";
 import type { Controller } from "../workspace/controller";
 import {
   gridLockedMessage,
@@ -18,6 +18,7 @@ import {
   tooManyFilesMessage,
 } from "../workspace/messages";
 import {
+  exportState,
   startTraceAvailability,
   type PendingConfirmation,
   type SettingsState,
@@ -30,6 +31,7 @@ import { GeometryLayer } from "./map/GeometryLayer";
 import { GridLayer } from "./map/GridLayer";
 import { MapView } from "./map/MapView";
 import { StatusArea } from "./StatusArea";
+import { ExportStep, exportStepSummary } from "./steps/ExportStep";
 import { GridStep, gridStepSummary } from "./steps/GridStep";
 import { MapStep, mapStepSummary } from "./steps/MapStep";
 import { ModelStep, modelStepSummary } from "./steps/ModelStep";
@@ -43,21 +45,7 @@ import styles from "./Workspace.module.css";
  * keeps itself is what was last dropped on the map that could not be a map at all (several
  * files, or no file): nothing was sent, so the controller has nothing to know.
  *
- * What each region holds is mounted by the tasks that build it; a region not built yet is a
- * slot below.
  */
-
-// ---------------------------------------------------------------------------------------
-// The slots. Each is one element of the layout; the task that builds the part replaces the
-// slot with its component and passes it what it needs.
-// ---------------------------------------------------------------------------------------
-
-/** The body of a step of the panel that is not built yet. */
-function StepBodySlot(_props: { step: Step }) {
-  return null;
-}
-
-// ---------------------------------------------------------------------------------------
 
 /** The four steps, in order, with their names (FR-002). */
 const STEPS: readonly { readonly step: Step; readonly title: string }[] = [
@@ -72,13 +60,13 @@ const NO_MAP_REASON = "Load a map first.";
 
 /**
  * Whether what the step is for has been done: a map loaded, a grid confirmed, a trace
- * completed. Step 4 says so with the download.
+ * completed, its result downloaded.
  */
 function isDone(step: Step, workspace: WorkspaceState, trace: TraceState): boolean {
   if (step === 1) return workspace.map !== null;
   if (step === 2) return workspace.grid !== null;
   if (step === 3) return trace.status === "completed";
-  return false;
+  return workspace.downloaded;
 }
 
 /**
@@ -392,7 +380,9 @@ export function Workspace({ controller }: WorkspaceProps) {
                         })
                       : step === 3 && settings.status === "loaded"
                         ? modelStepSummary(settings.settings, workspace.selectedModelId)
-                        : undefined
+                        : step === 4 && map !== null
+                          ? exportStepSummary(exportState(trace), workspace.downloaded)
+                          : undefined
                 }
                 state={state}
                 unavailableReason={state === "unavailable" ? NO_MAP_REASON : undefined}
@@ -437,9 +427,18 @@ export function Workspace({ controller }: WorkspaceProps) {
                     onStart={() => void controller.startTrace()}
                     onCancel={() => void controller.cancelTrace()}
                   />
-                ) : (
-                  <StepBodySlot step={step} />
-                )}
+                ) : step === 4 && settings.status === "loaded" && map !== null ? (
+                  <ExportStep
+                    state={exportState(trace)}
+                    // The same counts as the status area shows (SC-010).
+                    counts={shownCounts(trace)}
+                    simulated={settings.settings.simulated}
+                    download={workspace.download}
+                    downloaded={workspace.downloaded}
+                    onDownload={() => void controller.download()}
+                    onTraceAgain={() => controller.openStep(3)}
+                  />
+                ) : null}
               </AccordionStep>
             );
           })}

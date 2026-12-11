@@ -14,7 +14,8 @@
  * So far it loads the settings, keeps the theme, loads and replaces the map, asks for the
  * grid proposal, keeps the columns field and the consent to a crop, confirms the grid,
  * keeps the selected model and the tool-call setting, starts a trace and reads its stream,
- * asks for a cancel, answers a confirmation, switches a layer of the map and opens a step.
+ * asks for a cancel, downloads the export, answers a confirmation, switches a layer of the
+ * map and opens a step.
  * It holds no limit, default or name: the settings bring them (SC-015). It holds no sentence
  * either: what the screen says is built in `messages.ts` from the state.
  *
@@ -23,6 +24,10 @@
  * in a queue as an input of the trace machine; the queue is applied once per animation
  * frame, as one change, so a burst of events is one render. The stream is closed when an
  * ending event is read, so a stream that ends after it is never "connection lost".
+ *
+ * The download (FR-057): the export is fetched through the client and its bytes are handed
+ * to the browser under the backend's file name, through an object URL that is revoked
+ * afterwards. "Downloaded" is set only when all of that succeeded.
  */
 
 import { createClient, type Result, type WorkspaceClient } from "../contract/client";
@@ -51,8 +56,16 @@ import {
   type TraceModel,
   type TraceState,
 } from "../trace/machine";
-import { gridNotConfirmedProblem, mapNotSentProblem, traceNotStartedProblem } from "./messages";
 import {
+  downloadNotReceivedMessage,
+  downloadNotSavedMessage,
+  gridNotConfirmedProblem,
+  mapNotSentProblem,
+  problemMessage,
+  traceNotStartedProblem,
+} from "./messages";
+import {
+  exportState,
   initialWorkspace,
   reduceWorkspace,
   resultNotDownloaded,
@@ -78,9 +91,12 @@ export interface ThemedDocument {
   };
 }
 
-/** The part of the browser's `URL` the controller shows the user's own file with. */
+/**
+ * The part of the browser's `URL` the controller shows the user's own file with, and hands
+ * a downloaded one to the browser with.
+ */
 export interface ObjectUrls {
-  createObjectURL(file: File): string;
+  createObjectURL(file: Blob): string;
   revokeObjectURL(address: string): void;
 }
 
@@ -99,6 +115,16 @@ export interface ControllerDependencies {
    * applied then, together. Left out, the browser's animation frame.
    */
   requestFrame?: (callback: () => void) => void;
+  /**
+   * Saves what is at the address as a file of this name: the last step of a download. It
+   * throws when the browser does not take the file. Left out, a link that is clicked.
+   */
+  saveFile?: (address: string, fileName: string) => void;
+  /**
+   * Asks for `callback` to be called once, after the work in hand: the object URL of a
+   * downloaded file is revoked then. Left out, the browser's next task.
+   */
+  defer?: (callback: () => void) => void;
   /**
    * A seam for tests: called once, when the controller is made, with the function that puts
    * inputs into the trace machine as one change. Nothing of the screen uses it.
@@ -182,6 +208,18 @@ export interface Controller {
    */
   cancelTrace(): Promise<void>;
   /**
+   * Downloads the export of the map (FR-054, FR-057): fetches it from the backend and saves
+   * its bytes under the name the backend gave. Nothing is fetched while there is no geometry
+   * on the map (FR-056), while a trace is running, or while a download is awaited. The
+   * result counts as downloaded only when the file was received and handed to the browser;
+   * a failure is held with its reason for the Export step to show, and the download can be
+   * asked for again, as it can after a success (FR-059). An answer that arrives after a new
+   * trace started, the grid changed or the map was replaced is dropped. The promise ends
+   * when the answer has been taken or dropped, or at once when nothing was fetched; it
+   * never rejects.
+   */
+  download(): Promise<void>;
+  /**
    * Shows or hides a layer of the map: a switch of the map header (FR-008). Kept for as long
    * as the page is open, whatever map is loaded; available while a trace is running.
    */
@@ -223,6 +261,29 @@ function nextFrame(callback: () => void): void {
   } else {
     setTimeout(callback);
   }
+}
+
+/**
+ * Saves what is at the address as a file of this name, the way a page can: a link with the
+ * `download` attribute, put in the page, clicked and removed again. The browser then saves
+ * the file where the user's settings say, or asks.
+ */
+export function saveWithLink(address: string, fileName: string, page: Document = globalThis.document): void {
+  const link = page.createElement("a");
+  link.href = address;
+  link.download = fileName;
+  link.hidden = true;
+  page.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+  }
+}
+
+/** The browser's next task. */
+function nextTask(callback: () => void): void {
+  setTimeout(callback);
 }
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -674,6 +735,67 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     openStream(result.body.trace_id);
   }
 
+  // -------------------------------------------------------------------------------------
+  // The download
+  // -------------------------------------------------------------------------------------
+
+  const saveFile = dependencies.saveFile ?? saveWithLink;
+  const defer = dependencies.defer ?? nextTask;
+
+  /** Counts the downloads asked for, so that only the answer to the latest one is taken. */
+  let latestDownload = 0;
+
+  /** The map whose export can be fetched, or null while there is no download to offer. */
+  function downloadable(): string | null {
+    const { map, download } = state.workspace;
+    const result = exportState(state.trace);
+    if (map === null || (result !== "complete" && result !== "incomplete")) return null;
+    return download.status === "in_progress" ? null : map.details.map_id;
+  }
+
+  /**
+   * Hands the bytes to the browser as a file of this name. The object URL is revoked once
+   * the browser has had its turn, whether or not the file was taken.
+   */
+  function save(file: Blob, fileName: string): void {
+    const address = objectUrls().createObjectURL(file);
+    try {
+      saveFile(address, fileName);
+    } finally {
+      defer(() => objectUrls().revokeObjectURL(address));
+    }
+  }
+
+  /**
+   * Fetches the export and saves it, unless the download has been abandoned meanwhile: the
+   * reducer ends "in progress" on a new trace, a change of the grid and a new map, and the
+   * count tells this download from one asked for after it.
+   */
+  async function sendDownload(mapId: string): Promise<void> {
+    const sent = ++latestDownload;
+    dispatch({ type: "download_started" });
+    let result: Awaited<ReturnType<WorkspaceClient["exportMap"]>>;
+    try {
+      result = await client().exportMap(mapId);
+    } catch {
+      // The client never rejects; one that does has given no answer.
+      result = { outcome: "network_failure" };
+    }
+    if (sent !== latestDownload || state.workspace.download.status !== "in_progress") return;
+
+    const fail = (reason: string): void => dispatch({ type: "download_failed", reason });
+    if (result.outcome === "problem") return fail(problemMessage(result.problem));
+    if (result.outcome !== "ok") return fail(downloadNotReceivedMessage());
+    try {
+      save(result.body.file, result.body.fileName);
+    } catch {
+      return fail(downloadNotSavedMessage());
+    }
+    // Only now (FR-052): the confirmations for replacing the map, changing the grid and
+    // starting again all ask until this has happened.
+    dispatch({ type: "download_succeeded" });
+  }
+
   dependencies.traceSeam?.((inputs) => {
     const trace = reduceTraceBatch(state.trace, inputs);
     if (trace !== state.trace) replace({ workspace: state.workspace, trace });
@@ -802,6 +924,11 @@ export function createController(dependencies: ControllerDependencies = {}): Con
           () => undefined,
           () => undefined,
         );
+    },
+
+    download() {
+      const mapId = downloadable();
+      return mapId === null ? Promise.resolve() : sendDownload(mapId);
     },
 
     setLayer(layer, shown) {

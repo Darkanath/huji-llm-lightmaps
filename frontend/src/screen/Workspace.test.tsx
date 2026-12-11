@@ -24,6 +24,12 @@ import {
 } from "../workspace/controller";
 import {
   acceptedImagesMessage,
+  downloadDoneMessage,
+  downloadNotReceivedMessage,
+  exportContentsMessage,
+  exportNothingMessage,
+  exportRunningMessage,
+  exportSampleMessage,
   gridLockedMessage,
   gridNotConfirmedProblem,
   itemCountLabel,
@@ -112,6 +118,7 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     setShowToolCalls: () => undefined,
     startTrace: () => Promise.resolve(),
     cancelTrace: () => Promise.resolve(),
+    download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
   };
@@ -399,6 +406,7 @@ type ProposalAnswer = Awaited<ReturnType<WorkspaceClient["getGridProposal"]>>;
 type GridAnswer = Awaited<ReturnType<WorkspaceClient["confirmGrid"]>>;
 type StartAnswer = Awaited<ReturnType<WorkspaceClient["startTrace"]>>;
 type StreamHandlers = Parameters<WorkspaceClient["openEventStream"]>[1];
+type ExportAnswer = Awaited<ReturnType<WorkspaceClient["exportMap"]>>;
 
 const MEGABYTE = 1024 * 1024;
 
@@ -493,6 +501,12 @@ interface Story {
   events(events: readonly unknown[]): void;
   /** The trace of every cancel asked for, in order. */
   cancels: string[];
+  /** The map of every export asked for, in order. */
+  exports: string[];
+  /** Answers the latest export, and waits until the screen shows the answer. */
+  answerExport(result: ExportAnswer): Promise<void>;
+  /** Every file handed to the browser to save, in order. */
+  saved: { address: string; fileName: string }[];
 }
 
 /** The screen as it opens: the real controller, started, with the settings loaded. */
@@ -507,12 +521,12 @@ async function openWorkspace(): Promise<Story> {
   const startAnswers: ((result: StartAnswer) => void)[] = [];
   const streams: Story["streams"] = [];
   const cancels: string[] = [];
+  const exports: string[] = [];
+  const exportAnswers: ((result: ExportAnswer) => void)[] = [];
+  const saved: Story["saved"] = [];
   let frames: (() => void)[] = [];
   let made = 0;
   let apply: (inputs: readonly TraceInput[]) => void = () => undefined;
-  const unused = (): never => {
-    throw new Error("not used by these tests");
-  };
   const client: WorkspaceClient = {
     getSettings: () => Promise.resolve({ outcome: "ok", body: storySettings }),
     submitMap: (file) =>
@@ -548,13 +562,21 @@ async function openWorkspace(): Promise<Story> {
         },
       };
     },
-    exportMap: unused,
+    exportMap: (mapId) =>
+      new Promise<ExportAnswer>((resolve) => {
+        exports.push(mapId);
+        exportAnswers.push(resolve);
+      }),
   };
   const controller = createController({
     client,
     requestFrame: (callback) => {
       frames.push(callback);
     },
+    saveFile: (address, fileName) => {
+      saved.push({ address, fileName });
+    },
+    defer: (callback) => callback(),
     storage: null,
     document: { documentElement: { setAttribute: () => undefined, removeAttribute: () => undefined, offsetWidth: 0 } },
     contractVersion: storySettings.contract_version,
@@ -629,6 +651,16 @@ async function openWorkspace(): Promise<Story> {
       });
     },
     cancels,
+    exports,
+    answerExport: async (result) => {
+      const resolve = exportAnswers.at(-1);
+      if (resolve === undefined) throw new Error("no export was asked for");
+      await act(async () => {
+        resolve(result);
+        await Promise.resolve();
+      });
+    },
+    saved,
   };
 }
 
@@ -1696,10 +1728,12 @@ describe("US3: the panel holds settings and actions only (FR-005)", () => {
   it("shows nothing of phase, progress, outcome, counts or feed, during a trace and after it", async () => {
     const { story, user } = await tracing();
     story.events(recordedEvents.slice(0, 7));
+    // The Export step states what the file will contain (FR-054), and says when a download
+    // is done; both are about the file. Nothing in the panel is about the trace.
     const nothingOfTheTrace = (): void => {
       expect(within(panel()).queryByRole("progressbar")).toBeNull();
-      expect(within(panel()).queryByRole("status")).toBeNull();
-      const text = panelText();
+      expect(within(panel()).queryAllByRole("status").map(textOf).join("")).toBe("");
+      const text = panelText().replace(exportContentsMessage({ walls: 2, portals: 1, lights: 1 }), "");
       for (const words of ["Tracing walls", "A stone hall", "crop_region", traceOutcomeLabel("completed"), itemCountLabel("walls", 2)]) {
         expect(text).not.toContain(words);
       }
@@ -1716,5 +1750,177 @@ describe("US3: the panel holds settings and actions only (FR-005)", () => {
     expect(textOf(liveStatus())).toBe(traceIdleMessage());
     expect(within(statusArea()).queryByRole("region", { name: "Model thinking" })).toBeNull();
     expect(geometry()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// User Story 4: download the result
+// ---------------------------------------------------------------------------------------
+
+const downloadButton = (): HTMLElement => within(panel()).getByRole("button", { name: "Download Universal VTT file" });
+const queryDownloadButton = (): HTMLElement | null => within(panel()).queryByRole("button", { name: /download/i });
+const stepNumber = (number: 1 | 2 | 3 | 4): string | null =>
+  stepHeader(number).querySelector("[data-state]")?.getAttribute("data-state") ?? null;
+const exportedFile = (fileName = "crypt.dd2vtt"): ExportAnswer => ({
+  outcome: "ok",
+  body: { file: new Blob(["{}"]), fileName, completeness: "complete" },
+});
+
+/** A trace that completed with two walls, a portal and a light: the Export step is open. */
+async function traced(): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+  const context = await tracing();
+  context.story.events(recordedEvents);
+  return context;
+}
+
+describe("US4, acceptance 1: the Export step after a completed trace", () => {
+  it("states what the file will contain and offers the download (FR-054)", async () => {
+    await traced();
+    expect(panelText()).toContain(exportContentsMessage({ walls: 2, portals: 1, lights: 1 }));
+    expect(downloadButton().getAttribute("aria-disabled")).toBeNull();
+    expect(stepText(4)).toContain("Ready");
+    // Counts equal to the items drawn (SC-010).
+    expect(drawn()).toBe(4);
+  });
+
+  it("is the current step until the file is downloaded", async () => {
+    await traced();
+    expect(stepNumber(3)).toBe("done");
+    expect(stepNumber(4)).toBe("current");
+  });
+});
+
+describe("US4, acceptance 2: downloading", () => {
+  it("fetches the export of the map and shows the download in progress (FR-065)", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    expect(story.exports).toEqual(["map-of-crypt.png"]);
+    expect(downloadButton().getAttribute("aria-busy")).toBe("true");
+    expect(story.saved).toEqual([]);
+  });
+
+  it("saves the file under the backend's name, and the result counts as downloaded", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport(exportedFile("crypt.dd2vtt"));
+    expect(story.saved.map((file) => file.fileName)).toEqual(["crypt.dd2vtt"]);
+    expect(story.controller.getState().workspace.downloaded).toBe(true);
+    expect(stepText(4)).toContain("Downloaded");
+    expect(stepNumber(4)).toBe("done");
+    expect(panelText()).toContain(downloadDoneMessage());
+    expect(downloadButton().getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("keeps focus on the button through the download, and it can be repeated", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport(exportedFile());
+    expect(document.activeElement).toBe(downloadButton());
+    await user.keyboard("{Enter}");
+    expect(story.exports).toHaveLength(2);
+    await story.answerExport(exportedFile());
+    expect(story.saved).toHaveLength(2);
+  });
+
+  it("then starts a new trace without asking (FR-051, FR-052)", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport(exportedFile());
+    await user.click(stepHeader(3));
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(false);
+    expect(story.starts).toHaveLength(2);
+  });
+});
+
+describe("US4, acceptance 3: nothing to export", () => {
+  it("says so and offers no download while no trace has placed anything (FR-056)", async () => {
+    const { user } = await withGrid();
+    await user.click(stepHeader(4));
+    expect(panelText()).toContain(exportNothingMessage());
+    expect(queryDownloadButton()).toBeNull();
+    expect(stepText(4)).toContain("Nothing to export");
+    expect(stepNumber(4)).toBe("not_reached");
+  });
+
+  it("says the download comes when the trace ends, while one is running", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    await user.click(stepHeader(4));
+    expect(panelText()).toContain(exportRunningMessage());
+    expect(queryDownloadButton()).toBeNull();
+  });
+
+  it("has no summary and cannot be opened before a map is loaded (FR-004)", async () => {
+    await openWorkspace();
+    expect(stepText(4)).toBe("4Export (unavailable)");
+  });
+});
+
+describe("US4, acceptance 4: a simulated backend", () => {
+  it("says in the Export step that the download is a fixed sample without the map's geometry (FR-058)", async () => {
+    const { user } = await withGrid();
+    await user.click(stepHeader(4));
+    expect(panelText()).toContain(exportSampleMessage());
+  });
+
+  it("says so beside the download too, and as the button's description", async () => {
+    await traced();
+    expect(panelText()).toContain(exportSampleMessage());
+    expect(describedBy(downloadButton())).toContain(exportSampleMessage());
+  });
+});
+
+describe("US4, acceptance 5: a download that fails", () => {
+  it("shows the reason in the step, the result is still not downloaded, and it can be tried again (FR-059)", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport({ outcome: "network_failure" });
+    const alert = within(panel()).getByRole("alert");
+    expect(textOf(alert)).toContain(downloadNotReceivedMessage());
+    expect(story.controller.getState().workspace.downloaded).toBe(false);
+    expect(stepText(4)).toContain("Ready");
+    expect(panelText()).not.toContain(downloadDoneMessage());
+    // The map, the grid, the geometry and the feed are as they were (FR-066).
+    expect(drawn()).toBe(4);
+    expect(feedLines()).toHaveLength(3);
+
+    await user.click(downloadButton());
+    expect(story.exports).toHaveLength(2);
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+    await story.answerExport(exportedFile());
+    expect(story.saved).toHaveLength(1);
+    expect(stepText(4)).toContain("Downloaded");
+  });
+
+  it("shows the backend's own refusal in the screen's words", async () => {
+    const { story, user } = await traced();
+    const problem: Problem = { kind: "export_unavailable", message: "No file." };
+    await user.click(downloadButton());
+    await story.answerExport({ outcome: "problem", problem });
+    expect(textOf(within(panel()).getByRole("alert"))).toContain(problemMessage(problem));
+  });
+
+  it("still asks before a new trace replaces the result", async () => {
+    const { story, user } = await traced();
+    await user.click(downloadButton());
+    await story.answerExport({ outcome: "network_failure" });
+    await user.click(stepHeader(3));
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(true);
+    expect(story.starts).toHaveLength(1);
+  });
+});
+
+describe("US4: Trace again with another model", () => {
+  it("opens the Model step, and focus goes to its header rather than being lost with the button", async () => {
+    const { user } = await traced();
+    await user.click(within(panel()).getByRole("button", { name: "Trace again with another model" }));
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    expect(stepHeader(4).getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(stepHeader(3));
+    // Nothing was started, and nothing was lost.
+    expect(drawn()).toBe(4);
+    expect(startButton().getAttribute("aria-disabled")).toBeNull();
   });
 });
