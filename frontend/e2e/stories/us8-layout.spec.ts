@@ -1169,6 +1169,78 @@ test("a map zoomed in beyond its area is moved with the arrow keys, by dragging 
   expect(await sidewaysSeen(page)).toEqual([]);
 });
 
+test("Control with the wheel zooms at the pointer: what is under it stays under it, the range is from the whole map to the largest zoom, and the page is not zoomed", async ({
+  page,
+  images,
+}) => {
+  const map = mapOf(images.map2800x2100);
+  const settings = await openWatched(page);
+  await load(page, map);
+  await showMapColumn(page);
+
+  // Larger than its area both ways first, so that the image is free to stay under the pointer.
+  const start = await zoomInUntilLarger(page, map);
+  const pointer = { x: start.area.x + start.area.width / 2 + 60, y: start.area.y + start.area.height / 2 - 40 };
+  /** The point of the image under the pointer, in pixels of the image. */
+  const under = (view: View) => ({
+    x: (pointer.x - view.image.x) / scaleOf(view, map),
+    y: (pointer.y - view.image.y) / scaleOf(view, map),
+  });
+  const turn = async (deltaY: number): Promise<void> => {
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, deltaY);
+    await page.keyboard.up("Control");
+  };
+  const pageScale = () => page.evaluate(() => [window.devicePixelRatio, window.visualViewport?.scale ?? 1]);
+  const scaleOfPage = await pageScale();
+  await page.mouse.move(pointer.x, pointer.y);
+
+  // One notch away from the user: in, about the pointer.
+  let before = start;
+  await turn(-100);
+  let view = await changedFrom(page, map, before);
+  expect(scaleOf(view, map), "zoomed in").toBeGreaterThan(scaleOf(before, map));
+  expect(scaleOf(view, map), "within the largest zoom").toBeLessThanOrEqual(largestScale(view, map, settings) + 0.001);
+  // Held to a screen pixel, which is this much of the image at this scale.
+  const onePixel = () => TOLERANCE_PX / scaleOf(view, map) + 0.5;
+  expect(Math.abs(under(view).x - under(before).x), "the same point under the pointer, sideways").toBeLessThanOrEqual(onePixel());
+  expect(Math.abs(under(view).y - under(before).y), "the same point under the pointer, in height").toBeLessThanOrEqual(onePixel());
+  expect(scaleOf(view, map), "the button states the zoom").toBeCloseTo(await statedScale(page), 1);
+
+  // Towards the user: out again, about the pointer.
+  before = view;
+  await turn(100);
+  view = await changedFrom(page, map, before);
+  expect(scaleOf(view, map), "zoomed out").toBeLessThan(scaleOf(before, map));
+  expect(Math.abs(under(view).x - under(before).x), "the same point after zooming out, sideways").toBeLessThanOrEqual(onePixel());
+  expect(Math.abs(under(view).y - under(before).y), "the same point after zooming out, in height").toBeLessThanOrEqual(onePixel());
+
+  // In as far as it goes: the largest zoom of the Settings, and no further.
+  for (let turns = 0; (await zoomInButton(page).getAttribute("aria-disabled")) !== "true"; turns += 1) {
+    expect(turns, "turns of the wheel before the largest zoom").toBeLessThan(MOST_PRESSES);
+    await turn(-100);
+  }
+  view = await viewOf(page, map);
+  expect(scaleOf(view, map), "the largest zoom").toBeCloseTo(largestScale(view, map, settings), 2);
+  await turn(-100);
+  expect(await viewOf(page, map), "at the largest zoom the wheel changes nothing").toEqual(view);
+
+  // Out as far as it goes: the whole map, and no smaller.
+  for (let turns = 0; (await zoomOutButton(page).getAttribute("aria-disabled")) !== "true"; turns += 1) {
+    expect(turns, "turns of the wheel before the whole map").toBeLessThan(MOST_PRESSES);
+    await turn(100);
+  }
+  await expect(fitButton(page)).toHaveAccessibleName(FITTED_NAME);
+  const fitted = await viewOf(page, map);
+  expectFitted(fitted, map, "wheeled out");
+  await turn(100);
+  expect(await viewOf(page, map), "fitted, the wheel changes nothing").toEqual(fitted);
+
+  // It was the map that was zoomed, never the page.
+  expect(await pageScale(), "the page's own zoom").toEqual(scaleOfPage);
+  expect(await sidewaysSeen(page)).toEqual([]);
+});
+
 test("the grid overlay and the traced geometry stay on the image while it is zoomed and moved", async ({ page, images }) => {
   // The grid of 10 columns fills this image exactly, so its overlay is as large as the image.
   const map = mapOf(images.map1000x800);

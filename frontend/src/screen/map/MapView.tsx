@@ -11,7 +11,18 @@ import {
 
 import type { MapViewState } from "../../workspace/state";
 import styles from "./MapView.module.css";
-import { canZoomIn, canZoomOut, moved, shownView, viewBoxOf, zoomedIn, zoomedOut, type Size } from "./view";
+import {
+  canZoomIn,
+  canZoomOut,
+  moved,
+  shownView,
+  viewBoxOf,
+  wheelZoomFactor,
+  zoomedAt,
+  zoomedIn,
+  zoomedOut,
+  type Size,
+} from "./view";
 
 export type MapViewProps = {
   /** An object URL of the file the user chose; the image is never fetched back (R8). */
@@ -79,8 +90,9 @@ const INVITATION = "Drop to replace the map";
  * the layers it is given. The part of the image that is shown is the drawing's `viewBox`
  * and nothing else: the crop, the zoom and the pan are each a change of that box, so the
  * image and every layer move together (R8, FR-009). Fitted, the visible part is whole in
- * the area; zoomed in, the map is moved by dragging, by scrolling and by the arrow keys,
- * and zoomed by the plus and minus keys while it has the focus.
+ * the area; zoomed in, the map is moved by dragging, by scrolling and by the arrow keys.
+ * It is zoomed by the plus and minus keys while it has the focus, and at the pointer by
+ * the wheel with Control held, which is also what a pinch on a trackpad sends.
  *
  * A file dropped on it replaces the map. It only shows and reports: what happens to a
  * file, and what view is held, is the caller's business.
@@ -147,11 +159,25 @@ export function MapView({
   // The wheel moves a zoomed map and is otherwise the page's. The page is kept from
   // scrolling only when the map moved, which a listener of React's cannot do: its wheel
   // listeners are passive. The handler is kept current without listening again.
+  //
+  // With Control held the wheel zooms at the pointer; a pinch on a trackpad reaches the
+  // page as exactly that. The browser's own zoom of the page is then kept away from the
+  // map, also at either end of the range, where nothing changes.
   const onWheel = useRef<(event: WheelEvent) => void>(() => undefined);
   useEffect(() => {
     onWheel.current = (event) => {
-      if (event.ctrlKey || event.metaKey) return;
-      if (moveBy(event.deltaX, event.deltaY)) event.preventDefault();
+      if (event.metaKey) return;
+      if (!event.ctrlKey) {
+        if (moveBy(event.deltaX, event.deltaY)) event.preventDefault();
+        return;
+      }
+      if (shown === null) return;
+      event.preventDefault();
+      const corner = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+      const point = { x: event.clientX - (corner?.left ?? 0), y: event.clientY - (corner?.top ?? 0) };
+      const factor = wheelZoomFactor(event.deltaY, event.deltaMode);
+      const next = zoomedAt(shown, factor, point, image, area, maxZoomPercent);
+      if (next !== null) onViewChange?.(next);
     };
   });
   useEffect(() => {

@@ -455,7 +455,9 @@ viewport widths, in each theme.
   the grid, a switch to show or hide the geometry, and zoom controls.
 - **FR-009**: The zoom controls MUST allow zooming in, zooming out and returning to a view
   that fits the whole map, up to the configured maximum zoom. When the map is larger than the
-  map area the user MUST be able to move around it.
+  map area the user MUST be able to move around it. The wheel with Control held, and a pinch
+  on a trackpad, MUST zoom at the pointer's position, within the same range, from the fitted
+  view to the configured maximum; the wheel alone MUST move the map and MUST NOT zoom it.
 - **FR-010**: A legend MUST identify walls, portals and light sources. The three MUST differ
   in shape or line pattern, on the map and in the legend, so that they can be told apart
   without colour.

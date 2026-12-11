@@ -115,6 +115,52 @@ export function zoomedOut(shown: ShownView, image: Size, area: Size, configuredM
   return zoomedTo(shown, shown.zoomPercent / ZOOM_STEP, image, area, configuredMax);
 }
 
+/** A turn of the wheel of this much, in pixels, is one step of zoom; no event counts for more. */
+const WHEEL_NOTCH = 100;
+/** `WheelEvent.deltaMode` when the turn is counted in pixels. */
+const DELTA_PIXEL = 0;
+
+/**
+ * What a turn of the wheel multiplies the zoom by: away from the user (a negative turn)
+ * zooms in. One notch of a mouse wheel is one step; a pinch on a trackpad sends many small
+ * turns, each a small part of a step. A turn counted in lines or pages is one step.
+ */
+export function wheelZoomFactor(deltaY: number, deltaMode: number): number {
+  if (deltaY === 0) return 1;
+  const steps = deltaMode === DELTA_PIXEL ? Math.max(-1, Math.min(1, deltaY / WHEEL_NOTCH)) : Math.sign(deltaY);
+  return ZOOM_STEP ** -steps;
+}
+
+/**
+ * The view with the zoom multiplied by `factor`, about a point of the area (in its pixels,
+ * from its top-left corner): the point of the image under it stays under it, as far as the
+ * edges of the image allow. Held between the fitted and the largest zoom. Null when nothing
+ * changes.
+ */
+export function zoomedAt(
+  shown: ShownView | null,
+  factor: number,
+  point: { readonly x: number; readonly y: number },
+  image: Size,
+  area: Size | null,
+  configuredMax: number,
+): MapViewState | null {
+  if (shown === null || !hasSize(area)) return null;
+  const zoomPercent = Math.min(shown.zoomPercent * factor, largestZoomPercent(image, area, configuredMax));
+  if (zoomPercent === shown.zoomPercent) return null;
+  if (zoomPercent <= fitZoomPercent(image, area)) return shown.fitted ? null : { mode: "fit" };
+  // Where the pointer is from the middle of the area, on the screen; and under it, in the image.
+  const fromMiddle = { x: point.x - area.width / 2, y: point.y - area.height / 2 };
+  const before = shown.zoomPercent / PERCENT;
+  const after = zoomPercent / PERCENT;
+  const under = { x: shown.centre.x + fromMiddle.x / before, y: shown.centre.y + fromMiddle.y / before };
+  return {
+    mode: "manual",
+    zoomPercent,
+    centre: heldCentre(under.x - fromMiddle.x / after, under.y - fromMiddle.y / after, zoomPercent, image, area),
+  };
+}
+
 export function canZoomIn(shown: ShownView | null, image: Size, area: Size | null, configuredMax: number): boolean {
   return shown !== null && hasSize(area) && shown.zoomPercent < largestZoomPercent(image, area, configuredMax);
 }

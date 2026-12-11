@@ -338,8 +338,9 @@ shapes with the light token set, and the drawer layout follows FR-095 and FR-096
 **The map** is one SVG whose units are pixels of the original image, holding the image, the
 grid pattern, and the three geometry layers scaled by the cell size. Zoom and pan change the
 visible area, so every layer moves together; the crop narrows it (research R8). Zoom is
-operated by buttons and by keys when the map has focus, pan by dragging, by scrolling and by
-arrow keys.
+operated by buttons, by keys when the map has focus, and at the pointer by the wheel with
+Control held, which is also how a pinch on a trackpad reaches the page; pan by dragging, by
+scrolling (the wheel alone) and by arrow keys.
 
 **The grid module** is pure and written test-first from `grid-cases.json`. The Grid step
 calls it on every keystroke; the confirmed grid always comes from the backend.

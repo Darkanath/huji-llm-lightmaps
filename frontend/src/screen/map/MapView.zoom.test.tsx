@@ -302,9 +302,9 @@ describe("scrolling moves the map", () => {
     expect(atEdge.onViewChange).not.toHaveBeenCalled();
   });
 
-  it("with Control held (the browser's own zoom) the wheel is left alone", () => {
+  it("with the Meta key held the wheel is left alone", () => {
     const { map, onViewChange } = setup({ view: manual(200, 1000, 500) });
-    expect(wheel(map, { deltaY: 100, ctrlKey: true })).toBe(false);
+    expect(wheel(map, { deltaY: 100, metaKey: true })).toBe(false);
     expect(onViewChange).not.toHaveBeenCalled();
   });
 
@@ -313,6 +313,69 @@ describe("scrolling moves the map", () => {
     rerender(<MapView {...all} view={manual(100, 1000, 500)} />);
     wheel(map, { deltaY: 100 });
     expect(onViewChange).toHaveBeenCalledExactlyOnceWith(manual(100, 1000, 600));
+  });
+});
+
+describe("Control with the wheel, which is also what a pinch on a trackpad sends, zooms at the pointer", () => {
+  const wheel = (map: HTMLElement, init: WheelEventInit): boolean =>
+    prevented(fireEvent(map, new WheelEvent("wheel", { bubbles: true, cancelable: true, ctrlKey: true, ...init })));
+
+  it("turned away from the user it zooms in by one step, and the browser's own zoom is kept away", () => {
+    const { map, onViewChange } = setup();
+    expect(wheel(map, { deltaY: -100, clientX: 250, clientY: 250 })).toBe(true);
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith(manual(37.5, 1000, 500));
+  });
+
+  it("keeps what is under the pointer under it", () => {
+    // At 100% the pointer, 150 px right of the middle, is over x = 1150. At 150% that is
+    // 100 px of the image from the centre.
+    const { map, onViewChange } = setup({ view: manual(100, 1000, 500) });
+    wheel(map, { deltaY: -100, clientX: 400, clientY: 250 });
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith(manual(150, 1050, 500));
+  });
+
+  it("measures the pointer from the corner of the map, wherever the map is on the page", () => {
+    const { map, onViewChange } = setup({ view: manual(100, 1000, 500) });
+    vi.spyOn(map, "getBoundingClientRect").mockReturnValue({ left: 30, top: 70, width: 500, height: 500 } as DOMRect);
+    wheel(map, { deltaY: -100, clientX: 430, clientY: 320 });
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith(manual(150, 1050, 500));
+  });
+
+  it("turned towards the user it zooms out, and at the fitted zoom the view is fitted", () => {
+    const { map, onViewChange } = setup({ view: manual(30, 1000, 500) });
+    expect(wheel(map, { deltaY: 100, clientX: 250, clientY: 250 })).toBe(true);
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith(fit);
+  });
+
+  it("a small turn, as of a pinch, zooms by a small part of a step", () => {
+    const { map, onViewChange } = setup({ view: manual(100, 1000, 500) });
+    wheel(map, { deltaY: -10, clientX: 250, clientY: 250 });
+    const [next] = onViewChange.mock.calls[0] ?? [];
+    expect(next?.mode).toBe("manual");
+    expect(next?.mode === "manual" ? next.zoomPercent : 0).toBeCloseTo(100 * 1.5 ** 0.1);
+  });
+
+  it("at the largest zoom, and fitted when turned out, nothing changes; the browser still does not zoom the page", () => {
+    const atMax = setup({ view: manual(400, 1000, 500) });
+    expect(wheel(atMax.map, { deltaY: -100, clientX: 250, clientY: 250 })).toBe(true);
+    expect(atMax.onViewChange).not.toHaveBeenCalled();
+    atMax.unmount();
+    observed = [];
+    const fitted = setup();
+    expect(wheel(fitted.map, { deltaY: 100, clientX: 250, clientY: 250 })).toBe(true);
+    expect(fitted.onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("with no largest zoom given, nothing zooms in", () => {
+    const { map, onViewChange } = setup({ maxZoomPercent: undefined });
+    wheel(map, { deltaY: -100, clientX: 250, clientY: 250 });
+    expect(onViewChange).not.toHaveBeenCalled();
+  });
+
+  it("before the area has been measured, the wheel is left to the browser", () => {
+    const { map, onViewChange } = setup({}, null);
+    expect(wheel(map, { deltaY: -100, clientX: 250, clientY: 250 })).toBe(false);
+    expect(onViewChange).not.toHaveBeenCalled();
   });
 });
 

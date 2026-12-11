@@ -10,6 +10,8 @@ import {
   moved,
   shownView,
   viewBoxOf,
+  wheelZoomFactor,
+  zoomedAt,
   zoomedIn,
   zoomedOut,
   ZOOM_STEP,
@@ -198,5 +200,66 @@ describe("moving", () => {
   it("a fitted view does not move", () => {
     expect(moved(shown(fit), 100, 100, image, area)).toBeNull();
     expect(moved(null, 100, 100, image, null)).toBeNull();
+  });
+});
+
+describe("zoom at a point (Control with the wheel, or a pinch)", () => {
+  const middle = { x: 250, y: 250 };
+
+  it("from the fitted view, about the middle, is the same zoom about the same centre", () => {
+    expect(zoomedAt(shown(fit), 2, middle, image, area, MAX)).toEqual(manual(50, 1000, 500));
+  });
+
+  it("keeps the point of the image under the pointer where it is", () => {
+    // At 100% the area shows 500 px. The pointer is 100 px right of and 100 px above the
+    // middle, over (1100, 400). At 200% that point is 50 px from the centre each way.
+    expect(zoomedAt(shown(manual(100, 1000, 500)), 2, { x: 350, y: 150 }, image, area, MAX)).toEqual(
+      manual(200, 1050, 450),
+    );
+  });
+
+  it("from the fitted view at the left edge, holds the image's left edge at the area's", () => {
+    // Fitted at 25%, the pointer at x = 0 is over x = 0 of the image. At 100% the area
+    // shows 500 px, so the centre is at 250.
+    expect(zoomedAt(shown(fit), 4, { x: 0, y: 250 }, image, area, MAX)).toEqual(manual(100, 250, 500));
+  });
+
+  it("never goes beyond the largest zoom, and at it changes nothing", () => {
+    expect(zoomedAt(shown(manual(200, 1000, 500)), 4, middle, image, area, MAX)).toEqual(manual(400, 1000, 500));
+    expect(zoomedAt(shown(manual(400, 1000, 500)), 2, middle, image, area, MAX)).toBeNull();
+  });
+
+  it("out to the fitted zoom or below it is the fitted view, and from there changes nothing", () => {
+    expect(zoomedAt(shown(manual(50, 1000, 500)), 0.25, middle, image, area, MAX)).toEqual(fit);
+    expect(zoomedAt(shown(fit), 0.5, middle, image, area, MAX)).toBeNull();
+  });
+
+  it("is nothing while the view or the area is not known, or for a turn of nothing", () => {
+    expect(zoomedAt(null, 2, middle, image, area, MAX)).toBeNull();
+    expect(zoomedAt(shown(fit), 2, middle, image, null, MAX)).toBeNull();
+    expect(zoomedAt(shown(manual(100, 1000, 500)), 1, middle, image, area, MAX)).toBeNull();
+  });
+});
+
+describe("what a turn of the wheel multiplies the zoom by", () => {
+  it("one notch of a mouse wheel is one step: away from the user in, towards them out", () => {
+    expect(wheelZoomFactor(-100, 0)).toBeCloseTo(ZOOM_STEP);
+    expect(wheelZoomFactor(100, 0)).toBeCloseTo(1 / ZOOM_STEP);
+  });
+
+  it("a small turn, as a pinch sends many of, is a small part of a step", () => {
+    expect(wheelZoomFactor(-10, 0)).toBeCloseTo(ZOOM_STEP ** 0.1);
+    expect(wheelZoomFactor(0, 0)).toBe(1);
+  });
+
+  it("no one event is more than one step, however far it says it turned", () => {
+    expect(wheelZoomFactor(-1000, 0)).toBeCloseTo(ZOOM_STEP);
+    expect(wheelZoomFactor(1000, 0)).toBeCloseTo(1 / ZOOM_STEP);
+  });
+
+  it("a turn counted in lines or pages is one step in its direction", () => {
+    expect(wheelZoomFactor(-3, 1)).toBeCloseTo(ZOOM_STEP);
+    expect(wheelZoomFactor(1, 2)).toBeCloseTo(1 / ZOOM_STEP);
+    expect(wheelZoomFactor(0, 1)).toBe(1);
   });
 });
