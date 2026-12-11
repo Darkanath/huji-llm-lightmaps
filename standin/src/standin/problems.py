@@ -17,6 +17,7 @@ from typing import Any, assert_never
 
 from standin.config import Config
 from standin.contract.models import Limit, Problem
+from standin.grid import GridRefusal
 from standin.scenarios import UploadRejection
 
 
@@ -157,6 +158,21 @@ def crop_too_large(nearest_columns: int | None) -> Refusal:
         f"This number of columns would crop a whole cell or more from the map. {nearest}",
         nearest_columns=nearest_columns,
     )
+
+
+def grid_refusal(refused: GridRefusal, settings: Config) -> Refusal:
+    """The refusal of the contract for a refusal of the grid rule."""
+    match refused.kind:
+        case "columns_out_of_range":
+            return columns_out_of_range(settings)
+        case "cell_too_small":
+            return cell_too_small()
+        case "no_complete_row":
+            return no_complete_row()
+        case "crop_too_large":
+            return crop_too_large(refused.nearest_columns)
+        case _:
+            assert_never(refused.kind)
 
 
 def crop_consent_required() -> Refusal:

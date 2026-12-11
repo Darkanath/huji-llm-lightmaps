@@ -189,11 +189,6 @@ def test_a_second_map_is_another_map(backend: Backend, client: httpx.Client) -> 
     assert again["map_id"] not in (first["map_id"], second["map_id"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a discarded map can be asked for once a request takes a map id: "
-    "the grid proposal, which arrives in T069. Remove this mark then",
-)
 def test_a_second_map_discards_the_first(backend: Backend, client: httpx.Client) -> None:
     """CR-004, as the contract shows it: the first map's id is no longer found."""
     first = map_details(submit(client, accepted_image(backend), "first.png"))

@@ -15,6 +15,7 @@ import pytest
 
 from standin import config, problems
 from standin.contract import models as contract
+from standin.grid import GridRefusal
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 CONTRACT = REPOSITORY / "contracts" / "workspace" / "v1"
@@ -206,3 +207,23 @@ def test_a_scenarios_upload_rejection_is_the_refusal_of_that_kind(kind: str) -> 
     refusal = problems.upload_rejection(kind, SETTINGS)  # pyright: ignore[reportArgumentType]
 
     assert refusal == REFUSALS[kind]
+
+
+@pytest.mark.parametrize(
+    "kind", ["columns_out_of_range", "cell_too_small", "no_complete_row", "crop_too_large"]
+)
+def test_a_refusal_of_the_grid_rule_is_the_refusal_of_that_kind(kind: str) -> None:
+    refused = GridRefusal(kind=kind)  # pyright: ignore[reportArgumentType]
+
+    refusal = problems.grid_refusal(refused, SETTINGS)
+
+    assert refusal.problem.kind == kind
+    assert refusal.status == REFUSALS[kind].status
+    assert refusal.body().get("limit") == REFUSALS[kind].body().get("limit")
+    assert "nearest_columns" not in refusal.body()
+
+
+def test_a_crop_too_large_of_the_grid_rule_keeps_its_nearest_columns() -> None:
+    refused = GridRefusal(kind="crop_too_large", nearest_columns=58)
+
+    assert problems.grid_refusal(refused, SETTINGS) == problems.crop_too_large(58)

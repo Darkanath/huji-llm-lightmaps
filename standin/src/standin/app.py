@@ -23,13 +23,19 @@ from typing import Annotated, Final
 
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from pydantic import ConfigDict
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from standin import images, problems
 from standin.contract.models import (
+    ConfirmedGrid,
     Extension,
+    GridConfirmation,
+    GridProposal,
+    GridProposalAvailable,
+    GridProposalUnavailable,
     ImageFormat,
     MapDetails,
     Model,
@@ -37,9 +43,10 @@ from standin.contract.models import (
     Settings,
     Theme,
 )
+from standin.grid import GridRefusal, calculate_grid, proposed_columns
 from standin.problems import Refusal
-from standin.scenarios import Startup
-from standin.session import Session
+from standin.scenarios import ProposalUnavailable, Startup
+from standin.session import Map, Session
 
 CONTRACT_VERSION: Final = "1.0.0"
 """``info.version`` of the contract's ``openapi.json``, which a contract test compares."""
@@ -109,6 +116,7 @@ def create_app(startup: Startup) -> FastAPI:
     session = Session()  # The one session: what this application holds for its one user.
     _add_settings_route(app, startup)
     _add_map_routes(app, startup, session)
+    _add_grid_routes(app, startup, session)
     return app
 
 
@@ -156,6 +164,103 @@ def _add_map_routes(app: FastAPI, startup: Startup, session: Session) -> None:
             width_px=held.width,
             height_px=held.height,
             format=held.format,
+        )
+
+
+class _GridConfirmationAsWritten(GridConfirmation):
+    """The contract's ``GridConfirmation``, read strictly.
+
+    A number written as text is not a number of columns, and only true and false are a
+    consent. The generated model would take both.
+    """
+
+    model_config = ConfigDict(strict=True)
+
+
+def _add_grid_routes(app: FastAPI, startup: Startup, session: Session) -> None:
+    config = startup.config
+    media_types = {accepted.id: accepted.media_type for accepted in config.accepted_formats}
+
+    def held_map(map_id: str) -> Map:
+        """The current map, or ``map_not_found``: a discarded map is not found (CR-004)."""
+        held = session.map_with(map_id)
+        if held is None:
+            raise Refused(problems.map_not_found())
+        return held
+
+    def working_image_address(map_id: str) -> str:
+        return f"{API}/maps/{map_id}/working-image"
+
+    # The proposal is worked out again at each request and nothing is held: a proposal is
+    # never a confirmed grid (FR-030).
+    @app.get(f"{API}/maps/{{map_id}}/grid-proposal")
+    async def get_grid_proposal(map_id: str) -> GridProposal:  # pyright: ignore[reportUnusedFunction]
+        held = held_map(map_id)
+        proposal = startup.active.proposal
+        if isinstance(proposal, ProposalUnavailable):
+            return GridProposal(GridProposalUnavailable(available=False, reason=proposal.reason))
+        columns = proposed_columns(
+            width=held.width,
+            height=held.height,
+            cell_px=proposal.cell_px,
+            max_columns=config.max_columns,
+        )
+        if columns is None:
+            return GridProposal(
+                GridProposalUnavailable(
+                    available=False, reason="No number of columns fits this map."
+                )
+            )
+        return GridProposal(
+            GridProposalAvailable(available=True, source=proposal.source, columns=columns)
+        )
+
+    @app.put(f"{API}/maps/{{map_id}}/grid")
+    async def confirm_grid(  # pyright: ignore[reportUnusedFunction]
+        map_id: str, confirmation: _GridConfirmationAsWritten
+    ) -> ConfirmedGrid:
+        held = held_map(map_id)
+        # A refusal for the state of the session belongs here, before the rule is applied.
+        # Always from the original image, never from an earlier working image (FR-027).
+        result = calculate_grid(
+            width=held.width,
+            height=held.height,
+            columns=confirmation.columns,
+            max_columns=config.max_columns,
+        )
+        if isinstance(result, GridRefusal):
+            raise Refused(problems.grid_refusal(result, config))
+        if not result.exact and not confirmation.crop_consent:
+            raise Refused(problems.crop_consent_required())
+        cropped = (
+            None
+            if result.exact
+            else images.crop(held.data, right=result.crop_right_px, bottom=result.crop_bottom_px)
+        )
+        session.confirm_grid(result, cropped=cropped)  # Discards the trace (CR-004).
+        return ConfirmedGrid(
+            columns=result.columns,
+            rows=result.rows,
+            cell_size_px=result.cell_size_px,
+            crop_right_px=result.crop_right_px,
+            crop_bottom_px=result.crop_bottom_px,
+            working_width_px=result.columns * result.cell_size_px,
+            working_height_px=result.rows * result.cell_size_px,
+            working_image_url=None if cropped is None else working_image_address(map_id),
+        )
+
+    # The address is the same for every confirmation of a map and the image is not, so the
+    # answer says that no copy of it is to be kept. A grid without a crop has the original.
+    @app.get(f"{API}/maps/{{map_id}}/working-image", response_class=Response)
+    async def get_working_image(map_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        held = held_map(map_id)
+        grid = session.grid
+        if grid is None:
+            raise Refused(problems.grid_not_confirmed())
+        return Response(
+            held.data if grid.cropped is None else grid.cropped,
+            media_type=media_types[held.format],
+            headers={"cache-control": "no-store"},
         )
 
 

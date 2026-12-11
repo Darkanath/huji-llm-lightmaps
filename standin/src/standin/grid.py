@@ -5,6 +5,9 @@ columns is always given by the caller, who has it from the configuration.
 
 Consent to a crop (step 6 of the rule) is not decided here: it depends on what the request
 says, not on the numbers. The caller compares ``UsableGrid.exact`` with the consent given.
+
+``proposed_columns`` is not of the contract's rule. It is how this service turns the cell
+size a proposal aims at into a number of columns the rule accepts.
 """
 
 from dataclasses import dataclass
@@ -54,6 +57,24 @@ def calculate_grid(
             nearest_columns=_nearest_usable_columns(width, height, columns, max_columns),
         )
     return result
+
+
+def proposed_columns(*, width: int, height: int, cell_px: int, max_columns: int) -> int | None:
+    """The usable number of columns whose cells are nearest to ``cell_px`` pixels wide.
+
+    1. The aim is ``width / cell_px`` rounded to the nearest whole number, a half upwards.
+    2. An aim below 1 is 1, and an aim above ``max_columns`` is ``max_columns``.
+    3. If the grid rule accepts the aim for this image, it is the answer.
+    4. Otherwise the answer is the usable number of columns nearest to the aim; of two
+       equally near, the smaller: the rule's own choice of ``nearest_columns``.
+
+    ``None`` when no number of columns from 1 to ``max_columns`` is usable for this image.
+    """
+    aim = (2 * width + cell_px) // (2 * cell_px)  # Whole numbers only: no rounding of a float.
+    aim = min(max(aim, 1), max_columns)
+    if isinstance(_apply_steps(width, height, aim, max_columns), UsableGrid):
+        return aim
+    return _nearest_usable_columns(width, height, aim, max_columns)
 
 
 def _apply_steps(

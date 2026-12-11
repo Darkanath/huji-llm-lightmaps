@@ -17,7 +17,7 @@ import os
 import socket
 import threading
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -128,11 +128,14 @@ def _toml_value(value: object) -> str:
     raise TypeError(f"no TOML for {value!r}")
 
 
-def test_configuration(scenario: str, duration_seconds: float) -> Document:
+def test_configuration(
+    scenario: str, duration_seconds: float, workspace: Mapping[str, object] | None = None
+) -> Document:
     """The committed configuration with the scenario and duration of one test.
 
     The last model of the last provider loses its description, so that a model configured
-    without one is always served. Only the tables the stand-in reads are kept.
+    without one is always served. Only the tables the stand-in reads are kept. ``workspace``
+    replaces settings of ``[workspace]``, for a test that needs another limit.
     """
     committed = tomllib.loads(COMMITTED_CONFIG.read_text(encoding="utf-8"))
     document: Document = {
@@ -141,6 +144,7 @@ def test_configuration(scenario: str, duration_seconds: float) -> Document:
         "standin": {"scenario": scenario, "duration_seconds": duration_seconds},
     }
     document["workspace"]["providers"][-1]["models"][-1].pop("description", None)
+    document["workspace"].update(workspace or {})
     return document
 
 
@@ -172,11 +176,13 @@ class StartBackend(Protocol):
         scenario: str | None = None,
         duration_seconds: float | None = None,
         scenario_folder: Path | None = None,
+        workspace: Mapping[str, object] | None = None,
     ) -> Backend:
         """A backend running the scenario over the duration; the defaults when not given.
 
         ``scenario_folder`` is where the scenario files are read from: the committed folder
-        when not given, or a folder a test wrote its own scenario files in.
+        when not given, or a folder a test wrote its own scenario files in. ``workspace``
+        replaces settings of the configuration's ``[workspace]`` table.
         """
         ...
 
@@ -228,10 +234,14 @@ def start_backend(tmp_path: Path) -> Iterator[StartBackend]:
         scenario: str | None = None,
         duration_seconds: float | None = None,
         scenario_folder: Path | None = None,
+        workspace: Mapping[str, object] | None = None,
     ) -> Backend:
         if other:
-            if scenario is not None or duration_seconds is not None or scenario_folder is not None:
-                pytest.skip(f"${BASE_URL_VARIABLE} is set: the test cannot choose a scenario")
+            chosen = (scenario, duration_seconds, scenario_folder, workspace)
+            if any(choice is not None for choice in chosen):
+                pytest.skip(
+                    f"${BASE_URL_VARIABLE} is set: the test cannot choose a scenario or a setting"
+                )
             location = os.environ.get(CONFIG_VARIABLE, "").strip()
             path = Path(location) if location else COMMITTED_CONFIG
             return Backend(
@@ -242,6 +252,7 @@ def start_backend(tmp_path: Path) -> Iterator[StartBackend]:
         configuration = test_configuration(
             DEFAULT_SCENARIO if scenario is None else scenario,
             DEFAULT_DURATION_SECONDS if duration_seconds is None else duration_seconds,
+            workspace,
         )
         path = tmp_path / f"lightmaps-{len(servers)}.toml"
         path.write_text(toml_text(configuration), encoding="utf-8")
