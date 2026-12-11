@@ -463,6 +463,19 @@ numbers; beyond them nothing is known.
 - An earlier note that the screen fell seconds behind the stream at 3,500 events a second
   was a misreading of the test tool's own wait, and is withdrawn (tasks.md T116).
 
+## Deferred to project end
+
+Decided by the project owner at the Phase 10 checkpoint (2026-12-12). The workspace is
+used on a laptop only for now; the tablet width is looked at again at the end of the
+project. None of these is to be changed before then, and none is a defect to fix in
+Phase 11.
+
+| Deferred | State now | To look at then |
+|----------|-----------|-----------------|
+| The open drawer covers the map header's controls | At 768 px the drawer, when open, lies over the right part of the map column, and with it the Grid and Traced geometry switches and the zoom buttons of the map header. The user closes the drawer to reach them (its button, Escape, or a press on the map column). Accepted as built. Setting the columns while switching the grid overlay therefore takes closing and opening the drawer | Whether those controls should move, or the drawer be narrower, at the tablet width |
+| The layout tests have not been seen to fail | `frontend/e2e/stories/us8-layout.spec.ts` (T114) passed when first run against the built screen, so its measurement (boxes inside the window and every clipping ancestor, no text cut, no sibling boxes crossing, each control hit at its centre) is unproven as a detector. Accepted as it is; no mutation check was made | Break the layout on purpose (a control pushed off the edge, two regions overlapped) and see the tests fail |
+| The feed's one-line estimate where lines wrap | A feed line out of view is sized as one line (`FeedLine.module.css`). On the long trace the feed grows under the scroll by about 40% at 1280 px and 62% at 768 px. No threshold of SC-007 was missed (tasks.md T116), so it is left | An estimate that depends on the width, if the scroll at the tablet width is judged uneven by eye or a threshold is missed |
+
 ## Risks
 
 | Risk | Evidence | Handling |
