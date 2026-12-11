@@ -76,12 +76,13 @@ Nothing here survives a reload except Preferences (FR-090).
 | Field | Type | Notes |
 |-------|------|-------|
 | `settings` | not loaded, loading, loaded, failed, unsupported version | Nothing else is available until loaded |
-| `map` | none, or file, object URL, `MapDetails` | The object URL is revoked when the map is replaced |
+| `map` | none, or file, object URL, `MapDetails` | The object URL is revoked when the map is replaced. After a confirmed crop the map shown is still this file, with the visible area narrowed to the working size |
 | `upload` | idle, sending, rejected (file name, kind, limit) | A rejection changes nothing else (FR-015) |
-| `proposal` | waiting, available, not available, none | Never overwrites `columnsInput` once the user has typed (FR-031) |
+| `proposal` | waiting, available, not available, failed, none | Never overwrites `columnsInput` once the user has typed (FR-031). Failed when the request got no usable answer; the field stays usable (FR-066). Each action names its map, so a late answer for a replaced map is dropped |
 | `columnsInput` | text | What the field shows; the grid module parses it |
 | `cropConsent` | boolean | Cleared whenever `columnsInput` changes |
 | `grid` | none, or `ConfirmedGrid` | Set only from the backend's answer |
+| `gridConfirmation` | idle, confirming, refused (the `Problem`) | Confirming while the answer is awaited (FR-065). Back to idle on a change of `columnsInput` or `cropConsent`, a new map, or a confirmed grid; the controller abandons the confirmation then, and ignores its late answer |
 | `selectedModelId` | none or id | From Preferences if still offered and its provider has a key (FR-037) |
 | `showToolCalls` | boolean | From Preferences, else the settings default |
 | `theme` | `dark`, `light` | From Preferences, else the settings default |
