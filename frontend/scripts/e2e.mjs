@@ -19,11 +19,15 @@
 // frontend is started if it is not running. No other service is touched. At the end, passed
 // or failed, the stand-in is recreated with the committed configuration, so the containers
 // are as `docker compose up` leaves them.
+//
+// The stand-in holds a single map: a workspace open in a browser during a run can replace
+// the map of the test that is running. The script says so when it starts (notice.mjs).
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { CONFIG_COPY_VARIABLE, writeConfiguration } from "./configuration.mjs";
+import { announce } from "./notice.mjs";
 import { compose, ensureFrontend, FRONTEND, recreateStandin, STANDIN } from "./stack.mjs";
 
 const FRONTEND_DIR = resolve(import.meta.dirname, "..");
@@ -109,6 +113,7 @@ function playwright(args, output, scenario = DEFAULT_SCENARIO, configFile = "") 
 
 async function main() {
   const { build, greps, rest } = readArguments(process.argv.slice(2));
+  announce();
 
   if (build) {
     console.log("e2e: building the stand-in and the frontend images");

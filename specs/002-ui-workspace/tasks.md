@@ -437,13 +437,17 @@ check the screen reaches the state it is for.
      with tests first (`Feed.test.tsx`, "lines that grow once they are drawn"; `states`
      "the feed follows the lines of a trace as they arrive").
 
-  *Not explained.* In one earlier full run, one test of 432 failed once
-  (`scenarios/capped.spec.ts`, "the whole flow", 768 px dark): the export was answered
+  *One failure, and its probable cause.* In one earlier full run, one test of 432 failed
+  once (`scenarios/capped.spec.ts`, "the whole flow", 768 px dark): the export was answered
   `map_not_found` for the map the same test had loaded 5 seconds before, with no request
   of the test's own in between. It did not happen again in 15 further runs of that test,
   nor in the run recorded above, and the stand-in's log of the repeats shows nothing out
-  of order. The stand-in holds one map for one user, so a second browser on
-  `localhost:8080` during a run would do exactly this; that was not ruled out.
+  of order. The probable cause is a workspace open in a second browser on
+  `localhost:8080` during the run: the stand-in holds a single map, so a map loaded there
+  replaces the test's. This was not observed, only not ruled out. Decided at the Phase 9
+  checkpoint: the runner gets no guard; it says when it starts that the workspace must not
+  be open in a browser during a run (`frontend/scripts/notice.mjs`), and the README says
+  the same.
 
 **Checkpoint**: all six scenarios pass offline in four projects.
 

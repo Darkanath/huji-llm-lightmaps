@@ -69,6 +69,10 @@ uv run pytest -m performance   # times every tool on a 4000 pixel map; run it al
 [specs/001-agent-toolbox/quickstart.md](specs/001-agent-toolbox/quickstart.md) walks a map
 from image to Universal VTT file, and shows how to run the tests.
 
+The end-to-end tests of the workspace run from `frontend/` with `npm run e2e`, against the
+containers. The stand-in holds a single map, so the workspace must not be open in a browser
+while the end-to-end suite runs.
+
 ## How the project is run
 
 The project follows spec-driven development with [Spec Kit](https://github.com/github/spec-kit).
