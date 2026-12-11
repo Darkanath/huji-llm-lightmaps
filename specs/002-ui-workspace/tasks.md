@@ -485,6 +485,14 @@ theme.
 - [ ] T115 [P] [US8] Write `frontend/e2e/stories/accessibility.spec.ts`: the axe check on the gallery page in both themes and on every screen state reached in the scenario and story tests (add the check call to each of those tests' steps); status changes are exposed through the live region
 - [ ] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
 
+  **Note from the Phase 9 checkpoint.** A feed line out of view is sized by an estimate of
+  one line (`FeedLine.module.css`, `contain-intrinsic-block-size`). Where lines wrap, as at
+  768 px, a line grows when it is drawn, and the feed's length changes under the scroll.
+  Following at the end is already correct there (`Feed.tsx`, fixed under T110). Measure
+  the one-line estimate here, at 768 px as well as at 1280 px, with the other measures of
+  this task. Replace it with an estimate that depends on the width only if a threshold of
+  SC-007 is missed; otherwise leave it and record the figures.
+
 **Checkpoint**: the interface standard of the constitution is met and tested.
 
 ---
