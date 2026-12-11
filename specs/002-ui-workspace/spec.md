@@ -825,8 +825,9 @@ order can be checked and a gap detected.
   top to bottom no single frame takes longer than 100 milliseconds.
 - **SC-008**: After Cancel trace, the trace is shown as stopped within 2 seconds, and 100% of
   the geometry and feed lines received before the stop are still shown.
-- **SC-009**: After a failed or capped trace, the user can start again or download the partial
-  result in one action, with no reload, in 100% of cases.
+- **SC-009**: After a failed or capped trace, the retry and the download of the partial result
+  are each one action, plus the confirmation when a result that was not downloaded would be
+  replaced (FR-051), with no reload, in 100% of cases.
 - **SC-010**: The counts shown in the status area and in the Export step always equal the
   number of items drawn on the map and the counts the backend reported.
 - **SC-011**: The whole flow can be completed with the keyboard alone, at viewport widths of
