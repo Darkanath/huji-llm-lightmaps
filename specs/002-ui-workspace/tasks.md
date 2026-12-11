@@ -707,11 +707,159 @@ stand-in's 2-second trace: the cancel tests of `us5-recover.spec.ts` and
 call added inside such a trace makes them miss their moment. Any role locator on a page
 that holds 5,000 feed lines takes seconds to answer.
 
-- [ ] T117 [P] Update `README.md`: the status table with feature 002, how to start the workspace, the scenarios and where the configuration is, and the test commands; and add `standin/README.md` and `frontend/README.md` of a few lines each pointing to it
-- [ ] T118 [P] Review `docs/design-system.md` against the built components and the gallery; every token and every component state is listed (FR-063)
-- [ ] T119 [P] Search `frontend/src` and `standin/src` by hand for any fixed size, limit, model name or phase name the automated test of T027 could miss; trace each number found to a token, a setting or the contract (SC-015); record the result beneath this task
+- [X] T117 [P] Update `README.md`: the status table with feature 002, how to start the workspace, the scenarios and where the configuration is, and the test commands; and add `standin/README.md` and `frontend/README.md` of a few lines each pointing to it
+- [X] T118 [P] Review `docs/design-system.md` against the built components and the gallery; every token and every component state is listed (FR-063)
+- [X] T119 [P] Search `frontend/src` and `standin/src` by hand for any fixed size, limit, model name or phase name the automated test of T027 could miss; trace each number found to a token, a setting or the contract (SC-015); record the result beneath this task
+
+  **T119 record (2026-12-12).** Method: the source of `frontend/src` (62 files, leaving out
+  the generated contract code, the tests and the gallery's demo page), `standin/src` (12
+  files), every style file, `index.html`, `nginx.conf` and `vite.config.ts`, read by hand.
+  Traces: TOKEN, a design token; CONFIG, a setting of `config/lightmaps.toml`; CONTRACT, the
+  contract in `contracts/workspace/v1/`; STD, a standard (HTML, CSS, SVG, HTTP, a unit of
+  time or size); LISTED, an entry of `data-model.md` section 5 "Fixed on purpose".
+
+  *What T027's test could not see.* `no-fixed-values.test.ts` finds numbers with a unit of
+  size. A named constant with no unit (`ZOOM_STEP = 1.5`), a percentage or a decimal opacity
+  in a style file, a timeout of nginx and anything in the stand-in's Python all passed it
+  unseen.
+
+  | Where | Value | Traces to |
+  |---|---|---|
+  | `map/view.ts` `ZOOM_STEP`, `WHEEL_NOTCH`, `PERCENT` | 1.5; 100; 100 | **was nothing**; now LISTED (`PERCENT` also CONFIG `max_zoom_percent`'s meaning of 100) |
+  | `map/MapView.tsx` `KEY_STEP_OF_AREA` | 0.1 | **was nothing**; now LISTED |
+  | `map/GeometryLayer.tsx` `PORTAL_BAR_OF_CELL`, `LIGHT_OF_CELL` | 0.5; 0.5 | **was nothing** (not in the hand-over's list); now LISTED |
+  | `Feed.tsx` `END_TOLERANCE` | 2 | **was nothing**; now LISTED |
+  | `workspace/format.ts` `BYTES_PER_KILOBYTE`, `SECONDS_PER_MINUTE`, `MINUTES_PER_HOUR` | 1024; 60; 60 | STD (the megabyte of 1,048,576 bytes is the plan's decision); now LISTED |
+  | `workspace/format.ts` `SMALL_AMOUNT_DECIMALS`, `NAME_ENDING_CHARACTERS`, `LONGEST_EXTENSION`, one decimal, locale "en" | 4; 4; 10; 1 | **were nothing**; now LISTED |
+  | `ConfirmDialog.tsx` `TEXT_TYPES` | five input types | STD (the HTML types that allow a selection); now LISTED |
+  | `preferences.ts` storage key; `index.html` `data-theme="dark"` | | the key was **nothing**, now LISTED; the theme duplicated CONFIG `default_theme`: a test now requires them equal |
+  | `Progress.module.css` | 0.4; 120%; 10%; 16.6667% | **were nothing**; now LISTED (shares of the indeterminate bar's own box) |
+  | `nginx.conf` | read timeout 1 h; connect 3 s; resolver 3 s, valid 5 s; body size 0 | the read timeout was LISTED; the other four were **nothing**, now LISTED |
+  | `standin` `CANCEL_CHECK_SECONDS`, `SERVE_PORT`, `BYTES_PER_MEGABYTE` | 0.05; 8000; 1,048,576 | the port was LISTED ("ports inside the containers"); the other two were **nothing**, now LISTED |
+  | `screen/layout.ts`, `tokens.css` | 1024 px, 380 px and the rest | TOKEN (`--layout-switch-width` is read at run time) |
+  | `grid/grid.ts`; `grid.py` | 1 column minimum; whole-pixel cell | the grid rule of section 4, one file of cases for both; the maximum and the number of suggestions are CONFIG |
+  | `contract/client.ts`; `app.py` | `/api/v1`, `/settings`, `/maps`, `/traces`, version "1.0.0" | CONTRACT; the stand-in's version equals the contract's, by a test |
+  | Icon and legend drawing (`strokeWidth`, `r`, coordinates), heading levels 2 to 6, `0..1` fractions, `/ 2` centring, `100%` | | STD (coordinates in the icon's own box; HTML; ratios); stated in section 5 |
+  | Provider, model, format and phase names; currency; theme, columns, file size, zoom, suggestions, tool calls | | none in source; all reach the screen through Settings or the contract. No timer with a delay, debounce, retry or cap on the feed exists in `frontend/src` |
+
+  *Defects, and what was done.* 25 values traced to nothing (22 in the screen and nginx,
+  3 in the stand-in). None is a limit of the backend, so they are listed as fixed on purpose
+  with their reasons, as T027's note prescribes. Tests first: `frontend/tests/fixed-values-listed.test.ts`
+  and `standin/tests/unit/test_fixed_values.py` were written and run, and failed on exactly
+  those 25 (the two checks that already held, theme and contract version, passed); then
+  section 5 was completed and both passed. No source file changed.
+
+  *Not done, and why.* The scan covers named constants, percentages and opacities, nginx and
+  the theme. It does not cover a bare number inside an expression, nor `vh` in a style file
+  (`Workspace.module.css` has `height: 100vh`, a full extent). SC-015 says "traced to the
+  shared configuration or to the contract"; section 5 is neither. The owner's own note under
+  "Notes" of this file says T119 does not flag section 5, which this follows; the wording of
+  SC-015 was not changed.
 - [ ] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
 - [ ] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
+
+  **T121 checklist (prepared 2026-12-12; to be done by the project owner by hand; this task is
+  not marked done).**
+
+  *Set-up for all of it.* The stack runs on the committed configuration (scenario `success`,
+  30 seconds): `docker compose up -d` from the repository root; open <http://localhost:8080>.
+  No end-to-end run may be going and no second browser may hold the workspace (the stand-in
+  keeps one map). Maps: `toolbox/samples/maps/tavern_map_grid.png` (1750 by 1750; a grid
+  of 25 columns) and `castle_map.png`. *To change the scenario:* in `config/lightmaps.toml`
+  under `[standin]` set `scenario = "<name>"`, run `docker compose up -d --force-recreate standin`,
+  reload the page; put it back to `"success"` at the end. *Narrow width:* make the window
+  768 px wide (or the browser's device mode at 768); the drawer applies below 1024 px.
+  *Theme:* the switch in the top bar (labelled "Dark theme"). The drawer's button is the last
+  control of the top bar (labelled "Steps"). *Names of the controls:* "Choose a file", "Confirm grid",
+  "Start trace", "Cancel trace", "Download Universal VTT file". For each check, write the
+  result and the date in the line beneath it.
+
+  - [ ] **1. Keyboard only (SC-011, Principle XIII).** Four runs: 1280 dark, 1280 light, 768 dark,
+    768 light; scenario `success`; put the mouse aside. Steps: reload; Tab to "Choose a file", Enter,
+    pick `tavern_map_grid.png` in the system dialog with the keyboard; in the Grid step type 26
+    (a crop is offered), then 25; Tab to "Confirm grid", Enter; Tab to a model and choose it with
+    the arrow keys and Space; Tab to "Start trace", Enter; (at 768 px open the drawer with its button)
+    Tab to "Cancel trace" and do not press it; wait for the end; Tab to "Download Universal VTT file",
+    Enter; start a new trace and, at the confirmation that appears, answer it once with Enter and once
+    with Escape; with focus on the map press plus, minus and the arrow keys. *Expect:* every step completes without
+    the mouse; the control that has focus is always visibly marked (a ring in both themes); focus never
+    disappears, and returns to the control that opened a dialog or the drawer; a confirmation
+    can be answered and dismissed by keys. Look at the lower edge of the map column: the ring of
+    a control there must not be cut off (the column scrolls and has no scroll padding).
+    Result 1280 dark: ____ 1280 light: ____ 768 dark: ____ 768 light: ____  Date: ____
+  - [ ] **2. Greyscale (SC-012).** Scenario `success`, a finished trace on the map, both themes.
+    Turn the display to greyscale (the operating system's colour filter, or in Chrome DevTools >
+    Rendering > "Emulate vision deficiencies" > Achromatopsia). *Expect:* walls, portals and light
+    sources can be told apart on the map and in the legend (by shape, thickness or pattern, not by hue);
+    the indicators, the failed tool-call lines and the Simulated marker are still told apart.
+    Result dark: ____ light: ____  Date: ____
+  - [ ] **3. Drawer (FR-095, FR-096).** 768 px wide, scenario `success`. Load a map; start a trace;
+    let it end. *Expect:* the drawer opens by itself after the map is loaded; closes when Start trace is
+    pressed; opens again when the trace ends; Escape closes it and focus is on its button ("Steps");
+    a press on the map column closes it. Repeat with the scenarios `failure` and `capped` and with Cancel
+    trace: the drawer opens after each ending. (The drawer covering the map header's switches
+    and zoom buttons is known and deferred: plan.md "Deferred to project end".)
+    Result: ____  Date: ____
+  - [ ] **4. Connection lost.** Scenario `success`. Load the map, confirm the grid, choose a model,
+    Start trace; while the feed is moving run `docker compose restart frontend`; then wait ten seconds.
+    *Expect:* the trace is shown as failed with the reason "connection lost" ("The connection was lost.
+    Everything received until then is kept."); the geometry and the feed already there stay; run
+    `docker compose logs standin` and see that the trace was stopped. After the frontend is back
+    (reload is not needed; if the page cannot reach it, wait for it), Start trace runs a new trace on
+    the same map. Result: ____  Date: ____
+  - [ ] **5. Backend restarted.** Scenario `success`. Load a map, confirm the grid, then run
+    `docker compose restart standin`; press Start trace. *Expect:* the screen says "The backend no longer has
+    this map. Load the map again." and offers "Load the map again"; one press reloads the map
+    and the grid step works; no page reload is needed. Result: ____  Date: ____
+  - [ ] **6. Leaving (FR-097).** Scenario `success`. (a) Reload during a trace; (b) let a trace end and
+    reload without downloading; (c) download, then reload. *Expect:* the browser asks "Leave site?" in (a)
+    and (b) only; (c) reloads with no question. Answer "Stay" in (a) and see the trace continue.
+    Result a: ____ b: ____ c: ____  Date: ____
+  - [ ] **7. The Simulated marker, owner alone (SC-016).** For each of the six scenarios (`success`,
+    `failure`, `capped`, `no-key`, `estimated-grid`, `rejected-upload`), at 1280 px and at 768 px
+    (twelve passes): change the scenario as above; reload; go through every state the scenario reaches:
+    the empty workspace, the dropped or rejected map, the Grid step, the Model step, a running trace, the
+    ending, the Export step, a refused upload, a dialog open, the drawer open at 768 px. (`rejected-upload`
+    reaches only the empty workspace and the rejection; `no-key` shows a provider without its key and
+    its models that cannot be chosen; `estimated-grid` shows "Estimated" in the Grid step.)
+    *Expect:* the "Simulated" marker is visible in the top bar in every state, without scrolling.
+    Result success: ____ failure: ____ capped: ____ no-key: ____ estimated-grid: ____ rejected-upload: ____
+    (each at 1280 and 768)  Date: ____
+  - [ ] **8. The Simulated marker, one observer (SC-016).** Scenario `success`. A person who has not used
+    the workspace sits at a finished trace (Export step open, geometry on the map). Ask only: "Is
+    this result real?" Do not point to the marker. *Expect:* they answer that it is simulated. Note
+    their words. Result: ____ Words: ____  Date: ____
+  - [ ] **9. First use (SC-001).** Scenario `success`. Give someone a map (`castle_map.png`) and no
+    instructions, with a stopwatch. Stop at the downloaded file; do not count the trace's own 30 seconds.
+    *Expect:* under 3 minutes. Result: ____ min ____ s  Date: ____
+
+  Things that no test can see, from the Phase 10 hand-over; look at each and say what you saw:
+
+  - [ ] **10. A real pinch on a trackpad.** Scenario `success`, a map loaded. Pinch on the map with two
+    fingers on a trackpad. *Expect:* the map zooms at the pointer, from fit to the maximum (800% in
+    the committed configuration) and back; the page itself does not zoom; the wheel alone moves the map.
+    Result: ____  Date: ____
+  - [ ] **11. Firefox and Safari.** The suite is Chromium only. In each, run check 1 once (1280 px, dark)
+    and check 10. *Expect:* the whole flow works. Known: Safari's pinch is a gesture event and is
+    not handled, so a pinch there may zoom the page instead of the map; note what happens.
+    Result Firefox: ____ Safari: ____  Date: ____
+  - [ ] **12. The compact top bar with longer names.** 768 px. In `config/lightmaps.toml` lengthen a
+    provider's `name` (for example "Google Gemini Enterprise Cloud") or add a fourth provider table, recreate the
+    stand-in, reload. *Expect:* names are cut short in their pills and nothing else in the bar gives way
+    (15 px to spare with the committed names). Put the configuration back (`git checkout config/lightmaps.toml`).
+    Result: ____  Date: ____
+  - [ ] **13. The feed's scroll by eye.** Scenario `success`, at 1280 and at 768 px. During a trace, and
+    after it, scroll the feed with the wheel and by dragging its scrollbar. *Expect:* it follows new lines
+    while at the end and stops following when you scroll up; no jumps or blank gaps (its lines out of view
+    are sized as one line; a jump when long lines come into view is known and deferred).
+    Result 1280: ____ 768: ____  Date: ____
+  - [ ] **14. Dragging the map with a full trace on it.** Scenario `success`, a finished trace. Drag the map
+    at 100% and at 800%; scroll with the wheel; switch "Traced geometry" off and on. *Expect:* the drag follows the
+    pointer without lag, the layers move together, the cursor shows grabbing. (Measured with 2,000 items:
+    a layer switch about 60 ms; a drag was not measured on its own.)
+    Result: ____  Date: ____
+
+  At the end: `scenario = "success"` and `git status` shows no change to `config/lightmaps.toml`.
 - [ ] T122 Re-run the Constitution Check of `specs/plan.md` against what was built; record any difference in `specs/plan.md` and confirm the full suite (toolbox, stand-in, frontend unit and component, end to end) passes offline
 
 ---
