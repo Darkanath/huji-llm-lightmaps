@@ -69,8 +69,9 @@ export function ExportStep({
       )}
 
       {simulated ? (
+        // Information, in every state: the warning tone of this step is the incomplete trace's.
         // Not announced: it is there when the step opens, and the button is described by it.
-        <Message id={sampleId} tone="warning" title={exportSampleTitle()}>
+        <Message id={sampleId} tone="info" title={exportSampleTitle()}>
           {exportSampleMessage()}
         </Message>
       ) : null}

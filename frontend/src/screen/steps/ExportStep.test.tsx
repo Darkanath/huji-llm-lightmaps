@@ -130,11 +130,19 @@ describe("ExportStep", () => {
       expect(note.compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it("says so as a warning, in words and not by colour alone", () => {
-      setup({ simulated: true });
-      const notice = screen.getByText(exportSampleMessage()).closest("[data-tone]");
-      expect(notice?.getAttribute("data-tone")).toBe("warning");
-      expect(notice?.textContent).toMatch(/^Warning: /);
+    it.each(["complete", "incomplete", "nothing_to_export", "running"] as const)(
+      "says so as information in the %s state, in words and not by colour alone",
+      (state) => {
+        setup({ simulated: true, state });
+        const notice = screen.getByText(exportSampleMessage()).closest("[data-tone]");
+        expect(notice?.getAttribute("data-tone")).toBe("info");
+        expect(notice?.textContent).toMatch(/^Information: /);
+      },
+    );
+
+    it("leaves the warning tone to the incomplete trace: nothing here is a warning", () => {
+      const { container } = setup({ simulated: true, download: { status: "failed", reason: "No." } });
+      expect(container.querySelector('[data-tone="warning"]')).toBeNull();
     });
 
     it("the button is described by it: whoever reaches the button hears what the file is", () => {
