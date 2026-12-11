@@ -4,17 +4,23 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { EventStream, Result, StreamHandlers, WorkspaceClient } from "../contract/client";
 import type { CancelAccepted, ConfirmedGrid, MapDetails, Problem, Settings, TraceStart, TraceStarted } from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
 import { itemCount, shownCounts } from "../trace/machine";
-import { createController } from "./controller";
+import { createController, type ControllerDependencies } from "./controller";
 import { resultNotDownloaded } from "./state";
 
 // The trace in the controller (T083): starting, reading the stream, and what ends it. The
 // client is replaced: the test answers the start and plays the stream itself, with the
 // sequences recorded in contracts/workspace/v1/examples, which a contract test checks
 // against the schema. The frames are the test's too, so "once per frame" is seen exactly.
+
+// The client's types, by way of the controller: only the controller and its own test file
+// import the client itself (tests/layering.test.ts).
+type WorkspaceClient = NonNullable<ControllerDependencies["client"]>;
+type StreamHandlers = Parameters<WorkspaceClient["openEventStream"]>[1];
+type EventStream = ReturnType<WorkspaceClient["openEventStream"]>;
+type Result<T> = { outcome: "ok"; body: T } | { outcome: "problem"; problem: Problem } | { outcome: "network_failure" };
 
 const examples = join(import.meta.dirname, "../../../contracts/workspace/v1/examples");
 
