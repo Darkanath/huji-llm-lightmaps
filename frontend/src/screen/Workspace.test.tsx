@@ -27,6 +27,8 @@ import {
   downloadDoneMessage,
   downloadNotReceivedMessage,
   exportContentsMessage,
+  exportIncompleteMessage,
+  exportIncompleteTitle,
   exportNothingMessage,
   exportRunningMessage,
   exportSampleMessage,
@@ -2161,3 +2163,84 @@ describe("US5: retrying a stopped trace that placed nothing", () => {
     expect(story.starts).toHaveLength(2);
   });
 });
+
+describe.each(["cancelled", "failed", "capped"] as const)(
+  "US5, acceptance 4: the Export step after a trace that ended as %s with geometry",
+  (name) => {
+    const events = recordedSequence(name);
+    const counts = (events.at(-1) as { counts: { walls: number; portals: number; lights: number } }).counts;
+
+    /** The trace ended that way, and the user opened the Export step. */
+    async function stopped(): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+      const context = await tracing();
+      context.story.events(events);
+      await context.user.click(stepHeader(4));
+      return context;
+    }
+
+    it("is not opened for the user: the outcome is beneath the map, and the step says \"Incomplete trace\"", async () => {
+      const { story } = await tracing();
+      story.events(events);
+      expect(stepHeader(4).getAttribute("aria-expanded")).toBe("false");
+      expect(stepText(4)).toContain(exportIncompleteTitle());
+    });
+
+    it("shows the \"incomplete trace\" warning listing what the file will contain (FR-055)", async () => {
+      await stopped();
+      const warning = within(panel()).getByText(exportIncompleteTitle(), { selector: "[data-tone] *" }).closest("[data-tone]");
+      expect(warning?.getAttribute("data-tone")).toBe("warning");
+      expect(textOf(warning as Element)).toContain(exportIncompleteMessage(counts));
+      // The same counts as the status area and as the items drawn (SC-010).
+      expect(drawn()).toBe(counts.walls + counts.portals + counts.lights);
+      expect(textOf(liveStatus())).toContain(`${counts.walls} ${itemCountLabel("walls", counts.walls)}`);
+    });
+
+    it("has the warning above the sample notice, and both above the download", async () => {
+      await stopped();
+      const warning = within(panel()).getByText(exportIncompleteMessage(counts));
+      const sample = within(panel()).getByText(exportSampleMessage());
+      expect(warning.compareDocumentPosition(sample) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(sample.compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(sample.closest("[data-tone]")?.getAttribute("data-tone")).toBe("info");
+    });
+
+    it("downloads what there is, in one action, and the result then counts as downloaded (SC-009)", async () => {
+      const { story, user } = await stopped();
+      await user.click(downloadButton());
+      expect(story.exports).toEqual(["map-of-crypt.png"]);
+      await story.answerExport({
+        outcome: "ok",
+        body: { file: new Blob(["{}"]), fileName: "crypt.dd2vtt", completeness: "partial" },
+      });
+      expect(story.saved.map((file) => file.fileName)).toEqual(["crypt.dd2vtt"]);
+      expect(stepText(4)).toContain("Downloaded");
+      // Still said, beside the download that was made of it.
+      expect(panelText()).toContain(exportIncompleteMessage(counts));
+
+      // Downloaded: the retry starts with no question.
+      await user.click(stepHeader(3));
+      await user.click(startButton());
+      expect(dialog().hasAttribute("open")).toBe(false);
+      expect(story.starts).toHaveLength(2);
+    });
+  },
+);
+
+describe.each(["cancelled", "failed", "capped"] as const)(
+  "US5, acceptance 5: the Export step after a trace that ended as %s with nothing placed",
+  (name) => {
+    it("states that there is nothing to export, with no warning and no download (FR-056)", async () => {
+      const { story, user } = await tracing();
+      const sequence = recordedSequence(name);
+      const last = { ...(sequence.at(-1) as TraceEvent), seq: 2, counts: { walls: 0, portals: 0, lights: 0 } };
+      story.events([sequence[0] as TraceEvent, last]);
+      await user.click(stepHeader(4));
+
+      expect(panelText()).toContain(exportNothingMessage());
+      expect(panelText()).not.toContain(exportIncompleteTitle());
+      expect(stepText(4)).toContain("Nothing to export");
+      expect(queryDownloadButton()).toBeNull();
+      expect(panel().querySelector('[data-tone="warning"]')).toBeNull();
+    });
+  },
+);

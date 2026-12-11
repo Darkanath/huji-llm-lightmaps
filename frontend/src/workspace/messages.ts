@@ -495,12 +495,31 @@ export function traceNotStartedProblem(): Problem {
 
 // The export.
 
-/** What the downloaded file will contain (FR-054): the three counts, each with its word. */
-export function exportContentsMessage(counts: TraceCounts): string {
+/** The three counts, each with its word, as a list: "9 wall segments, 2 portals, and 3 light sources". */
+function countsList(counts: TraceCounts): string {
   const parts = (["walls", "portals", "lights"] as const).map(
     (kind) => `${formatNumber(counts[kind])} ${itemCountLabel(kind, counts[kind])}`,
   );
-  return `The file will contain ${formatList(parts, "and")}.`;
+  return formatList(parts, "and");
+}
+
+/** What the downloaded file will contain (FR-054): the three counts, each with its word. */
+export function exportContentsMessage(counts: TraceCounts): string {
+  return `The file will contain ${countsList(counts)}.`;
+}
+
+/** The title of the warning after a trace that was stopped, and the step's summary then (FR-055). */
+export function exportIncompleteTitle(): string {
+  return "Incomplete trace";
+}
+
+/**
+ * The warning after a cancelled, failed or capped trace that placed something (FR-055): the
+ * file can be downloaded, and holds only what was placed. Why the trace stopped is said in
+ * the status area, not here.
+ */
+export function exportIncompleteMessage(counts: TraceCounts): string {
+  return `The trace stopped before it was finished. The file will contain only what was placed until then: ${countsList(counts)}.`;
 }
 
 /** Nothing is on the map (FR-056). */
@@ -543,7 +562,7 @@ export function exportSummaryMessage(state: ExportState, downloaded: boolean, do
       return downloaded ? "Downloaded" : "Ready";
     case "incomplete":
       if (downloadFailed) return "Download failed";
-      return downloaded ? "Downloaded" : "Incomplete trace";
+      return downloaded ? "Downloaded" : exportIncompleteTitle();
   }
 }
 

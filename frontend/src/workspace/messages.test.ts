@@ -17,6 +17,8 @@ import {
   exactFitLabel,
   exactFitsHeading,
   exportContentsMessage,
+  exportIncompleteMessage,
+  exportIncompleteTitle,
   exportNothingMessage,
   exportRunningMessage,
   exportSampleMessage,
@@ -641,6 +643,21 @@ describe("the export (FR-054 to FR-059)", () => {
   it("says nothing of a failed download where there is no download to speak of", () => {
     expect(exportSummaryMessage("nothing_to_export", true, true)).toBe(exportSummaryMessage("nothing_to_export", false));
     expect(exportSummaryMessage("running", true, true)).toBe(exportSummaryMessage("running", false));
+  });
+
+  it("lists what the file of an incomplete trace will contain, a kind with none included (FR-055)", () => {
+    expect(exportIncompleteTitle()).toBe("Incomplete trace");
+    expect(exportIncompleteMessage({ walls: 5, portals: 0, lights: 0 })).toBe(
+      "The trace stopped before it was finished. The file will contain only what was placed until then: 5 wall segments, 0 portals, and 0 light sources.",
+    );
+    expect(exportIncompleteMessage({ walls: 1, portals: 1, lights: 1 })).toContain(
+      "1 wall segment, 1 portal, and 1 light source.",
+    );
+    expect(exportIncompleteMessage({ walls: 1234, portals: 0, lights: 0 })).toContain("1,234 wall segments");
+  });
+
+  it("says the same of an incomplete trace in the step's summary as in its warning", () => {
+    expect(exportSummaryMessage("incomplete", false)).toBe(exportIncompleteTitle());
   });
 
   it("says a trace is being cancelled, in its own words", () => {

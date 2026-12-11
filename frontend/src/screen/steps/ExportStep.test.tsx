@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   downloadDoneMessage,
   exportContentsMessage,
+  exportIncompleteMessage,
+  exportIncompleteTitle,
   exportNothingMessage,
   exportRunningMessage,
   exportSampleMessage,
@@ -16,7 +18,8 @@ import { ExportStep, exportStepSummary, type ExportStepProps } from "./ExportSte
 // on the map and no trace runs (FR-054); "nothing to export" and no download otherwise
 // (FR-056); that a simulated download is a fixed sample (FR-058); the download in progress
 // (FR-065); a failure with its reason and the button still there (FR-059); and "Trace again
-// with another model". The "incomplete trace" warning is T097's.
+// with another model". After a trace that was stopped (T097): the "incomplete trace" warning
+// that lists what the file will contain, with the download still offered (FR-055).
 
 const COUNTS = { walls: 9, portals: 2, lights: 3 };
 
@@ -68,17 +71,116 @@ describe("ExportStep", () => {
       expect(onDownload).toHaveBeenCalledTimes(1);
     });
 
-    it("offers the same after a trace that did not complete: what there is can be downloaded", async () => {
-      const { user, onDownload } = setup({ state: "incomplete" });
-      expect(screen.getByText(exportContentsMessage(COUNTS))).not.toBeNull();
-      await user.click(downloadButton());
-      expect(onDownload).toHaveBeenCalledTimes(1);
+    it("says nothing of an incomplete trace: the trace completed", () => {
+      const { container } = setup();
+      expect(container.querySelector('[data-tone="warning"]')).toBeNull();
+      expect(screen.queryByText(exportIncompleteTitle())).toBeNull();
     });
 
     it("the download is the step's primary action, and the first control of the step", () => {
       setup();
       expect(downloadButton().getAttribute("data-variant")).toBe("primary");
       expect(screen.getAllByRole("button")[0]).toBe(downloadButton());
+    });
+  });
+
+  describe("after a trace that was stopped, with geometry on the map (FR-055)", () => {
+    const describedBy = (element: HTMLElement): string =>
+      (element.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .join(" ");
+    const warning = (): HTMLElement => {
+      const found = screen.getByText(exportIncompleteTitle()).closest<HTMLElement>("[data-tone]");
+      if (found === null) throw new Error("the incomplete-trace notice is not a Message");
+      return found;
+    };
+
+    it("shows an \"incomplete trace\" warning, in words and not by colour alone", () => {
+      setup({ state: "incomplete" });
+      expect(warning().getAttribute("data-tone")).toBe("warning");
+      expect(warning().textContent).toMatch(/^Warning: Incomplete trace/);
+    });
+
+    it("lists in the warning what the file will contain, from the counts given", () => {
+      setup({ state: "incomplete" });
+      expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS));
+      expect(warning().textContent).toContain("9 wall segments, 2 portals, and 3 light sources");
+    });
+
+    it("lists other counts when given others, a kind with none included", () => {
+      const counts = { walls: 5, portals: 0, lights: 0 };
+      setup({ state: "incomplete", counts });
+      expect(warning().textContent).toContain("5 wall segments, 0 portals, and 0 light sources");
+    });
+
+    it("states the counts once: the warning stands where the plain sentence would", () => {
+      setup({ state: "incomplete" });
+      expect(screen.queryByText(exportContentsMessage(COUNTS))).toBeNull();
+      expect(screen.getAllByText(/9 wall segments/)).toHaveLength(1);
+    });
+
+    it("still offers the download, which is asked for once per press", async () => {
+      const { user, onDownload } = setup({ state: "incomplete" });
+      expect(downloadButton().getAttribute("aria-disabled")).toBeNull();
+      expect(downloadButton().getAttribute("data-variant")).toBe("primary");
+      await user.click(downloadButton());
+      expect(onDownload).toHaveBeenCalledTimes(1);
+    });
+
+    it("still offers another trace", async () => {
+      const { user, onTraceAgain } = setup({ state: "incomplete" });
+      await user.click(traceAgain());
+      expect(onTraceAgain).toHaveBeenCalledTimes(1);
+    });
+
+    it("stands before the download button, which is described by it", () => {
+      setup({ state: "incomplete" });
+      expect(warning().compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(describedBy(downloadButton())).toContain(exportIncompleteMessage(COUNTS));
+    });
+
+    it("is not announced as it appears: it is there when the step is opened", () => {
+      setup({ state: "incomplete" });
+      expect(warning().getAttribute("role")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("stands above the sample notice, the one a warning and the other information", () => {
+      setup({ state: "incomplete", simulated: true });
+      const sample = screen.getByText(exportSampleMessage()).closest<HTMLElement>("[data-tone]");
+      expect(sample?.getAttribute("data-tone")).toBe("info");
+      expect(warning().getAttribute("data-tone")).toBe("warning");
+      expect(warning().compareDocumentPosition(sample as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect((sample as HTMLElement).compareDocumentPosition(downloadButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The button is described by both, in the order they are read.
+      const described = describedBy(downloadButton());
+      expect(described).toContain(exportIncompleteMessage(COUNTS));
+      expect(described.indexOf(exportIncompleteMessage(COUNTS))).toBeLessThan(described.indexOf(exportSampleMessage()));
+    });
+
+    it("stays while the file is downloaded, after it was, and after a download failed", () => {
+      const { rerender, props } = setup({ state: "incomplete" });
+      for (const changes of [
+        { download: { status: "in_progress" } },
+        { download: { status: "idle" }, downloaded: true },
+        { download: { status: "failed", reason: "No." } },
+      ] as const) {
+        rerender(<ExportStep {...props} {...changes} />);
+        expect(warning().textContent).toContain(exportIncompleteMessage(COUNTS));
+      }
+    });
+  });
+
+  describe("after a trace that was stopped before it placed anything (FR-056)", () => {
+    const nothing = { walls: 0, portals: 0, lights: 0 };
+
+    it("says there is nothing to export, with no warning and no download", () => {
+      const { container } = setup({ state: "nothing_to_export", counts: nothing });
+      expect(screen.getByText(exportNothingMessage())).not.toBeNull();
+      expect(container.querySelector('[data-tone="warning"]')).toBeNull();
+      expect(screen.queryByText(exportIncompleteTitle())).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
     });
   });
 
@@ -102,6 +204,11 @@ describe("ExportStep", () => {
   });
 
   describe("while a trace is running", () => {
+    it("shows no warning of an incomplete trace: the trace has not ended", () => {
+      const { container } = setup({ state: "running" });
+      expect(container.querySelector('[data-tone="warning"]')).toBeNull();
+    });
+
     it("says the download appears when the trace ends, and offers none", () => {
       setup({ state: "running" });
       expect(screen.getByText(exportRunningMessage())).not.toBeNull();
@@ -140,9 +247,14 @@ describe("ExportStep", () => {
       },
     );
 
-    it("leaves the warning tone to the incomplete trace: nothing here is a warning", () => {
+    it("leaves the warning tone to the incomplete trace: nothing else here is a warning", () => {
       const { container } = setup({ simulated: true, download: { status: "failed", reason: "No." } });
       expect(container.querySelector('[data-tone="warning"]')).toBeNull();
+    });
+
+    it("the incomplete trace's is the only warning", () => {
+      const { container } = setup({ simulated: true, state: "incomplete", download: { status: "failed", reason: "No." } });
+      expect(container.querySelectorAll('[data-tone="warning"]')).toHaveLength(1);
     });
 
     it("the button is described by it: whoever reaches the button hears what the file is", () => {

@@ -7,6 +7,8 @@ import {
   downloadDoneMessage,
   downloadFailedTitle,
   exportContentsMessage,
+  exportIncompleteMessage,
+  exportIncompleteTitle,
   exportNothingMessage,
   exportRunningMessage,
   exportSampleMessage,
@@ -23,8 +25,12 @@ import styles from "./ExportStep.module.css";
  * backend through the controller (FR-057), and whether it was downloaded is the
  * controller's to say.
  *
+ * After a trace that was cancelled, failed or was capped, what the file will contain is
+ * said as an "incomplete trace" warning, and the download is still offered (FR-055).
+ *
  * While the backend is simulated the step says, in every state and before the button, that
- * the download is a fixed sample (FR-058).
+ * the download is a fixed sample (FR-058): as information, beneath the warning when there
+ * is one. The warning tone in this step is the incomplete trace's alone.
  */
 
 export type ExportStepProps = {
@@ -61,19 +67,31 @@ export function ExportStep({
   onTraceAgain,
 }: ExportStepProps) {
   const sampleId = useId();
+  const incompleteId = useId();
   const offered = state === "complete" || state === "incomplete";
+  // What the button is described by, in the order it is read: whoever reaches the button
+  // hears what the file is.
+  const describedBy = [state === "incomplete" ? incompleteId : null, simulated ? sampleId : null]
+    .filter((id) => id !== null)
+    .join(" ");
 
   return (
     <>
-      {offered ? (
+      {state === "incomplete" ? (
+        // In place of the plain sentence: the counts are said once. Not announced: it is
+        // there when the step is opened, and the status area has announced the outcome.
+        <Message id={incompleteId} tone="warning" title={exportIncompleteTitle()}>
+          {exportIncompleteMessage(counts)}
+        </Message>
+      ) : offered ? (
         <p className={styles.text}>{exportContentsMessage(counts)}</p>
       ) : (
         <p className={styles.text}>{state === "running" ? exportRunningMessage() : exportNothingMessage()}</p>
       )}
 
       {simulated ? (
-        // Information, in every state: the warning tone of this step is the incomplete trace's.
-        // Not announced: it is there when the step opens, and the button is described by it.
+        // Information, in every state. Not announced: it is there when the step opens, and
+        // the button is described by it.
         <Message id={sampleId} tone="info" title={exportSampleTitle()}>
           {exportSampleMessage()}
         </Message>
@@ -86,7 +104,7 @@ export function ExportStep({
             variant="primary"
             className={styles.button}
             busy={download.status === "in_progress"}
-            aria-describedby={simulated ? sampleId : undefined}
+            aria-describedby={describedBy === "" ? undefined : describedBy}
             onClick={onDownload}
           >
             Download Universal VTT file
