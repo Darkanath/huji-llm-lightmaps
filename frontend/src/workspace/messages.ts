@@ -520,17 +520,21 @@ export function exportSampleMessage(): string {
 
 /**
  * The Export step in one line (FR-003). "Downloaded" is about the result on the map, so it
- * is said only while there is one and no trace is running.
+ * is said only while there is one and no trace is running. So is "Download failed", which
+ * is said for as long as the error of a download is shown in the step, whether or not an
+ * earlier download succeeded: the line then agrees with what the open step says.
  */
-export function exportSummaryMessage(state: ExportState, downloaded: boolean): string {
+export function exportSummaryMessage(state: ExportState, downloaded: boolean, downloadFailed = false): string {
   switch (state) {
     case "nothing_to_export":
       return "Nothing to export";
     case "running":
       return "After the trace";
     case "complete":
+      if (downloadFailed) return "Download failed";
       return downloaded ? "Downloaded" : "Ready";
     case "incomplete":
+      if (downloadFailed) return "Download failed";
       return downloaded ? "Downloaded" : "Incomplete trace";
   }
 }

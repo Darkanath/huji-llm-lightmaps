@@ -1885,7 +1885,8 @@ describe("US4, acceptance 5: a download that fails", () => {
     const alert = within(panel()).getByRole("alert");
     expect(textOf(alert)).toContain(downloadNotReceivedMessage());
     expect(story.controller.getState().workspace.downloaded).toBe(false);
-    expect(stepText(4)).toContain("Ready");
+    expect(stepText(4)).toContain("Download failed");
+    expect(stepNumber(4)).toBe("current");
     expect(panelText()).not.toContain(downloadDoneMessage());
     // The map, the grid, the geometry and the feed are as they were (FR-066).
     expect(drawn()).toBe(4);
@@ -1894,6 +1895,7 @@ describe("US4, acceptance 5: a download that fails", () => {
     await user.click(downloadButton());
     expect(story.exports).toHaveLength(2);
     expect(within(panel()).queryByRole("alert")).toBeNull();
+    expect(stepText(4)).toContain("Ready");
     await story.answerExport(exportedFile());
     expect(story.saved).toHaveLength(1);
     expect(stepText(4)).toContain("Downloaded");
@@ -1915,6 +1917,56 @@ describe("US4, acceptance 5: a download that fails", () => {
     await user.click(startButton());
     expect(dialog().hasAttribute("open")).toBe(true);
     expect(story.starts).toHaveLength(1);
+  });
+});
+
+describe("US4: a repeated download that fails", () => {
+  /** Downloaded once, then a second download that got no answer. */
+  async function failedAgain(): Promise<{ story: Story; user: ReturnType<typeof userEvent.setup> }> {
+    const context = await traced();
+    await context.user.click(downloadButton());
+    await context.story.answerExport(exportedFile());
+    await context.user.click(downloadButton());
+    await context.story.answerExport({ outcome: "network_failure" });
+    return context;
+  }
+
+  it("reads \"Download failed\" in the step's summary while the error is shown", async () => {
+    await failedAgain();
+    expect(within(panel()).getByRole("alert")).not.toBeNull();
+    expect(stepText(4)).toContain("Download failed");
+    expect(stepText(4)).not.toContain("Downloaded");
+    expect(panelText()).not.toContain(downloadDoneMessage());
+  });
+
+  it("still counts the result as downloaded: the step is done and a new trace starts without asking", async () => {
+    const { story, user } = await failedAgain();
+    expect(story.controller.getState().workspace.downloaded).toBe(true);
+    expect(stepNumber(4)).toBe("done");
+    await user.click(stepHeader(3));
+    expect(stepText(4)).toContain("Download failed");
+    await user.click(startButton());
+    expect(dialog().hasAttribute("open")).toBe(false);
+    expect(story.starts).toHaveLength(2);
+  });
+
+  it("returns to \"Downloaded\" when the error clears with the next attempt", async () => {
+    const { story, user } = await failedAgain();
+    await user.click(downloadButton());
+    expect(within(panel()).queryByRole("alert")).toBeNull();
+    expect(stepText(4)).toContain("Downloaded");
+    await story.answerExport({ outcome: "network_failure" });
+    expect(stepText(4)).toContain("Download failed");
+  });
+
+  it("returns to \"Downloaded\" when a retry succeeds", async () => {
+    const { story, user } = await failedAgain();
+    await user.click(downloadButton());
+    await story.answerExport(exportedFile());
+    expect(stepText(4)).toContain("Downloaded");
+    expect(stepText(4)).not.toContain("Download failed");
+    expect(panelText()).toContain(downloadDoneMessage());
+    expect(story.saved).toHaveLength(2);
   });
 });
 

@@ -43,9 +43,12 @@ export type ExportStepProps = {
   onTraceAgain(): void;
 };
 
-/** The one-line summary of the step's header: the export state. */
-export function exportStepSummary(state: ExportState, downloaded: boolean): string {
-  return exportSummaryMessage(state, downloaded);
+/**
+ * The one-line summary of the step's header: the export state, or that a download failed
+ * for as long as the step shows its error.
+ */
+export function exportStepSummary(state: ExportState, downloaded: boolean, download: DownloadState): string {
+  return exportSummaryMessage(state, downloaded, download.status === "failed");
 }
 
 export function ExportStep({

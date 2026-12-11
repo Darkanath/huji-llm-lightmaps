@@ -628,6 +628,20 @@ describe("the export (FR-054 to FR-059)", () => {
     expect(exportSummaryMessage("running", true)).toBe(exportSummaryMessage("running", false));
   });
 
+  it("says a download failed for as long as its error is shown, whether or not one succeeded before", () => {
+    expect(exportSummaryMessage("complete", false, true)).toBe("Download failed");
+    expect(exportSummaryMessage("complete", true, true)).toBe("Download failed");
+    expect(exportSummaryMessage("incomplete", true, true)).toBe("Download failed");
+    // The error is gone: what was true before it is said again.
+    expect(exportSummaryMessage("complete", true, false)).toBe("Downloaded");
+    expect(exportSummaryMessage("complete", false, false)).toBe("Ready");
+  });
+
+  it("says nothing of a failed download where there is no download to speak of", () => {
+    expect(exportSummaryMessage("nothing_to_export", true, true)).toBe(exportSummaryMessage("nothing_to_export", false));
+    expect(exportSummaryMessage("running", true, true)).toBe(exportSummaryMessage("running", false));
+  });
+
   it("has its own sentences for a file that did not arrive and one that could not be saved (FR-059)", () => {
     expect(downloadNotReceivedMessage()).toMatch(/did not answer/);
     expect(downloadNotSavedMessage()).toMatch(/could not be saved/);

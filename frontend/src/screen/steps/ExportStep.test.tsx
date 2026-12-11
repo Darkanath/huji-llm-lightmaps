@@ -259,7 +259,17 @@ describe("ExportStep", () => {
       ["incomplete", false],
       ["incomplete", true],
     ] as const)("is the export state in one line: %s, downloaded %s", (state, downloaded) => {
-      expect(exportStepSummary(state, downloaded)).toBe(exportSummaryMessage(state, downloaded));
+      expect(exportStepSummary(state, downloaded, { status: "idle" })).toBe(exportSummaryMessage(state, downloaded));
+    });
+
+    it.each([false, true])("reads \"Download failed\" while the error is shown, downloaded %s before or not", (downloaded) => {
+      expect(exportStepSummary("complete", downloaded, { status: "failed", reason: "No." })).toBe("Download failed");
+    });
+
+    it("returns to what it read before once the error clears: the next attempt is under way, or it succeeded", () => {
+      expect(exportStepSummary("complete", true, { status: "in_progress" })).toBe("Downloaded");
+      expect(exportStepSummary("complete", true, { status: "idle" })).toBe("Downloaded");
+      expect(exportStepSummary("complete", false, { status: "in_progress" })).toBe("Ready");
     });
   });
 });

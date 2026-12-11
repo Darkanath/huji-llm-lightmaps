@@ -246,7 +246,7 @@ test("a failed download shows the reason in the Export step, the result is still
   // The button is still there, and nothing else was lost (FR-059, FR-066).
   await expect(downloadButton(page)).toBeVisible();
   await expect(downloadButton(page)).not.toHaveAttribute("aria-busy", "true");
-  await expect(stepHeader(page, "Export")).toContainText("Ready");
+  await expect(stepHeader(page, "Export")).toContainText("Download failed");
   expect(await drawn(page, map, "wall").count()).toBeGreaterThan(0);
   await expectNoAxeViolations(page);
 
@@ -265,6 +265,25 @@ test("a failed download shows the reason in the Export step, the result is still
   expect(bytes.equals(SAMPLE)).toBe(true);
   await expect(reason).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toContainText("Downloaded");
+
+  // A repeated download that fails: the summary says so while the error is shown, and the
+  // result still counts as downloaded, so starting again does not ask (FR-052).
+  await page.route(EXPORT_ADDRESS, (route) => route.abort("connectionfailed"));
+  await downloadButton(page).click();
+  await expect(reason).toBeVisible();
+  await expect(stepHeader(page, "Export")).toContainText("Download failed");
+  await expect(stepHeader(page, "Export")).not.toContainText("Downloaded");
+  await page.unroute(EXPORT_ADDRESS);
+  const retried = await download(page);
+  expect(retried.bytes.equals(SAMPLE)).toBe(true);
+  await expect(stepHeader(page, "Export")).toContainText("Downloaded");
+  await page.route(EXPORT_ADDRESS, (route) => route.abort("connectionfailed"));
+  await downloadButton(page).click();
+  await expect(stepHeader(page, "Export")).toContainText("Download failed");
+  await stepHeader(page, "Model").click();
+  await startButton(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
 });
 
 test("a refusal by the backend is shown in the screen's words, and the download can be tried again", async ({
@@ -283,7 +302,7 @@ test("a refusal by the backend is shown in the screen's words, and the download 
   );
   await downloadButton(page).click();
   await expect(exportStep(page).getByRole("alert")).toContainText("The file could not be produced. Try the download again.");
-  await expect(stepHeader(page, "Export")).toContainText("Ready");
+  await expect(stepHeader(page, "Export")).toContainText("Download failed");
 
   await page.unroute(EXPORT_ADDRESS);
   const { bytes } = await download(page);

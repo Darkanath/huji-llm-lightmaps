@@ -381,7 +381,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                       : step === 3 && settings.status === "loaded"
                         ? modelStepSummary(settings.settings, workspace.selectedModelId)
                         : step === 4 && map !== null
-                          ? exportStepSummary(exportState(trace), workspace.downloaded)
+                          ? exportStepSummary(exportState(trace), workspace.downloaded, workspace.download)
                           : undefined
                 }
                 state={state}
