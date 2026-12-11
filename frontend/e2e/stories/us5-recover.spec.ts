@@ -291,6 +291,12 @@ test("while the cancel is awaited the button is busy and the status area says th
   // Whichever ending the backend sends is the outcome: here the cancel reached it in time
   // or the trace completed first. Either way the trace is over and the button starts another.
   await expect(liveStatus(page)).toContainText(/Trace cancelled|Trace complete/, { timeout: 15_000 });
+  await expect(cancelButton(page)).toHaveCount(0);
+  await expect(progress(page)).toHaveCount(0);
+  // A trace that completed opened the Export step, which closed the Model step.
+  if ((await stepHeader(page, "Model").getAttribute("aria-expanded")) !== "true") {
+    await stepHeader(page, "Model").click();
+  }
   await expect(startButton(page)).toBeVisible();
   await expect(startButton(page)).not.toHaveAttribute("aria-busy", "true");
 });
