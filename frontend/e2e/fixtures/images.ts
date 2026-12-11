@@ -122,6 +122,12 @@ export type FixtureImages = { readonly [name in keyof typeof SIZES]: FixtureImag
    * of the settings the page loaded (`max_image_dimension_px`), never a number in a test.
    */
   tooLarge(maxImageDimensionPx: number): FixtureImage;
+  /**
+   * A square PNG whose sides are exactly the limit given: the largest image a map can be.
+   * The limit is the one of the settings the page loaded, as for `tooLarge`. Made once for
+   * each limit: of one colour, it is a small file however many pixels it holds.
+   */
+  atLimit(maxImageDimensionPx: number): FixtureImage;
 };
 
 /**
@@ -141,6 +147,8 @@ export const test = base.extend<object, { images: FixtureImages }>({
       const png = ([width, height]: readonly [number, number]): FixtureImage =>
         write(`map-${width}x${height}.png`, plainPng(width, height), width, height);
 
+      const atLimit = new Map<number, FixtureImage>();
+
       try {
         await provide({
           map2800x2100: png(SIZES.map2800x2100),
@@ -151,6 +159,11 @@ export const test = base.extend<object, { images: FixtureImages }>({
           gif: write("map.gif", onePixelGif(), 1, 1),
           textNamedPng: write("not-an-image.png", "This file is text, whatever its name says.\n", 0, 0),
           tooLarge: (max) => png([max + 1, NARROW]),
+          atLimit: (max) => {
+            const made = atLimit.get(max) ?? png([max, max]);
+            atLimit.set(max, made);
+            return made;
+          },
         });
       } finally {
         rmSync(dir, { recursive: true, force: true });

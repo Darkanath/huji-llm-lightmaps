@@ -1,7 +1,12 @@
 // What every end-to-end test starts from: the guarded `test`, and opening the workspace.
-import { expect, test as base, type Page, type Response } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { basename, extname } from "node:path";
+
+import { expect, test as base, type Locator, type Page, type Response } from "@playwright/test";
 
 import type { Settings } from "../../src/contract/generated/api";
+// A type only: the fixtures import this file, and nothing of them is needed here at run time.
+import type { FixtureImage } from "../fixtures/images";
 
 /** The address of the settings, as the page requests it through its own origin. */
 const SETTINGS_PATH = "/api/v1/settings";
@@ -76,4 +81,61 @@ export async function settingsDuring(page: Page, action: () => Promise<unknown>)
 /** Opens the workspace and waits until the settings are loaded. Returns those settings. */
 export function openWorkspace(page: Page): Promise<Settings> {
   return settingsDuring(page, () => page.goto("/"));
+}
+
+// ---------------------------------------------------------------------------------------
+// Loading a map: what the story tests share
+// ---------------------------------------------------------------------------------------
+
+/** A file as it is given to the page: its name, the type the browser would say, its bytes. */
+export type GivenFile = { readonly name: string; readonly mimeType: string; readonly buffer: Buffer };
+
+/** A file that should load, with the size of its image. */
+export type GivenMap = GivenFile & { readonly width: number; readonly height: number };
+
+/** The type a browser gives a file of the fixtures, by the ending of its name. */
+const TYPE_OF_ENDING: Readonly<Record<string, string>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
+
+/** A file of the fixtures as it is on the disk, under its own name or another. */
+export function fileAt(path: string, name = basename(path)): GivenFile {
+  return { name, mimeType: TYPE_OF_ENDING[extname(path)] ?? "", buffer: readFileSync(path) };
+}
+
+export function mapOf(image: FixtureImage, name?: string): GivenMap {
+  return { ...fileAt(image.path, name), width: image.width, height: image.height };
+}
+
+export const dropZone = (page: Page) => page.getByTestId("drop-zone");
+export const mapHeader = (page: Page) => page.getByRole("region", { name: "Map details" });
+export const panel = (page: Page) => page.getByRole("complementary", { name: "Steps" });
+/** The header button of a step of the panel, by the step's title. */
+export const stepHeader = (page: Page, title: string) =>
+  panel(page).getByRole("button", { name: new RegExp(title) });
+export const chooseButton = (page: Page) => dropZone(page).getByRole("button", { name: "Choose an image" });
+/** The drawing of the loaded map; its accessible name is the file's name. */
+export const drawing = (page: Page, name: string) => mapArea(page).getByRole("img", { name, exact: true });
+
+/** Chooses a file in the browser's picker, opened by the button given. */
+export async function choose(page: Page, button: Locator, file: GivenFile): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await button.click();
+  await (await chooser).setFiles(file);
+}
+
+/** Loads a map through the drop zone's picker and waits until it is on the screen. */
+export async function loadByPicker(page: Page, map: GivenMap): Promise<void> {
+  await choose(page, chooseButton(page), map);
+  await expect(drawing(page, map.name)).toBeVisible();
+}
+
+/** The address of the image drawn: the object URL of the file the page holds. */
+export async function shownAddress(page: Page, name: string): Promise<string> {
+  const address = await drawing(page, name).locator("image").getAttribute("href");
+  expect(address, "the address of the image drawn").toMatch(/^blob:/);
+  return address ?? "";
 }

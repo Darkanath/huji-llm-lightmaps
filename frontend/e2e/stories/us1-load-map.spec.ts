@@ -6,56 +6,36 @@
 //
 // Every limit, label and extension is read from the Settings the page loaded: none is
 // written here. Each state the tests reach passes the axe check.
-import { readFileSync } from "node:fs";
-import { basename, extname } from "node:path";
+import { extname } from "node:path";
 
 import type { Locator, Page, Request } from "@playwright/test";
 
 import type { Problem, Settings } from "../../src/contract/generated/api";
 import { formatFileSize, formatNumber, formatPixels } from "../../src/workspace/format";
-import { expect, plainPng, test, type FixtureImage, type FixtureImages } from "../fixtures/images";
+import { expect, plainPng, test, type FixtureImages } from "../fixtures/images";
 import { expectNoAxeViolations } from "../support/axe";
-import { mapArea, openWorkspace } from "../support/workspace";
+import {
+  choose,
+  chooseButton,
+  drawing,
+  dropZone,
+  fileAt,
+  loadByPicker,
+  mapArea,
+  mapHeader,
+  mapOf,
+  openWorkspace,
+  panel,
+  shownAddress,
+  stepHeader,
+  type GivenFile,
+  type GivenMap,
+} from "../support/workspace";
 
 /** Where a map is submitted, as the page requests it through its own origin. */
 const MAPS_PATH = "/api/v1/maps";
 
-/** A file as it is given to the page: its name, the type the browser would say, its bytes. */
-type GivenFile = { readonly name: string; readonly mimeType: string; readonly buffer: Buffer };
-
-/** A file that should load, with the size of its image. */
-type GivenMap = GivenFile & { readonly width: number; readonly height: number };
-
-/** The type a browser gives a file of the fixtures, by the ending of its name. */
-const TYPE_OF_ENDING: Readonly<Record<string, string>> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-};
-
-/** A file of the fixtures as it is on the disk, under its own name or another. */
-function fileAt(path: string, name = basename(path)): GivenFile {
-  return { name, mimeType: TYPE_OF_ENDING[extname(path)] ?? "", buffer: readFileSync(path) };
-}
-
-function mapOf(image: FixtureImage, name?: string): GivenMap {
-  return { ...fileAt(image.path, name), width: image.width, height: image.height };
-}
-
-// ---------------------------------------------------------------------------------------
-// The parts of the screen
-// ---------------------------------------------------------------------------------------
-
-const dropZone = (page: Page) => page.getByTestId("drop-zone");
-const mapHeader = (page: Page) => page.getByRole("region", { name: "Map details" });
-const panel = (page: Page) => page.getByRole("complementary", { name: "Steps" });
-/** The header button of a step of the panel, by the step's title. */
-const stepHeader = (page: Page, title: string) => panel(page).getByRole("button", { name: new RegExp(title) });
-const chooseButton = (page: Page) => dropZone(page).getByRole("button", { name: "Choose an image" });
 const replaceButton = (page: Page) => panel(page).getByRole("button", { name: "Replace image" });
-/** The drawing of the loaded map; its accessible name is the file's name. */
-const drawing = (page: Page, name: string) => mapArea(page).getByRole("img", { name, exact: true });
 
 /** A size in pixels as the header and the step's summary write it. */
 const pixelSize = (width: number, height: number) => `${formatNumber(width)} × ${formatPixels(height)}`;
@@ -63,13 +43,6 @@ const pixelSize = (width: number, height: number) => `${formatNumber(width)} × 
 // ---------------------------------------------------------------------------------------
 // Giving a file
 // ---------------------------------------------------------------------------------------
-
-/** Chooses a file in the browser's picker, opened by the button given. */
-async function choose(page: Page, button: Locator, file: GivenFile): Promise<void> {
-  const chooser = page.waitForEvent("filechooser");
-  await button.click();
-  await (await chooser).setFiles(file);
-}
 
 /**
  * Drops files on the target: a real drop, with a `DataTransfer` made in the page from the
@@ -124,22 +97,9 @@ function submissions(page: Page): readonly Request[] {
   return seen;
 }
 
-/** Loads a map through the drop zone's picker and waits until it is on the screen. */
-async function loadByPicker(page: Page, map: GivenMap): Promise<void> {
-  await choose(page, chooseButton(page), map);
-  await expect(drawing(page, map.name)).toBeVisible();
-}
-
 // ---------------------------------------------------------------------------------------
 // What is on the screen
 // ---------------------------------------------------------------------------------------
-
-/** The address of the image drawn: the object URL of the file the page holds. */
-async function shownAddress(page: Page, name: string): Promise<string> {
-  const address = await drawing(page, name).locator("image").getAttribute("href");
-  expect(address, "the address of the image drawn").toMatch(/^blob:/);
-  return address ?? "";
-}
 
 /**
  * The map is the one loaded: drawn whole inside the map area; named with its size in the
