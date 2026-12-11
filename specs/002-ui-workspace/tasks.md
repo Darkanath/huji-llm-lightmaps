@@ -288,13 +288,162 @@ model list; run a trace, reload, and check what was kept.
 **Independent Test**: with provider access blocked and no keys, run each named scenario and
 check the screen reaches the state it is for.
 
-- [ ] T104 [US7] Write `frontend/e2e/stories/confirmations.spec.ts`, completing the scenarios deferred from earlier phases: replacing the map (US1 scenario 6), changing a confirmed grid (US2 scenario 10) and starting again (US3 scenario 8) each ask for confirmation only when a result is not downloaded, clear on confirm, change nothing on refusal, and do not ask after a download
+- [X] T104 [US7] Write `frontend/e2e/stories/confirmations.spec.ts`, completing the scenarios deferred from earlier phases: replacing the map (US1 scenario 6), changing a confirmed grid (US2 scenario 10) and starting again (US3 scenario 8) each ask for confirmation only when a result is not downloaded, clear on confirm, change nothing on refusal, and do not ask after a download
 - [X] T105 [P] [US7] Write `standin/scenarios/estimated-grid.json` and `standin/scenarios/rejected-upload.json` (`specs/data-model.md` section 4), and `standin/tests/unit/test_all_scenarios.py`: exactly the six names of FR-077 exist, all load at startup whichever is active, and a broken file stops startup naming it
 - [X] T106 [US7] Write `standin/tests/contract/test_scenarios.py`: each of the six scenarios produces its intended outcome on 20 runs out of 20 (SC-003); the real limits are applied in every scenario, including `rejected-upload`, where a file over the limit is still `file_too_large` (FR-079); the stand-in opens no outgoing connection (FR-076), checked by running one full flow per scenario in-process with `socket.socket.connect` replaced by a function that records and refuses any address other than the test server's own, and asserting nothing was recorded
-- [ ] T107 [P] [US7] Write `frontend/e2e/scenarios/success.spec.ts`, `failure.spec.ts` and `capped.spec.ts`, each tagged for its scenario: the whole flow reaches a completed trace, a failure partway, and a stop at the cap; the Simulated marker is visible in every state passed through (SC-016)
-- [ ] T108 [P] [US7] Write `frontend/e2e/scenarios/no-key.spec.ts`, `estimated-grid.spec.ts` and `rejected-upload.spec.ts`, each tagged for its scenario: a provider without a key; an "Estimated" proposal; every upload rejected with a named reason and nothing loaded
-- [ ] T109 [US7] Extend `frontend/scripts/e2e.mjs` and write `frontend/e2e/stories/us7-configuration.spec.ts`: with `max_file_size_mb` changed in the copied configuration and the stand-in restarted, without rebuilding the frontend image, the drop zone text and the size rejection both show the new value (FR-084, SC-004); an unusable setting stops the stand-in with a message naming it, read from the container's log
-- [ ] T110 [US7] Run `npm run e2e` in `frontend/` with the network disconnected and no API key in the environment; beneath this task record the result and a checklist of every state of the screen the specification lists (each acceptance scenario's "Then", each edge case, each row of `specs/plan.md` "Failures") against the test that reaches it, so SC-002's 100% can be read off; a state with no test is a defect to fix before the task is done
+- [X] T107 [P] [US7] Write `frontend/e2e/scenarios/success.spec.ts`, `failure.spec.ts` and `capped.spec.ts`, each tagged for its scenario: the whole flow reaches a completed trace, a failure partway, and a stop at the cap; the Simulated marker is visible in every state passed through (SC-016)
+- [X] T108 [P] [US7] Write `frontend/e2e/scenarios/no-key.spec.ts`, `estimated-grid.spec.ts` and `rejected-upload.spec.ts`, each tagged for its scenario: a provider without a key; an "Estimated" proposal; every upload rejected with a named reason and nothing loaded
+- [X] T109 [US7] Extend `frontend/scripts/e2e.mjs` and write `frontend/e2e/stories/us7-configuration.spec.ts`: with `max_file_size_mb` changed in the copied configuration and the stand-in restarted, without rebuilding the frontend image, the drop zone text and the size rejection both show the new value (FR-084, SC-004); an unusable setting stops the stand-in with a message naming it, read from the container's log
+- [X] T110 [US7] Run `npm run e2e` in `frontend/` with the network disconnected and no API key in the environment; beneath this task record the result and a checklist of every state of the screen the specification lists (each acceptance scenario's "Then", each edge case, each row of `specs/plan.md` "Failures") against the test that reaches it, so SC-002's 100% can be read off; a state with no test is a defect to fix before the task is done
+
+  **T110 record (2026-12-11).**
+
+  *The run.* `npm run e2e` in `frontend/`: 444 passed, 0 failed, exit 0
+  (four projects: 1280 and 768 px, dark and light). By scenario: success 372, capped 20,
+  failure 20, no-key 16, estimated-grid 8, rejected-upload 8.
+
+  *How "disconnected" was arranged, and what it does not show.* The run was made from an
+  agent session that itself needs the machine's network, so the cable was not pulled.
+  Instead: (a) the stand-in's container was moved, for this run only, to a Docker network
+  marked `internal`, from which nothing outside can be reached (an override file outside
+  the repository, named in `COMPOSE_FILE`; before the run a connection from inside the
+  container to an outside address was tried and refused, where on the usual network it is
+  made); (b) the browser is held to the local address by the guard of
+  `frontend/e2e/support/workspace.ts`, which blocks any other request and fails the test
+  that made it; (c) the run's environment held no API key: the one variable whose name
+  matched key, token or secret was the agent session's own messaging token, which was
+  removed for the run along with the providers' usual key names, and neither container is
+  given a key by `compose.yaml`.
+  The frontend's nginx container stayed on the default network, because a published port
+  needs it. A run with the machine's own link down is still owed and belongs to T122.
+
+  *The checklist.* Every state the specification lists, against the test that reaches it.
+  Files are under `frontend/e2e/`: `us1` to `us7` are `stories/us1-load-map.spec.ts` to
+  `stories/us7-configuration.spec.ts`; `conf` is `stories/confirmations.spec.ts`; `states`
+  is `stories/states.spec.ts`; `shell` is `stories/shell.spec.ts`; `scen/<name>` is
+  `scenarios/<name>.spec.ts`. A test is named by the start of its title. "New" marks a test
+  written for this task because the state had none.
+
+  | State (spec.md) | Reached by |
+  |---|---|
+  | US1.1 drop zone with configured formats and limits; steps 2 to 4 unavailable | us1 "with no map the map area is a drop zone" |
+  | US1.2 dropped image shown, named, step 2 opens | us1 "an image dropped on the drop zone" |
+  | US1.3 picked image, the same | us1 "an image chosen in the file picker"; "an image in an accepted format loads" (each format) |
+  | US1.4 file too large: named, with the limit, nothing loaded | us1 "with no map, a file one byte larger"; us7 "with the largest file size changed" |
+  | US1.5 rejection with a map loaded changes nothing | us1 "with a map loaded, a file rejected through Replace image"; "with a map loaded, a rejected file or two files dropped" |
+  | US1.6 replacing over an undownloaded result asks; yes clears, no changes nothing | conf "Replace image over a result"; "an image dropped on the map over a result" |
+  | US1.7 no result, or downloaded: replaced with no question | us1 "with no result yet" (picker, drop); conf "after the download the map is replaced" |
+  | US2.1 proposal with source, columns filled, overlay | us2 "the proposal is shown with its source"; scen/estimated-grid "the proposal is shown as Estimated" |
+  | US2.2 40 columns on 2800 × 2100: 30 rows, 70 px, fills exactly | us2 "on 2800 × 2100, a typed value updates" |
+  | US2.3 exact-fit pairs offered; choosing one sets the field | us2 "on 2800 × 2100, sizes that fill the image exactly" |
+  | US2.4 30 columns on 2000 × 1500: 66 px, 22 rows, the crop sentence | us2 "on 2000 × 1500, 30 columns offer the crop" |
+  | US2.5 no consent: not confirmed, not cropped | the same |
+  | US2.6 consent: cropped size shown, confirmed, file unchanged | the same; us2 "the crop of scenario 4 is typed" (keyboard) |
+  | US2.7 60 columns on 1000 × 800 refused; nearest usable in one click | us2 "on 1000 × 800, 60 columns are refused" |
+  | US2.8 typed value wins over the proposal | us2 "a value typed before the proposal arrives"; scen/estimated-grid "a typed value wins" |
+  | US2.9 grid not confirmed: Start trace unavailable, with the reason | us2 "while the grid is not confirmed"; scen/estimated-grid first test |
+  | US2.10 changing a confirmed grid clears, after a question if not downloaded | conf "changing a confirmed grid over a result"; "after the download a confirmed grid is changed"; us2 "changing a confirmed grid returns it" (no result) |
+  | US2.11 out-of-range value refused with the permitted range | us2 "a value below 1, above the configured maximum" |
+  | US3.1 Cancel trace in place, list locked, phase, position, model, progress | us3 "Start trace becomes Cancel trace" |
+  | US3.2 item drawn within a second, while running | us3 "events arrive one by one through nginx" |
+  | US3.3 feed in the order received, tool calls with outcome | the same |
+  | US3.4 tool calls hidden; shown in place when turned on | us3 "with the tool-call checkbox off" |
+  | US3.5 completion: counts, model, time, cost; feed stays; Export opens | us3 "on completion the status area shows"; scen/success |
+  | US3.6 geometry and grid switches | us3 "the geometry switch hides and shows" |
+  | US3.7 legend, three shapes | the same |
+  | US3.8 starting again over an undownloaded result asks; yes replaces | conf "Start trace over a result"; "after the download Start trace"; "over what a cancelled trace placed"; us5 "starting again before any download asks first" (failed, capped) |
+  | US4.1 Export states the counts and offers the download | us4 "after a completed trace the Export step states" |
+  | US4.2 file saved under the map's name; counts as downloaded | us4 "the download saves the sample file"; "the file name derives from the map's" |
+  | US4.3 no geometry: nothing to export, no download | us4 "with no geometry on the map" |
+  | US4.4 simulated: the fixed-sample notice | us4 "after a completed trace the Export step states" |
+  | US4.5 download fails: reason, not downloaded, retry | us4 "a failed download shows the reason"; "a refusal by the backend is shown" |
+  | US4.6 the file is valid Universal VTT, complete or not | `toolbox/tests/contract/test_standin_sample.py`, with the bytes compared in us4 "the download saves" and us5 (partial) |
+  | US5.1 cancel: stopped within 2 s, everything kept, Start trace back | us5 "Cancel trace stops the trace within two seconds" |
+  | US5.2 failure: reason, geometry and feed kept, retry available | us5 "a trace that ends as failed › shows the outcome"; scen/failure |
+  | US5.3 cap: the budget reason, otherwise as a failure | us5 "a trace that ends as capped › shows the outcome"; scen/capped |
+  | US5.4 incomplete trace warning with contents; download offered | us5 "the partial result is downloaded in one action" (failed, capped); "Cancel trace stops" (cancelled) |
+  | US5.5 stopped with nothing placed: nothing to export | us5 "a trace stopped before it placed anything" |
+  | US5.6 after a failure nothing else changed; no reload | us5 "shows the outcome and the reason"; "the partial result is downloaded" |
+  | US6.1 models grouped by provider as reported | us6 "the models are single-choice options" |
+  | US6.2 provider without a key: indicator, listed, not selectable, reason | us6 "its indicator says so"; scen/no-key (both) |
+  | US6.3 last model selected and marked | us6 "a reload restores the model of the last trace" |
+  | US6.4 remembered model gone or keyless: none selected | us6 "a remembered model whose provider has no key"; "a remembered model that is no longer offered" |
+  | US6.5 theme and tool-call setting survive a reload | us6 "a reload restores the model" |
+  | US6.6 reload: no map | the same; states "leaving the page while a trace runs" (new) |
+  | US6.7 no control for a key or a budget | us6 "no control and no screen anywhere" |
+  | US6.8 leaving asked in the two cases only | us6 "leaving is not asked about"; "leaving is asked about while a trace runs"; "leaving is asked about while a result is not downloaded" |
+  | US7.1 no keys, no providers: the whole flow completes | scen/success "the whole flow"; this run |
+  | US7.2 Simulated marker in every state, not dismissable | every scen test, through `expectSimulatedMarker`; shell "the workspace opens" |
+  | US7.3 each scenario's state | scen/success, scen/failure, scen/capped, scen/no-key, scen/estimated-grid, scen/rejected-upload |
+  | US7.4 changed file size, no rebuild: drop zone and rejection | us7 "with the largest file size changed" |
+  | US7.5 not simulated: no marker | states "with a backend that does not report itself as simulated" (new) |
+  | US8.1 to US8.5 keyboard alone; both widths; contrast; zoom; drawer | **Not built yet: Phase 10** (T111 to T116). Contrast is already held by `frontend/tests/tokens.test.ts` and the axe check of every test above, in both themes and at both widths |
+
+  | Edge case (spec.md) | Reached by |
+  |---|---|
+  | Settings cannot be loaded | shell "with the backend stopped the settings error and Retry appear" |
+  | Contract version not supported | states "a backend of a contract version the screen does not support" (new); "a backend of a later minor version" (new) |
+  | Proposal fails or is late | states "with no proposal available" (new); "a proposal that could not be fetched" (new); us2 "a value typed before the proposal arrives" |
+  | Several files, or not a file | us1 "with no map, two files at once"; "with a map loaded, a rejected file or two files dropped" |
+  | A name that claims a format, content that is no image | us1 "with no map, a file named as an image that is not one" |
+  | Limits are inclusive | us1 "an image whose longer side is exactly the largest accepted"; us7 "with the largest file size changed" (a file of exactly the limit) |
+  | Prime width: no exact-fit suggestion | states "on an image of a prime width" (new) |
+  | Columns field emptied | us2 "a value below 1, above the configured maximum … an empty field is no error" |
+  | Map or grid while a trace runs | us3 "a file dropped on the map while the trace runs"; states "while a trace runs the grid and the map cannot be changed" (new) |
+  | Connection lost during a trace | us5 "a stream that is cut partway"; us3 "closing the page stops the trace" (the backend's side) |
+  | Reloaded or closed during a trace | us6 "leaving is asked about while a trace runs, and staying keeps the trace"; states "leaving the page while a trace runs" (new) |
+  | Reloaded or closed with an undownloaded result | us6 "leaving is asked about while a result is not downloaded" |
+  | Cancel at the moment of completion | us5 "while the cancel is awaited"; states "a cancel the backend does not answer" (one outcome, whichever) |
+  | Completed trace that placed nothing | states "a trace that completes having placed nothing" (new) |
+  | Item outside the grid; unreadable event | states "an item placed outside the grid and an event that cannot be read" (new) |
+  | Very long feed; follows only at its end | states "a feed of more than a thousand lines" (new); "the feed follows the lines of a trace as they arrive" (new); its timing is T116's |
+  | Preferences unavailable or unreadable | us6 "with the browser's storage disabled"; states "remembered preferences that cannot be read" (new) |
+  | Download repeated | us4 "the download saves the sample file" |
+
+  | Failure (plan.md "Failures") | Reached by |
+  |---|---|
+  | Settings do not load | shell "with the backend stopped" |
+  | Contract version not supported | states "a backend of a contract version" (new) |
+  | Upload rejected, in the drop zone and in the Map step | us1 "with no map, …" (four kinds); "with a map loaded, a file rejected through Replace image"; scen/rejected-upload |
+  | No proposal | states "with no proposal available" (new) |
+  | Grid refused, with the suggested value | us2 "on 1000 × 800, 60 columns are refused" |
+  | Start refused | states "a start the backend refuses is explained beside the Start trace button" (new) |
+  | Trace failed, capped, connection lost | us5 (failed, capped, "a stream that is cut partway") |
+  | Cancel not accepted | states "a cancel the backend does not answer" (new) |
+  | Download failed | us4 "a failed download shows the reason" |
+  | `map_not_found`, in each of its four places | states "when the backend no longer has the map" (three tests, new): proposal and confirmation; Start trace; the download |
+  | `trace_not_found` | states "a cancel refused because the backend no longer has the trace" (new) |
+
+  *Read off for SC-002.* 56 acceptance scenarios, 18 edge cases and 11 rows of failures:
+  85 states listed. 80 are reached by an end-to-end test that runs offline. The 5 that are
+  not are the acceptance scenarios of User Story 8, whose screen (drawer, zoom, the
+  keyboard run) is Phase 10's to build and test; they are not counted as covered.
+
+  *Defects found and fixed.*
+
+  1. *States with no end-to-end test.* 11 states were reached by no test through the
+     running containers (component and unit tests held them): a backend that is not
+     simulated; an unsupported contract version; no proposal; a prime width; a completed
+     trace that placed nothing; an item outside the grid and an unreadable event; a long
+     feed; a start refused; a cancel not accepted; `map_not_found`; `trace_not_found`.
+     Six more were reached only in part (the proposal that fails; the grid and the Export
+     step while a trace runs; leaving during a trace; unreadable preferences; the three
+     confirmations, which are T104's). The 19 tests of `stories/states.spec.ts` were
+     written for them.
+  2. *The feed stopped following where its lines wrap.* The test of a long feed failed at
+     768 px: a line out of view is sized by an estimate and grows when drawn, the feed's own
+     scroll was then reported short of the end and taken for the user's, and following
+     stopped at the fifth line of an ordinary trace. Fixed in `frontend/src/screen/Feed.tsx`
+     with tests first (`Feed.test.tsx`, "lines that grow once they are drawn"; `states`
+     "the feed follows the lines of a trace as they arrive").
+
+  *Not explained.* In one earlier full run, one test of 432 failed once
+  (`scenarios/capped.spec.ts`, "the whole flow", 768 px dark): the export was answered
+  `map_not_found` for the map the same test had loaded 5 seconds before, with no request
+  of the test's own in between. It did not happen again in 15 further runs of that test,
+  nor in the run recorded above, and the stand-in's log of the repeats shows nothing out
+  of order. The stand-in holds one map for one user, so a second browser on
+  `localhost:8080` during a run would do exactly this; that was not ruled out.
 
 **Checkpoint**: all six scenarios pass offline in four projects.
 
