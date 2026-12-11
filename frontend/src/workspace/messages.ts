@@ -10,7 +10,9 @@
 
 import type { ConfirmedGrid, Limit, Problem, Settings } from "../contract/generated/api";
 import type { RefusedGrid } from "../grid/grid";
+import type { EndedStatus, FeedEntry, ItemIgnoredEntry, ToolCallEntry, TraceReason } from "../trace/machine";
 import { formatFileSize, formatList, formatNumber, formatPixels } from "./format";
+import type { StartTraceUnavailable } from "./state";
 
 /** What the screen knows about the refused action and the backend does not repeat. */
 export interface MessageContext {
@@ -335,4 +337,123 @@ export function gridChangeNote(): string {
 /** Why the grid cannot be changed while a trace is running (FR-034). */
 export function gridLockedMessage(): string {
   return "The grid cannot be changed while a trace is running. Cancel the trace first, or wait for it to end.";
+}
+
+// The trace. Phase names, tool names and the model's own lines are shown as received
+// (FR-042); what is written here is only what the screen itself says around them.
+
+/** What the status area says while there is no trace on this map and grid. */
+export function traceIdleMessage(): string {
+  return "No trace yet. Confirm the grid, choose a model and start the trace: its progress appears here.";
+}
+
+/** What the status area says between the start of a trace and its first phase. */
+export function traceStartingMessage(): string {
+  return "Starting the trace";
+}
+
+/** A phase's position among the phases, from the backend's numbers (FR-041): "Step 2 of 4". */
+export function phasePositionMessage(phase: { readonly position: number; readonly total: number }): string {
+  return `Step ${formatNumber(phase.position)} of ${formatNumber(phase.total)}`;
+}
+
+/** The outcome of a trace, as its badge says it. */
+export function traceOutcomeLabel(status: EndedStatus): string {
+  switch (status) {
+    case "completed":
+      return "Trace complete";
+    case "cancelled":
+      return "Trace cancelled";
+    case "failed":
+      return "Trace failed";
+    case "capped":
+      return "Stopped at the budget cap";
+  }
+}
+
+/** What a count counts, in the singular for one: "wall segments", "portal". */
+export function itemCountLabel(kind: "walls" | "portals" | "lights", count: number): string {
+  const one = count === 1;
+  switch (kind) {
+    case "walls":
+      return one ? "wall segment" : "wall segments";
+    case "portals":
+      return one ? "portal" : "portals";
+    case "lights":
+      return one ? "light source" : "light sources";
+  }
+}
+
+/** Why a trace failed or was capped: the backend's own sentence, or the screen's for a lost stream. */
+export function traceReasonMessage(reason: TraceReason): string {
+  return reason.source === "backend" ? reason.text : connectionLostMessage();
+}
+
+/** The faint label of a feed line, by its kind (FR-043). */
+export function feedLabel(kind: FeedEntry["kind"]): string {
+  switch (kind) {
+    case "reasoning":
+      return "Thinking";
+    case "tool_call":
+      return "Tool";
+    case "item_ignored":
+      return "Ignored";
+  }
+}
+
+/** A tool call in one line: the tool, what it was asked, and what came of it. */
+export function toolCallMessage(
+  call: Pick<ToolCallEntry, "tool" | "requestSummary" | "outcomeSummary">,
+): string {
+  const asked = call.requestSummary === "" ? call.tool : `${call.tool}(${call.requestSummary})`;
+  return call.outcomeSummary === "" ? asked : `${asked} → ${call.outcomeSummary}`;
+}
+
+/** The word beside the mark of a failed tool call (FR-043). */
+export function toolCallFailedWord(): string {
+  return "failed";
+}
+
+/** The note the feed holds for something received that was not drawn. */
+export function itemIgnoredMessage(cause: ItemIgnoredEntry["cause"]): string {
+  return cause === "outside_grid"
+    ? "An item placed outside the grid was received and not drawn."
+    : "An event that could not be read was received and ignored.";
+}
+
+/** Why Start trace is unavailable (FR-039). */
+export function startUnavailableMessage(reason: StartTraceUnavailable): string {
+  switch (reason) {
+    case "grid_not_confirmed":
+      return "Confirm the grid first.";
+    case "no_model_selected":
+      return "Choose a model first.";
+    case "start_in_flight":
+      return "The trace is starting.";
+  }
+}
+
+/** Why the model list cannot be changed while a trace is running (FR-040). */
+export function modelsLockedMessage(): string {
+  return "The model cannot be changed while a trace is running.";
+}
+
+/** The label of the checkbox that shows or hides tool calls in the feed (FR-038). */
+export function showToolCallsLabel(): string {
+  return "Show tool calls in the thinking feed";
+}
+
+/** The kind of `traceNotStartedProblem`. Not a kind of the contract: the screen's own. */
+const TRACE_NOT_STARTED = "trace_not_started_no_answer";
+
+/**
+ * A start of a trace that got no answer from the backend (FR-066), in the shape of a
+ * refusal, so that it is shown where refusals of a start are shown: beside the button.
+ */
+export function traceNotStartedProblem(): Problem {
+  return {
+    kind: TRACE_NOT_STARTED,
+    message:
+      "The trace could not be started: the backend did not answer. Check that it is running, then start again.",
+  };
 }

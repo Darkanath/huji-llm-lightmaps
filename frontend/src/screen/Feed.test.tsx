@@ -1,0 +1,209 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { FeedEntry } from "../trace/machine";
+import { Feed } from "./Feed";
+
+// jsdom lays nothing out: sizes and scroll positions are what the test says they are.
+
+const ENTRIES: FeedEntry[] = [
+  { kind: "reasoning", seq: 2, text: "A hall with one corridor." },
+  {
+    kind: "tool_call",
+    seq: 3,
+    tool: "look_closer",
+    requestSummary: "whole map",
+    outcome: "succeeded",
+    outcomeSummary: "image returned",
+  },
+  { kind: "reasoning", seq: 4, text: "The outer walls come first." },
+  {
+    kind: "tool_call",
+    seq: 6,
+    tool: "move_points",
+    requestSummary: "2 points",
+    outcome: "failed",
+    outcomeSummary: "one point is outside the map",
+  },
+  { kind: "item_ignored", seq: 7, cause: "outside_grid" },
+  { kind: "reasoning", seq: 9, text: "Done." },
+];
+
+const lines = (): HTMLElement[] => within(screen.getByRole("list")).queryAllByRole("listitem");
+const kinds = (): (string | null)[] => lines().map((line) => line.getAttribute("data-kind"));
+
+/** The box the feed scrolls in, with the sizes a browser would have given it. */
+function scroller(sizes: { scrollHeight: number; clientHeight: number; scrollTop?: number }): HTMLElement {
+  const box = screen.getByRole("region", { name: "Model thinking" });
+  Object.defineProperty(box, "scrollHeight", { configurable: true, value: sizes.scrollHeight });
+  Object.defineProperty(box, "clientHeight", { configurable: true, value: sizes.clientHeight });
+  if (sizes.scrollTop !== undefined) box.scrollTop = sizes.scrollTop;
+  return box;
+}
+
+function reasoning(count: number, from = 1): FeedEntry[] {
+  return Array.from({ length: count }, (_, index) => ({
+    kind: "reasoning",
+    seq: from + index,
+    text: `Line ${from + index}.`,
+  }));
+}
+
+describe("Feed", () => {
+  describe("the lines (FR-043)", () => {
+    it("shows the entries in the order received", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      expect(kinds()).toEqual([
+        "reasoning",
+        "tool_call_succeeded",
+        "reasoning",
+        "tool_call_failed",
+        "item_ignored",
+        "reasoning",
+      ]);
+      expect(lines()[0]?.textContent).toContain("A hall with one corridor.");
+      expect(lines()[5]?.textContent).toContain("Done.");
+    });
+
+    it("tells reasoning from tool calls by a label, in words", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      expect(lines()[0]?.textContent).toMatch(/^Thinking/);
+      expect(lines()[1]?.textContent).toMatch(/^Tool/);
+    });
+
+    it("shows a tool call with what it was asked and its outcome", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      expect(lines()[1]?.textContent).toContain("look_closer(whole map) → image returned");
+    });
+
+    it("tells a failed tool call from a successful one by a mark and the word, not colour alone", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      const [, succeeded, , failed] = lines();
+      expect(failed?.textContent).toContain("failed");
+      expect(failed?.textContent).toContain("move_points(2 points) → one point is outside the map");
+      expect(failed?.querySelector("svg")).not.toBeNull();
+      expect(succeeded?.textContent).not.toContain("failed");
+      expect(succeeded?.querySelector("svg")).toBeNull();
+    });
+
+    it("notes an item that was ignored, with why", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      expect(lines()[4]?.textContent).toMatch(/^Ignored.*outside the grid/);
+      render(<Feed entries={[{ kind: "item_ignored", seq: 1, cause: "invalid_event" }]} showToolCalls />);
+      expect(screen.getAllByText(/could not be read/)).toHaveLength(1);
+    });
+
+    it("shows the text as received, markup and all", () => {
+      render(<Feed entries={[{ kind: "reasoning", seq: 1, text: "<b>bold</b> & more" }]} showToolCalls />);
+      expect(lines()[0]?.textContent).toContain("<b>bold</b> & more");
+      expect(lines()[0]?.querySelector("b")).toBeNull();
+    });
+  });
+
+  describe("the tool-call checkbox (FR-038)", () => {
+    it("hides tool calls and keeps everything else, in order", () => {
+      render(<Feed entries={ENTRIES} showToolCalls={false} />);
+      expect(kinds()).toEqual(["reasoning", "reasoning", "item_ignored", "reasoning"]);
+    });
+
+    it("shows the tool calls already received in their original positions when turned on", () => {
+      const { rerender } = render(<Feed entries={ENTRIES} showToolCalls={false} />);
+      rerender(<Feed entries={ENTRIES} showToolCalls />);
+      expect(kinds()).toEqual([
+        "reasoning",
+        "tool_call_succeeded",
+        "reasoning",
+        "tool_call_failed",
+        "item_ignored",
+        "reasoning",
+      ]);
+      rerender(<Feed entries={ENTRIES} showToolCalls={false} />);
+      expect(kinds()).toHaveLength(4);
+    });
+  });
+
+  describe("the box", () => {
+    it("has a heading that names it, and can be reached and scrolled by keyboard", () => {
+      render(<Feed entries={ENTRIES} showToolCalls />);
+      const box = screen.getByRole("region", { name: "Model thinking" });
+      expect(screen.getByRole("heading", { name: "Model thinking" })).toBeTruthy();
+      expect(box.tabIndex).toBe(0);
+      expect(within(box).getByRole("list")).toBeTruthy();
+    });
+
+    it("announces nothing: feed lines are not read out as they arrive (FR-069)", () => {
+      const { container } = render(<Feed entries={ENTRIES} showToolCalls />);
+      expect(container.querySelector("[aria-live]:not([aria-live='off']), [role='log'], [role='status']")).toBeNull();
+    });
+
+    it("stays, with its heading, when there is no line to show", () => {
+      render(<Feed entries={[]} showToolCalls />);
+      expect(screen.getByRole("heading", { name: "Model thinking" })).toBeTruthy();
+      expect(lines()).toHaveLength(0);
+    });
+  });
+
+  describe("following new lines", () => {
+    it("shows the newest line while the user is at the end", () => {
+      const { rerender } = render(<Feed entries={reasoning(3)} showToolCalls />);
+      const box = scroller({ scrollHeight: 300, clientHeight: 240, scrollTop: 60 });
+      fireEvent.scroll(box);
+
+      scroller({ scrollHeight: 400, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(4)} showToolCalls />);
+
+      expect(box.scrollTop).toBe(400);
+    });
+
+    it("leaves the feed where it is while the user reads further up", () => {
+      const { rerender } = render(<Feed entries={reasoning(30)} showToolCalls />);
+      const box = scroller({ scrollHeight: 900, clientHeight: 240, scrollTop: 100 });
+      fireEvent.scroll(box);
+
+      scroller({ scrollHeight: 1000, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(31)} showToolCalls />);
+
+      expect(box.scrollTop).toBe(100);
+    });
+
+    it("follows again once the user has scrolled back to the end", () => {
+      const { rerender } = render(<Feed entries={reasoning(30)} showToolCalls />);
+      const box = scroller({ scrollHeight: 900, clientHeight: 240, scrollTop: 100 });
+      fireEvent.scroll(box);
+      box.scrollTop = 660;
+      fireEvent.scroll(box);
+
+      scroller({ scrollHeight: 1000, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(31)} showToolCalls />);
+
+      expect(box.scrollTop).toBe(1000);
+    });
+
+    it("starts at the end again when a new trace empties the feed", () => {
+      const { rerender } = render(<Feed entries={reasoning(30)} showToolCalls />);
+      const box = scroller({ scrollHeight: 900, clientHeight: 240, scrollTop: 100 });
+      fireEvent.scroll(box);
+
+      rerender(<Feed entries={[]} showToolCalls />);
+      scroller({ scrollHeight: 500, clientHeight: 240 });
+      rerender(<Feed entries={reasoning(20, 100)} showToolCalls />);
+
+      expect(box.scrollTop).toBe(500);
+    });
+  });
+
+  describe("a long feed (SC-007)", () => {
+    it("renders 5,000 lines and keeps every one in the document", () => {
+      const { rerender } = render(<Feed entries={reasoning(5000)} showToolCalls />);
+      expect(lines()).toHaveLength(5000);
+      expect(lines()[0]?.textContent).toContain("Line 1.");
+      expect(lines()[4999]?.textContent).toContain("Line 5000.");
+
+      // One more line adds one element and leaves the others as they are.
+      const first = lines()[0];
+      rerender(<Feed entries={reasoning(5001)} showToolCalls />);
+      expect(lines()).toHaveLength(5001);
+      expect(lines()[0]).toBe(first);
+    });
+  });
+});

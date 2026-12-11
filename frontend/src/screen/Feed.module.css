@@ -1,0 +1,39 @@
+/*
+ * The thinking feed (research R16): a heading in small capitals, then the lines in a box
+ * of a fixed greatest height that scrolls. Tokens only (FR-061).
+ */
+
+.feed {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+.box {
+  max-height: var(--size-feed-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sm);
+}
+
+/* The ring is drawn inside the box: the status area's edge is right beside it. */
+.box:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

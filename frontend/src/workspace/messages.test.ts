@@ -31,6 +31,19 @@ import {
   proposalWaitingMessage,
   tooManyFilesMessage,
   columnsSuggestionLabel,
+  feedLabel,
+  itemCountLabel,
+  itemIgnoredMessage,
+  modelsLockedMessage,
+  phasePositionMessage,
+  showToolCallsLabel,
+  startUnavailableMessage,
+  toolCallMessage,
+  traceIdleMessage,
+  traceNotStartedProblem,
+  traceOutcomeLabel,
+  traceReasonMessage,
+  traceStartingMessage,
 } from "./messages";
 
 const BACKEND_TEXT = "TEXT WRITTEN BY THE BACKEND";
@@ -474,5 +487,80 @@ describe("confirming a grid (FR-030, FR-033, FR-034)", () => {
     expect(gridLockedMessage()).toBe(
       "The grid cannot be changed while a trace is running. Cancel the trace first, or wait for it to end.",
     );
+  });
+});
+
+describe("the trace", () => {
+  it("says what to do while there is no trace", () => {
+    expect(traceIdleMessage()).toMatch(/no trace/i);
+    expect(traceStartingMessage()).toMatch(/starting/i);
+  });
+
+  it("states a phase's position among the phases, from the numbers given", () => {
+    expect(phasePositionMessage({ position: 2, total: 4 })).toBe("Step 2 of 4");
+    expect(phasePositionMessage({ position: 11, total: 12 })).toBe("Step 11 of 12");
+  });
+
+  it("names each outcome differently", () => {
+    const labels = (["completed", "cancelled", "failed", "capped"] as const).map(traceOutcomeLabel);
+    expect(new Set(labels).size).toBe(4);
+    expect(traceOutcomeLabel("completed")).toBe("Trace complete");
+    expect(traceOutcomeLabel("capped")).toMatch(/budget/i);
+  });
+
+  it("names what was counted, in the singular for one", () => {
+    expect(itemCountLabel("walls", 20)).toBe("wall segments");
+    expect(itemCountLabel("walls", 1)).toBe("wall segment");
+    expect(itemCountLabel("portals", 0)).toBe("portals");
+    expect(itemCountLabel("portals", 1)).toBe("portal");
+    expect(itemCountLabel("lights", 2)).toBe("light sources");
+    expect(itemCountLabel("lights", 1)).toBe("light source");
+  });
+
+  it("gives the backend's reason as written, and its own sentence for a lost connection", () => {
+    expect(traceReasonMessage({ source: "backend", text: BACKEND_TEXT })).toBe(BACKEND_TEXT);
+    expect(traceReasonMessage({ source: "connection_lost" })).toBe(connectionLostMessage());
+  });
+
+  it("writes a tool call as the tool, what it was asked and what came of it", () => {
+    const call = {
+      kind: "tool_call",
+      seq: 3,
+      tool: "a_tool",
+      requestSummary: "whole map",
+      outcome: "succeeded",
+      outcomeSummary: "image returned",
+    } as const;
+    expect(toolCallMessage(call)).toBe("a_tool(whole map) → image returned");
+    expect(toolCallMessage({ ...call, requestSummary: "" })).toBe("a_tool → image returned");
+    expect(toolCallMessage({ ...call, outcomeSummary: "" })).toBe("a_tool(whole map)");
+  });
+
+  it("says what was ignored, differently for each cause", () => {
+    expect(itemIgnoredMessage("outside_grid")).toMatch(/outside the grid/);
+    expect(itemIgnoredMessage("invalid_event")).not.toBe(itemIgnoredMessage("outside_grid"));
+  });
+
+  it("labels the kinds of feed line differently", () => {
+    const labels = (["reasoning", "tool_call", "item_ignored"] as const).map(feedLabel);
+    expect(new Set(labels).size).toBe(3);
+  });
+
+  it("says why Start trace is unavailable, differently for each reason (FR-039)", () => {
+    expect(startUnavailableMessage("grid_not_confirmed")).toMatch(/grid/i);
+    expect(startUnavailableMessage("no_model_selected")).toMatch(/model/i);
+    expect(startUnavailableMessage("start_in_flight")).toMatch(/starting/i);
+  });
+
+  it("says why the models are locked while a trace runs (FR-040)", () => {
+    expect(modelsLockedMessage()).toMatch(/while a trace is running/);
+    expect(showToolCallsLabel()).toMatch(/tool calls/);
+  });
+
+  it("has a problem of its own for a start that got no answer, shown as written", () => {
+    const notStarted = traceNotStartedProblem();
+    expect(KNOWN_KINDS).not.toContain(notStarted.kind);
+    expect(problemMessage(notStarted)).toBe(notStarted.message);
+    expect(notStarted.message).toMatch(/did not answer/);
   });
 });
