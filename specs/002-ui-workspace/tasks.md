@@ -302,9 +302,10 @@ check the screen reaches the state it is for.
   (four projects: 1280 and 768 px, dark and light). By scenario: success 372, capped 20,
   failure 20, no-key 16, estimated-grid 8, rejected-upload 8.
 
-  *How "disconnected" was arranged, and what it does not show.* The run was made from an
-  agent session that itself needs the machine's network, so the cable was not pulled.
-  Instead: (a) the stand-in's container was moved, for this run only, to a Docker network
+  *How "disconnected" was arranged.* The run was made from an agent session that itself
+  needs the machine's network, so the machine's own link stayed up and the stand-in was
+  isolated instead. This isolated-network run was accepted as T110's offline proof at the
+  Phase 9 checkpoint; no run with the link down is owed. The arrangement: (a) the stand-in's container was moved, for this run only, to a Docker network
   marked `internal`, from which nothing outside can be reached (an override file outside
   the repository, named in `COMPOSE_FILE`; before the run a connection from inside the
   container to an outside address was tried and refused, where on the usual network it is
@@ -315,7 +316,24 @@ check the screen reaches the state it is for.
   removed for the run along with the providers' usual key names, and neither container is
   given a key by `compose.yaml`.
   The frontend's nginx container stayed on the default network, because a published port
-  needs it. A run with the machine's own link down is still owed and belongs to T122.
+  needs it; it serves the built screen and passes `/api` to the stand-in, and asks for
+  nothing else. The override file, for a repeat of the run:
+
+  ```yaml
+  services:
+    standin:
+      networks: !override
+        offline:
+          aliases: [backend]
+    frontend:
+      networks: [default, offline]
+  networks:
+    offline:
+      internal: true
+  ```
+
+  with `COMPOSE_FILE=compose.yaml:<that file>` in the environment of `docker compose up -d
+  --force-recreate standin frontend` and of `npm run e2e`.
 
   *The checklist.* Every state the specification lists, against the test that reaches it.
   Files are under `frontend/e2e/`: `us1` to `us7` are `stories/us1-load-map.spec.ts` to
