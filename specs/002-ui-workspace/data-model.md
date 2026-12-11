@@ -83,6 +83,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `cropConsent` | boolean | Cleared whenever `columnsInput` changes |
 | `grid` | none, or `ConfirmedGrid` | Set only from the backend's answer |
 | `gridConfirmation` | idle, confirming, refused (the `Problem`) | Confirming while the answer is awaited (FR-065). Back to idle on a change of `columnsInput` or `cropConsent`, a new map, or a confirmed grid; the controller abandons the confirmation then, and ignores its late answer |
+| `traceStart` | idle, starting, refused (the `Problem`) | Starting while the answer to "start a trace" is awaited (FR-065). A refusal of the start or of the stream is held for the Model step (FR-066). Back to idle when the trace starts, on a new map, on a change of the grid, and (a refusal only) when another model is chosen; the controller ignores a late answer then |
 | `selectedModelId` | none or id | From Preferences if still offered and its provider has a key (FR-037) |
 | `showToolCalls` | boolean | From Preferences, else the settings default |
 | `theme` | `dark`, `light` | From Preferences, else the settings default |

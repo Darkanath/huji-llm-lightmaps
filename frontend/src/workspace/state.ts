@@ -15,9 +15,10 @@
  * answer to a confirmation of the grid is still wanted, and refuses every change of the grid
  * while a trace is running (FR-034).
  *
- * Two things are held beyond the data model's list, because the Grid step has to show them
- * (FR-065, FR-066): a proposal that could not be fetched, which is not "none"; and where the
- * confirmation of the grid stands (`gridConfirmation`).
+ * Three things are held beyond the data model's first list, because a step has to show them
+ * (FR-065, FR-066): a proposal that could not be fetched, which is not "none"; where the
+ * confirmation of the grid stands (`gridConfirmation`); and where the start of a trace
+ * stands (`traceStart`).
  */
 
 import type {
@@ -75,6 +76,17 @@ export type GridConfirmationState =
   | { readonly status: "confirming" }
   | { readonly status: "refused"; readonly problem: Problem };
 
+/**
+ * Where the start of a trace stands: not asked for, awaited (FR-065), or refused, with the
+ * backend's Problem or one of the screen's own for "no answer" (FR-066). A refusal of the
+ * trace's stream is held here too: the Model step shows both beside the button. Once the
+ * trace has started it is idle again: the trace itself says so.
+ */
+export type TraceStartState =
+  | { readonly status: "idle" }
+  | { readonly status: "starting" }
+  | { readonly status: "refused"; readonly problem: Problem };
+
 /** The steps of the panel, by number. */
 export type Step = 1 | 2 | 3 | 4;
 
@@ -120,6 +132,7 @@ export interface WorkspaceState {
   readonly cropConsent: boolean;
   readonly grid: ConfirmedGrid | null;
   readonly gridConfirmation: GridConfirmationState;
+  readonly traceStart: TraceStartState;
   readonly selectedModelId: string | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly showToolCalls: boolean | null;
@@ -173,6 +186,11 @@ export type WorkspaceAction =
   | { readonly type: "model_selected"; readonly modelId: string }
   | { readonly type: "show_tool_calls_changed"; readonly show: boolean }
   // The trace, as far as it changes fields of the workspace.
+  /** "Start a trace" was sent. */
+  | { readonly type: "trace_start_requested" }
+  /** The backend refused the start or the stream, or gave no answer: the problem says which. */
+  | { readonly type: "trace_start_refused"; readonly problem: Problem }
+  /** The backend's answer to "start a trace". The trace machine has been started by then. */
   | { readonly type: "trace_started" }
   | { readonly type: "trace_ended"; readonly status: EndedStatus }
   // The export.
@@ -204,6 +222,7 @@ const idleUpload: UploadState = { status: "idle" };
 const noProposal: ProposalState = { status: "none" };
 const failedProposal: ProposalState = { status: "failed" };
 const notConfirming: GridConfirmationState = { status: "idle" };
+const notStarting: TraceStartState = { status: "idle" };
 const idleDownload: DownloadState = { status: "idle" };
 const fitView: MapViewState = { mode: "fit" };
 
@@ -222,6 +241,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     cropConsent: false,
     grid: null,
     gridConfirmation: notConfirming,
+    traceStart: notStarting,
     selectedModelId: null,
     showToolCalls: remembered?.showToolCalls ?? null,
     theme: remembered?.theme ?? null,
@@ -336,6 +356,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         cropConsent: false,
         grid: null,
         gridConfirmation: notConfirming,
+        traceStart: notStarting,
         openStep: 2,
         drawerOpen: true,
         downloaded: false,
@@ -383,27 +404,40 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         ...state,
         grid: action.grid,
         gridConfirmation: notConfirming,
+        traceStart: notStarting,
         downloaded: false,
         download: idleDownload,
       };
     case "grid_unconfirmed":
       return state.grid === null
         ? state
-        : { ...state, grid: null, downloaded: false, download: idleDownload };
+        : { ...state, grid: null, traceStart: notStarting, downloaded: false, download: idleDownload };
 
     case "model_selected":
       // Locked while a trace runs (FR-040).
       if (isRunning(trace) || action.modelId === state.selectedModelId) return state;
+      // A refusal was of the start with the model before.
       return isSelectable(settings, action.modelId)
-        ? { ...state, selectedModelId: action.modelId }
+        ? {
+            ...state,
+            selectedModelId: action.modelId,
+            traceStart: state.traceStart.status === "refused" ? notStarting : state.traceStart,
+          }
         : state;
     case "show_tool_calls_changed":
       return action.show === state.showToolCalls ? state : { ...state, showToolCalls: action.show };
 
+    case "trace_start_requested":
+      return state.grid === null || state.selectedModelId === null
+        ? state
+        : { ...state, traceStart: { status: "starting" } };
+    case "trace_start_refused":
+      return { ...state, traceStart: { status: "refused", problem: action.problem } };
     case "trace_started":
       // Start trace closes the drawer, so that the map and the status area are seen (FR-096).
       return {
         ...state,
+        traceStart: notStarting,
         drawerOpen: false,
         downloaded: false,
         download: idleDownload,

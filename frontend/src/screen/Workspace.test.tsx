@@ -102,6 +102,10 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     setColumns: () => undefined,
     setCropConsent: () => undefined,
     confirmGrid: () => Promise.resolve(),
+    selectModel: () => undefined,
+    setShowToolCalls: () => undefined,
+    startTrace: () => Promise.resolve(),
+    cancelTrace: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
   };

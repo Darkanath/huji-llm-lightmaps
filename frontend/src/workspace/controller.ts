@@ -13,9 +13,16 @@
  *
  * So far it loads the settings, keeps the theme, loads and replaces the map, asks for the
  * grid proposal, keeps the columns field and the consent to a crop, confirms the grid,
- * answers a confirmation, switches a layer of the map and opens a step. It holds no limit, default or name: the settings bring
- * them (SC-015). It holds no sentence either: what the screen says is built in
- * `messages.ts` from the state.
+ * keeps the selected model and the tool-call setting, starts a trace and reads its stream,
+ * asks for a cancel, answers a confirmation, switches a layer of the map and opens a step.
+ * It holds no limit, default or name: the settings bring them (SC-015). It holds no sentence
+ * either: what the screen says is built in `messages.ts` from the state.
+ *
+ * A trace (research.md R6, R11): the start is sent, and its stream is opened as soon as it
+ * is answered. Each message of the stream is checked with the generated validator and put
+ * in a queue as an input of the trace machine; the queue is applied once per animation
+ * frame, as one change, so a burst of events is one render. The stream is closed when an
+ * ending event is read, so a stream that ends after it is never "connection lost".
  */
 
 import { createClient, type Result, type WorkspaceClient } from "../contract/client";
@@ -24,21 +31,27 @@ import type {
   GridConfirmation,
   GridProposal,
   MapDetails,
+  Problem,
   Settings,
   Theme,
+  TraceStarted,
 } from "../contract/generated/api";
+import type { TraceEvent } from "../contract/generated/events";
+import { validate as validateEvent } from "../contract/generated/validateEvent";
 import { CONTRACT_VERSION } from "../contract/generated/version";
 import { calculateGrid, parseColumns } from "../grid/grid";
 import { readPreferences, type PreferenceStorage } from "../preferences/preferences";
 import {
   idleTrace,
+  isEnded,
   isRunning,
   reduceTrace,
   reduceTraceBatch,
   type TraceInput,
+  type TraceModel,
   type TraceState,
 } from "../trace/machine";
-import { gridNotConfirmedProblem, mapNotSentProblem } from "./messages";
+import { gridNotConfirmedProblem, mapNotSentProblem, traceNotStartedProblem } from "./messages";
 import {
   initialWorkspace,
   reduceWorkspace,
@@ -82,9 +95,13 @@ export interface ControllerDependencies {
   /** Makes and revokes the address the map's image is shown from. */
   objectUrls?: ObjectUrls;
   /**
-   * A seam for tests, and for the tasks that wire the trace until they have: called once,
-   * when the controller is made, with the function that puts inputs into the trace machine
-   * as one change. Nothing of the screen uses it.
+   * Asks for `callback` to be called once, before the next repaint: the events of a trace are
+   * applied then, together. Left out, the browser's animation frame.
+   */
+  requestFrame?: (callback: () => void) => void;
+  /**
+   * A seam for tests: called once, when the controller is made, with the function that puts
+   * inputs into the trace machine as one change. Nothing of the screen uses it.
    */
   traceSeam?: (apply: (inputs: readonly TraceInput[]) => void) => void;
 }
@@ -141,6 +158,30 @@ export interface Controller {
    */
   confirmGrid(): Promise<void>;
   /**
+   * Selects a model of the list (FR-035). A model that is not offered, or whose provider has
+   * no key, is not selected (FR-036); nor is any while a trace is running (FR-040).
+   */
+  selectModel(modelId: string): void;
+  /** Whether tool calls are shown in the feed (FR-038). Available at any time. */
+  setShowToolCalls(show: boolean): void;
+  /**
+   * Starts a trace of the map with the selected model, and opens its stream as soon as the
+   * backend has answered. Nothing is sent without a confirmed grid and a selected model
+   * (FR-039), while a trace is running (FR-053) or while a start is awaited. With a result
+   * that is not downloaded it asks first (FR-051) and sends once `answerConfirmation(true)`
+   * is called; the earlier geometry and feed are replaced when the new trace starts. A
+   * refusal, or no answer, is held for the Model step to show, and the trace can be started
+   * again. The promise ends when the start has been answered, or at once when nothing was
+   * sent; it never rejects.
+   */
+  startTrace(): Promise<void>;
+  /**
+   * Asks the backend to cancel the running trace. The trace ends when its ending event
+   * arrives, not before (FR-047). Does nothing when no trace is running or the cancel was
+   * already asked for. The promise ends when the request has been answered; it never rejects.
+   */
+  cancelTrace(): Promise<void>;
+  /**
    * Shows or hides a layer of the map: a switch of the map header (FR-008). Kept for as long
    * as the page is open, whatever map is loaded; available while a trace is running.
    */
@@ -153,6 +194,36 @@ export interface Controller {
 const THEME_ATTRIBUTE = "data-theme";
 /** On <html> while the theme changes: base.css runs no transition under it. */
 const THEME_CHANGING_ATTRIBUTE = "data-theme-changing";
+
+/** The events that end a trace: reading one closes the stream. */
+const ENDINGS: ReadonlySet<TraceEvent["type"]> = new Set(["completed", "failed", "capped", "cancelled"]);
+
+/**
+ * One message of a trace's stream as an input of the trace machine. Anything the generated
+ * validator does not take is "invalid event", which includes an event of a type this
+ * version does not know; with its position when that much can be read, so that the events
+ * after it are not mistaken for a gap.
+ */
+export function traceInputOf(data: string): TraceInput {
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch {
+    return { kind: "invalid_event", seq: null };
+  }
+  if (validateEvent(value)) return { kind: "event", event: value };
+  const seq: unknown = typeof value === "object" && value !== null ? (value as { seq?: unknown }).seq : undefined;
+  return { kind: "invalid_event", seq: typeof seq === "number" && Number.isInteger(seq) ? seq : null };
+}
+
+/** The browser's animation frame; without one, as soon as the current work is done. */
+function nextFrame(callback: () => void): void {
+  if (typeof globalThis.requestAnimationFrame === "function") {
+    globalThis.requestAnimationFrame(() => callback());
+  } else {
+    setTimeout(callback);
+  }
+}
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -469,6 +540,140 @@ export function createController(dependencies: ControllerDependencies = {}): Con
     return state.workspace.map !== null && !isRunning(state.trace);
   }
 
+  // -------------------------------------------------------------------------------------
+  // The trace
+  // -------------------------------------------------------------------------------------
+
+  const requestFrame = dependencies.requestFrame ?? nextFrame;
+
+  /** The open stream of the running trace, or null. Its handlers speak only while it is this one. */
+  let stream: { close(): void } | null = null;
+  /** Inputs of the trace machine that wait for the next frame, in the order received. */
+  let queue: TraceInput[] = [];
+  let frameAsked = false;
+
+  function closeStream(): void {
+    const open = stream;
+    stream = null;
+    open?.close();
+  }
+
+  /**
+   * Puts inputs into the trace machine and tells the workspace what follows from them, as
+   * one change. A trace that ended has its stream closed and, on completion, the Export
+   * step opened by the reducer (FR-046).
+   */
+  function applyTrace(inputs: readonly TraceInput[], also: readonly WorkspaceAction[] = []): void {
+    const before = state.trace;
+    const trace = reduceTraceBatch(before, inputs);
+    const ended = isRunning(before) && isEnded(trace);
+    const actions: WorkspaceAction[] = ended ? [{ type: "trace_ended", status: trace.status }, ...also] : [...also];
+    const workspace = reduceAll(actions, trace);
+    if (trace !== before || workspace !== state.workspace) replace({ workspace, trace });
+    if (ended) closeStream();
+  }
+
+  /** Everything received since the last frame, applied together (research.md R11). */
+  function applyQueue(also: readonly WorkspaceAction[] = []): void {
+    const inputs = queue;
+    queue = [];
+    if (inputs.length > 0 || also.length > 0) applyTrace(inputs, also);
+  }
+
+  function enqueue(input: TraceInput): void {
+    queue.push(input);
+    if (frameAsked) return;
+    frameAsked = true;
+    requestFrame(() => {
+      frameAsked = false;
+      applyQueue();
+    });
+  }
+
+  /** Opens the stream of the trace that has just started. It is never opened again (CR-010). */
+  function openStream(traceId: string): void {
+    const mine: { close(): void } = { close: () => {} };
+    stream = mine;
+    const opened = client().openEventStream(traceId, {
+      onData(data) {
+        if (stream !== mine) return;
+        const input = traceInputOf(data);
+        // Closed as it is read, so that the stream ending after it is not "connection lost".
+        if (input.kind === "event" && ENDINGS.has(input.event.type)) closeStream();
+        enqueue(input);
+      },
+      onRefused(problem) {
+        if (stream !== mine) return;
+        closeStream();
+        // The backend's reason goes beside the button, and the trace ends as failed.
+        queue.push({ kind: "stream_lost" });
+        applyQueue([{ type: "trace_start_refused", problem }]);
+      },
+      onLost() {
+        if (stream !== mine) return;
+        closeStream();
+        enqueue({ kind: "stream_lost" });
+      },
+    });
+    mine.close = () => opened.close();
+  }
+
+  /** Whether the answer is a started trace, as far as the controller relies on it. */
+  function isTraceStarted(body: unknown): body is TraceStarted {
+    return typeof body === "object" && body !== null && typeof (body as Partial<TraceStarted>).trace_id === "string";
+  }
+
+  /** What a start needs, or null while Start trace is unavailable (FR-039, FR-053). */
+  function startable(): { mapId: string; model: TraceModel; grid: ConfirmedGrid } | null {
+    const { map, grid, selectedModelId, settings, traceStart } = state.workspace;
+    if (settings.status !== "loaded" || map === null || grid === null || selectedModelId === null) return null;
+    if (isRunning(state.trace) || traceStart.status === "starting") return null;
+    const offered = settings.settings.providers
+      .flatMap((provider) => provider.models)
+      .find((model) => model.id === selectedModelId);
+    // The name the status area shows until the backend reports the model itself.
+    return { mapId: map.details.map_id, model: { id: selectedModelId, name: offered?.name ?? selectedModelId }, grid };
+  }
+
+  /** Counts the starts sent, so that only the answer to the latest one is taken. */
+  let latestStart = 0;
+
+  /**
+   * Sends the start and takes the answer, unless it has been abandoned meanwhile: the
+   * reducer ends "starting" on a new map and on every change of the grid.
+   */
+  async function sendStart(start: { mapId: string; model: TraceModel; grid: ConfirmedGrid }): Promise<void> {
+    const sent = ++latestStart;
+    dispatch({ type: "trace_start_requested" });
+    let result: Result<TraceStarted>;
+    try {
+      result = await client().startTrace({ map_id: start.mapId, model_id: start.model.id });
+    } catch {
+      // The client never rejects; one that does has given no answer.
+      result = { outcome: "network_failure" };
+    }
+    if (sent !== latestStart || state.workspace.traceStart.status !== "starting") return;
+
+    const refuse = (problem: Problem): void => dispatch({ type: "trace_start_refused", problem });
+    if (result.outcome === "problem") return refuse(result.problem);
+    // Held as a refusal whose problem says so, and shown where refusals are (FR-066).
+    if (result.outcome !== "ok" || !isTraceStarted(result.body)) return refuse(traceNotStartedProblem());
+
+    // The new trace replaces the geometry and the feed of the one before (FR-051), in the
+    // same change as the start is over.
+    closeStream();
+    queue = [];
+    const trace = reduceTrace(state.trace, {
+      kind: "started",
+      traceId: result.body.trace_id,
+      model: start.model,
+      columns: start.grid.columns,
+      rows: start.grid.rows,
+    });
+    replace({ workspace: reduceAll([{ type: "trace_started" }], trace), trace });
+    openStream(result.body.trace_id);
+  }
+
   dependencies.traceSeam?.((inputs) => {
     const trace = reduceTraceBatch(state.trace, inputs);
     if (trace !== state.trace) replace({ workspace: state.workspace, trace });
@@ -522,9 +727,10 @@ export function createController(dependencies: ControllerDependencies = {}): Con
             changeConfirmedGrid(pending.columnsInput);
           }
           return Promise.resolve();
-        // Raised, and carried out, by the tasks that build the trace.
-        case "start_trace":
-          return Promise.resolve();
+        case "start_trace": {
+          const start = startable();
+          return start === null ? Promise.resolve() : sendStart(start);
+        }
       }
     },
 
@@ -564,6 +770,38 @@ export function createController(dependencies: ControllerDependencies = {}): Con
         columns: grid.columns,
         crop_consent: workspace.cropConsent,
       });
+    },
+
+    selectModel(modelId) {
+      dispatch({ type: "model_selected", modelId });
+    },
+
+    setShowToolCalls(show) {
+      dispatch({ type: "show_tool_calls_changed", show });
+      // Remembering the choice is added here with the preferences (FR-089).
+    },
+
+    startTrace() {
+      const start = startable();
+      if (start === null) return Promise.resolve();
+      if (resultNotDownloaded(state.workspace, state.trace)) {
+        dispatch({ type: "confirmation_requested", pending: { action: "start_trace" } });
+        return Promise.resolve();
+      }
+      return sendStart(start);
+    },
+
+    cancelTrace() {
+      const { trace } = state;
+      if (!isRunning(trace) || trace.cancelRequested) return Promise.resolve();
+      applyTrace([{ kind: "cancel_requested" }]);
+      // Whatever the answer, the trace ends with its ending event, or with its stream.
+      return client()
+        .cancelTrace(trace.traceId)
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     },
 
     setLayer(layer, shown) {

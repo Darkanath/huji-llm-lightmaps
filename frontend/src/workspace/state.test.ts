@@ -208,6 +208,7 @@ const FIELDS = [
   "cropConsent",
   "grid",
   "gridConfirmation",
+  "traceStart",
   "selectedModelId",
   "showToolCalls",
   "theme",
@@ -242,6 +243,7 @@ describe("the workspace state", () => {
       cropConsent: false,
       grid: null,
       gridConfirmation: { status: "idle" },
+      traceStart: { status: "idle" },
       selectedModelId: null,
       showToolCalls: null,
       theme: null,
@@ -1252,5 +1254,51 @@ describe("the three confirmations (FR-018, FR-033, FR-051)", () => {
     );
     expect(reduceWorkspace(asked, { type: "trace_started" }, trace).pendingConfirmation).toBeNull();
     expect(reduceWorkspace(asked, otherMapLoaded, idleTrace).pendingConfirmation).toBeNull();
+  });
+});
+
+describe("the start of a trace, as the Model step shows it (FR-065, FR-066)", () => {
+  const refusal: Problem = { kind: "model_unknown", message: "No such model." };
+  const starting = run(prepared, [{ type: "trace_start_requested" }]);
+  const refused = run(starting, [{ type: "trace_start_refused", problem: refusal }]);
+
+  it("is awaited from the request to the answer, and nothing else changes", () => {
+    expect(prepared.traceStart).toEqual({ status: "idle" });
+    expect(starting.traceStart).toEqual({ status: "starting" });
+    expect(changed(prepared, starting)).toEqual(["traceStart"]);
+  });
+
+  it("is not requested without a confirmed grid and a selected model", () => {
+    expect(reduceWorkspace(withGrid, { type: "trace_start_requested" }, idleTrace)).toBe(withGrid);
+    expect(reduceWorkspace(withMap, { type: "trace_start_requested" }, idleTrace)).toBe(withMap);
+  });
+
+  it("holds a refusal with its problem, and nothing else changes", () => {
+    expect(refused.traceStart).toEqual({ status: "refused", problem: refusal });
+    expect(changed(starting, refused)).toEqual(["traceStart"]);
+  });
+
+  it("is over once the trace has started", () => {
+    expect(run(starting, [{ type: "trace_started" }]).traceStart).toEqual({ status: "idle" });
+  });
+
+  it("forgets a refusal at the next start, and when another model is chosen", () => {
+    expect(run(refused, [{ type: "trace_start_requested" }]).traceStart).toEqual({ status: "starting" });
+    expect(run(refused, [{ type: "model_selected", modelId: "m-2" }]).traceStart).toEqual({ status: "idle" });
+  });
+
+  it("is abandoned by a new map and by a change of the grid", () => {
+    for (const before of [starting, refused]) {
+      expect(run(before, [{ type: "upload_started", fileName: "x" }, otherMapLoaded]).traceStart).toEqual({
+        status: "idle",
+      });
+      expect(run(before, [{ type: "grid_unconfirmed" }]).traceStart).toEqual({ status: "idle" });
+    }
+  });
+
+  it("holds a refusal of the stream after the trace has started, for the same place", () => {
+    const started = run(starting, [{ type: "trace_started" }]);
+    const state = reduceWorkspace(started, { type: "trace_start_refused", problem: refusal }, traceIn("running", 0));
+    expect(state.traceStart).toEqual({ status: "refused", problem: refusal });
   });
 });
