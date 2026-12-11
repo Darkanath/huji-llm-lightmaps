@@ -27,9 +27,9 @@ REPOSITORY: Final = Path(__file__).resolve().parents[3]
 SAMPLE_PATH: Final = REPOSITORY / "standin" / "fixtures" / "sample.dd2vtt"
 
 SMALL_BYTES: Final = 100_000
-"""What "small" means here. research.md R15 asks for a small file and names what it is not:
-the existing exports, 2 to 3 megabytes each because they embed a drawn map. A plain generated
-image of a few cells, with a few walls, a portal and a light, is far below this bound."""
+"""The bound specs/002-ui-workspace/research.md R15 gives as the definition of "small":
+under 100 kB. It is R15's number, repeated here so that the test can apply it; change it
+there first."""
 
 
 def _sample_bytes() -> bytes:

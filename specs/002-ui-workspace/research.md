@@ -368,6 +368,11 @@ exports in `data/` embed the owner's sample maps and are 2 to 3 megabytes each; 
 are marked "for testing only". A generated image keeps the fixture small and free of that
 restriction.
 
+**Small** means under 100 kB, which is 100,000 bytes. The file as made is under 2 kB; the
+bound is far above that, so that the script can change, and far below the megabytes of an
+export that embeds a drawn map, so that such a file is never committed as the sample by
+mistake. The toolbox's test of the sample checks this bound.
+
 **The validation test** lives in the toolbox's test suite: it reads the fixture and runs
 `validate_uvtt`'s check on it. The stand-in does not import the toolbox (Principle I), and
 the toolbox's validation stays the only implementation of "valid". The end-to-end test then
