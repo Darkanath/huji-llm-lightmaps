@@ -1724,25 +1724,31 @@ describe("US3: starting again (FR-051)", () => {
   });
 });
 
-describe("US3: the panel holds settings and actions only (FR-005)", () => {
-  it("shows nothing of phase, progress, outcome, counts or feed, during a trace and after it", async () => {
+describe("US3: progress and outcome are shown beneath the map (FR-005)", () => {
+  it("has nothing of phase, progress, outcome or feed in the panel, during a trace and after it; of the counts, only what the file will contain, in the Export step", async () => {
     const { story, user } = await tracing();
     story.events(recordedEvents.slice(0, 7));
-    // The Export step states what the file will contain (FR-054), and says when a download
-    // is done; both are about the file. Nothing in the panel is about the trace.
-    const nothingOfTheTrace = (): void => {
+    const contents = exportContentsMessage({ walls: 2, portals: 1, lights: 1 });
+    // The one thing of a trace the panel may state (FR-005 as amended, FR-054): the counts,
+    // as what the file will contain. The step's own live region speaks of the download only.
+    const onlyTheFileOfTheTrace = (): void => {
       expect(within(panel()).queryByRole("progressbar")).toBeNull();
       expect(within(panel()).queryAllByRole("status").map(textOf).join("")).toBe("");
-      const text = panelText().replace(exportContentsMessage({ walls: 2, portals: 1, lights: 1 }), "");
+      const text = panelText().replace(contents, "");
       for (const words of ["Tracing walls", "A stone hall", "crop_region", traceOutcomeLabel("completed"), itemCountLabel("walls", 2)]) {
         expect(text).not.toContain(words);
       }
     };
-    nothingOfTheTrace();
+    onlyTheFileOfTheTrace();
+    expect(panelText()).not.toContain(contents);
     story.events(recordedEvents.slice(7));
-    nothingOfTheTrace();
+    onlyTheFileOfTheTrace();
+    // Both places state the counts once the trace has ended: the status area and the Export step.
+    expect(panelText()).toContain(contents);
+    expect(textOf(liveStatus())).toContain(itemCountLabel("walls", 2));
     await user.click(stepHeader(3));
-    nothingOfTheTrace();
+    onlyTheFileOfTheTrace();
+    expect(panelText()).not.toContain(contents);
   });
 
   it("has the status area idle, with its sentence and no feed, before any trace", async () => {

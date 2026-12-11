@@ -77,6 +77,13 @@ column of steps on the right. The *status area* is the region beneath the map.
   contract carries a light source's position and no range; range is decided by the backend at
   export and is not shown in the screen.
 
+### Session 2026-12-11
+
+- Q: FR-005 kept counts out of the panel, and FR-054 has the Export step state the counts the
+  file will contain. Which holds? → A: Both places show counts. Progress and outcome are shown
+  beneath the map; the Export step may also state what the file will contain. FR-005 was
+  amended to say so.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Load a map (Priority: P1)
@@ -434,8 +441,11 @@ viewport widths, in each theme.
   summary.
 - **FR-004**: Steps 2 to 4 MUST be unavailable until a map is loaded. Once a map is loaded the
   user MUST be able to open any step at will.
-- **FR-005**: The panel MUST hold only settings and actions. Phase, progress, the outcome of a
-  trace, counts, elapsed time, cost and the thinking feed MUST appear only in the status area.
+- **FR-005**: The panel MUST hold only settings and actions. The progress and the outcome of a
+  trace MUST be shown beneath the map, in the status area: the phase, progress, how the trace
+  ended, its counts, elapsed time, cost and the thinking feed. Of these, only the counts MAY
+  also appear in the panel, and only in the Export step, which states what the file will
+  contain (FR-054).
 - **FR-006**: The top bar MUST show the application name, one indicator per provider stating
   whether its API key is present or missing, and a switch between light and dark theme.
 - **FR-007**: The screen MUST NOT offer any control or screen for entering API keys or for
