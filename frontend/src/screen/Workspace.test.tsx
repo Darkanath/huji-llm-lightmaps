@@ -2253,6 +2253,20 @@ describe.each(["cancelled", "failed", "capped"] as const)(
       expect(stepText(4)).toContain("Nothing to export");
       expect(queryDownloadButton()).toBeNull();
       expect(panel().querySelector('[data-tone="warning"]')).toBeNull();
+
+      // "Trace again" opens the Model step, as it does beside a result.
+      await user.click(within(panel()).getByRole("button", { name: "Trace again with another model" }));
+      expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+      expect(startButton().getAttribute("aria-disabled")).toBeNull();
+      // It starts nothing by itself.
+      expect(story.starts).toHaveLength(1);
+    });
+
+    it("is not offered before any trace: there is none to do again", async () => {
+      const { user } = await withGrid();
+      await user.click(stepHeader(4));
+      expect(panelText()).toContain(exportNothingMessage());
+      expect(within(panel()).queryByRole("button", { name: "Trace again with another model" })).toBeNull();
     });
   },
 );

@@ -105,6 +105,11 @@ Nothing here survives a reload except Preferences (FR-090).
 - *Start trace available* (FR-039): the grid is confirmed, a model is selected, and no start
   request is in flight; otherwise the reason.
 - *Export state* (FR-054 to FR-056): nothing to export, running, complete, incomplete.
+- *Stopped by* (FR-055, FR-056): cancelled, failed or capped when the trace ended that way
+  (a lost connection is a failure); otherwise none. The Export step's warning names it in one
+  phrase. With nothing placed it is why the step offers "Trace again with another model",
+  which opens the Model step as it does beside a result; before any trace the step offers
+  nothing.
 
 ### Trace state machine
 

@@ -40,7 +40,10 @@ export type ExportStepProps = {
   state: ExportState;
   /** What is on the map, and so what the file will contain. */
   counts: TraceCounts;
-  /** How the trace ended, when it was stopped: the warning names it. Null otherwise. */
+  /**
+   * How the trace ended, when it was stopped; null otherwise. The warning names it, and
+   * with nothing placed it is why "Trace again" is offered.
+   */
   cause: IncompleteCause | null;
   /** The backend is simulated: its file is a fixed sample (FR-058). */
   simulated: boolean;
@@ -84,6 +87,12 @@ export function ExportStep({
   const describedBy = [stoppedBy === null ? null : incompleteId, simulated ? sampleId : null]
     .filter((id) => id !== null)
     .join(" ");
+
+  const again = (
+    <Button className={styles.button} onClick={onTraceAgain}>
+      Trace again with another model
+    </Button>
+  );
 
   return (
     <>
@@ -138,10 +147,12 @@ export function ExportStep({
           <output className={styles.done}>
             {downloaded && download.status === "idle" ? downloadDoneMessage() : null}
           </output>
-          <Button className={styles.button} onClick={onTraceAgain}>
-            Trace again with another model
-          </Button>
+          {again}
         </div>
+      ) : state === "nothing_to_export" && cause !== null ? (
+        // A trace was stopped before it placed anything: there is no file, but there is a
+        // way on from here, the same as beside a result.
+        <div className={styles.actions}>{again}</div>
       ) : null}
     </>
   );

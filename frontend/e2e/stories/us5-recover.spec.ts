@@ -486,13 +486,16 @@ test("a trace stopped before it placed anything leaves nothing to export, and th
   await stepHeader(page, "Export").click();
   await expect(stepHeader(page, "Export")).toContainText("Nothing to export");
   await expect(exportStep(page).getByText(/nothing to export/i)).toBeVisible();
-  await expect(exportStep(page).getByRole("button")).toHaveCount(0);
+  await expect(downloadButton(page)).toHaveCount(0);
   await expect(exportStep(page).locator('[data-tone="warning"]')).toHaveCount(0);
+  // The one action of the step: "Trace again", which opens the Model step.
+  await expect(exportStep(page).getByRole("button")).toHaveCount(1);
   await expectNoAxeViolations(page);
+  await exportStep(page).getByRole("button", { name: "Trace again with another model" }).click();
+  await expect(stepHeader(page, "Model")).toHaveAttribute("aria-expanded", "true");
 
   // Nothing would be lost, so nothing is asked; the backend takes the new trace at once.
   await page.unroute(EVENTS_ADDRESS);
-  await stepHeader(page, "Model").click();
   await startButton(page).click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });

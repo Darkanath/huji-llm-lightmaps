@@ -187,18 +187,42 @@ describe("ExportStep", () => {
   describe("after a trace that was stopped before it placed anything (FR-056)", () => {
     const nothing = { walls: 0, portals: 0, lights: 0 };
 
-    it("says there is nothing to export, with no warning and no download", () => {
-      const { container } = setup({ state: "nothing_to_export", counts: nothing });
-      expect(screen.getByText(exportNothingMessage())).not.toBeNull();
-      expect(container.querySelector('[data-tone="warning"]')).toBeNull();
-      expect(screen.queryByText(exportIncompleteTitle())).toBeNull();
-      expect(screen.queryByRole("button")).toBeNull();
+    it.each(["cancelled", "failed", "capped"] as const)(
+      "after %s: says there is nothing to export, with no warning and no download",
+      (cause) => {
+        const { container } = setup({ state: "nothing_to_export", counts: nothing, cause });
+        expect(screen.getByText(exportNothingMessage())).not.toBeNull();
+        expect(container.querySelector('[data-tone="warning"]')).toBeNull();
+        expect(screen.queryByText(exportIncompleteTitle())).toBeNull();
+        expect(queryDownload()).toBeNull();
+      },
+    );
+
+    it.each(["cancelled", "failed", "capped"] as const)(
+      "after %s: offers \"Trace again\", the one action of the step, as beside a result",
+      async (cause) => {
+        const { user, onTraceAgain, onDownload } = setup({ state: "nothing_to_export", counts: nothing, cause });
+        expect(screen.getAllByRole("button")).toHaveLength(1);
+        expect(traceAgain().getAttribute("data-variant")).toBe("secondary");
+        await user.click(traceAgain());
+        expect(onTraceAgain).toHaveBeenCalledTimes(1);
+        expect(onDownload).not.toHaveBeenCalled();
+      },
+    );
+
+    it("offers it by keyboard, after the sentence", async () => {
+      const { user, onTraceAgain } = setup({ state: "nothing_to_export", counts: nothing, cause: "failed" });
+      const sentence = screen.getByText(exportNothingMessage());
+      expect(sentence.compareDocumentPosition(traceAgain()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      traceAgain().focus();
+      await user.keyboard("{Enter}");
+      expect(onTraceAgain).toHaveBeenCalledTimes(1);
     });
   });
 
   describe("with no geometry on the map (FR-056)", () => {
     it("says there is nothing to export and offers no download", () => {
-      setup({ state: "nothing_to_export", counts: { walls: 0, portals: 0, lights: 0 } });
+      setup({ state: "nothing_to_export", counts: { walls: 0, portals: 0, lights: 0 }, cause: null });
       expect(screen.getByText(exportNothingMessage())).not.toBeNull();
       expect(queryDownload()).toBeNull();
     });
@@ -209,8 +233,13 @@ describe("ExportStep", () => {
       expect(screen.queryByText(exportContentsMessage(counts))).toBeNull();
     });
 
-    it("offers no other trace either: there has been none worth another", () => {
-      setup({ state: "nothing_to_export" });
+    it("offers no other trace when none was stopped: there has been none to do again", () => {
+      setup({ state: "nothing_to_export", cause: null });
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("offers none while a trace is running, whatever the one before was", () => {
+      setup({ state: "running", cause: null });
       expect(screen.queryByRole("button")).toBeNull();
     });
   });
