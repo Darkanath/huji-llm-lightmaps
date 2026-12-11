@@ -564,7 +564,7 @@ describe("US1, acceptance 2 and 3: an accepted image", () => {
     // Name and size above it.
     expect(textOf(mapDetails())).toContain("crypt.png·1,680 × 1,120 px");
     // Step 1 closed, done, with its one-line summary; step 2 open.
-    expect(stepText(1)).toBe("1Map image (done) crypt.png · 1,680 × 1,120 px");
+    expect(stepText(1)).toBe("1Map image (done) crypt.png");
     expect(stepHeader(1).getAttribute("aria-expanded")).toBe("false");
     expect(stepText(2)).toBe("2Grid (current)");
     expect(stepHeader(2).getAttribute("aria-expanded")).toBe("true");
@@ -706,7 +706,7 @@ describe("US1, acceptance 5: a rejected file with a map loaded", () => {
   const unchanged = (story: Story) => {
     expect(drawing("crypt.png").querySelector("image")?.getAttribute("href")).toBe("blob:story-1");
     expect(textOf(mapDetails())).toContain("crypt.png·1,680 × 1,120 px");
-    expect(stepText(1)).toContain("crypt.png · 1,680 × 1,120 px");
+    expect(stepText(1)).toBe("1Map image (done) crypt.png");
     expect(story.revoked).toEqual([]);
     expect(story.controller.getState().workspace.map?.details.file_name).toBe("crypt.png");
   };
@@ -750,7 +750,7 @@ describe("US1, acceptance 7: replacing a map with no result, without a confirmat
     expect(drawing("tower.png").querySelector("image")?.getAttribute("href")).toBe("blob:story-2");
     expect(drawing("tower.png").getAttribute("viewBox")).toBe("0 0 800 600");
     expect(textOf(mapDetails())).toContain("tower.png·800 × 600 px");
-    expect(stepText(1)).toBe("1Map image (done) tower.png · 800 × 600 px");
+    expect(stepText(1)).toBe("1Map image (done) tower.png");
     expect(story.revoked).toEqual(["blob:story-1"]);
   });
 

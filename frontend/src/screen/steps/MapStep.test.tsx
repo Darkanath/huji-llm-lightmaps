@@ -48,11 +48,15 @@ afterEach(() => {
 });
 
 describe("mapStepSummary", () => {
-  it("is the file name and the size in pixels, with thousands separators (FR-003)", () => {
-    expect(mapStepSummary(loaded())).toBe("cave.png · 2,800 × 2,100 px");
-    expect(mapStepSummary(loaded({ file_name: "inn.jpg", width_px: 640, height_px: 480 }))).toBe(
-      "inn.jpg · 640 × 480 px",
-    );
+  it("is the file name alone, in two parts so that its ending can stay in view (FR-003)", () => {
+    expect(mapStepSummary(loaded({ file_name: "crypt-entrance.png" }))).toEqual({
+      start: "crypt-entr",
+      end: "ance.png",
+    });
+    expect(mapStepSummary(loaded({ file_name: "inn.jpg", width_px: 640, height_px: 480 }))).toEqual({
+      start: "",
+      end: "inn.jpg",
+    });
   });
 
   it("is undefined with no map", () => {

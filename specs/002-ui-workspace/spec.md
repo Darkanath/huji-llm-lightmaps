@@ -427,8 +427,11 @@ viewport widths, in each theme.
   area, a status area beneath the map and a panel on the right.
 - **FR-002**: The panel MUST hold four steps as an accordion, in this order and with these
   names: 1 Map image, 2 Grid, 3 Model, 4 Export. One step is open at a time.
-- **FR-003**: A closed step MUST show a one-line summary of its current value: the file name
-  and size; the grid and whether it is confirmed; the selected model; the export state.
+- **FR-003**: A closed step MUST show a one-line summary of its current value: the file name;
+  the grid and whether it is confirmed; the selected model; the export state. A file name too
+  long for the line is shortened in the middle, so that its ending and extension stay
+  visible; the image's size is shown in the map header and inside the step, not in the
+  summary.
 - **FR-004**: Steps 2 to 4 MUST be unavailable until a map is loaded. Once a map is loaded the
   user MUST be able to open any step at will.
 - **FR-005**: The panel MUST hold only settings and actions. Phase, progress, the outcome of a

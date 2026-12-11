@@ -5,7 +5,7 @@ import type { Settings } from "../../contract/generated/api";
 import { Button } from "../../design/components/Button/Button";
 import { Message } from "../../design/components/Message/Message";
 import { Progress } from "../../design/components/Progress/Progress";
-import { formatFileSize, formatNumber, formatPixels } from "../../workspace/format";
+import { fileNameParts, formatFileSize, formatNumber, formatPixels } from "../../workspace/format";
 import { acceptedImagesMessage, problemMessage } from "../../workspace/messages";
 import type { LoadedMap, UploadState } from "../../workspace/state";
 import styles from "./MapStep.module.css";
@@ -35,11 +35,12 @@ function pixelSize(width: number, height: number): string {
   return `${formatNumber(width)} × ${formatPixels(height)}`;
 }
 
-/** The one-line summary of the step's header: the file name and its size (FR-003). */
-export function mapStepSummary(map: LoadedMap | null): string | undefined {
-  if (map === null) return undefined;
-  const { file_name, width_px, height_px } = map.details;
-  return `${file_name} · ${pixelSize(width_px, height_px)}`;
+/**
+ * The one-line summary of the step's header: the file name (FR-003), in two parts so that a
+ * name too long for the header is shortened in the middle and its ending stays in view.
+ */
+export function mapStepSummary(map: LoadedMap | null): { readonly start: string; readonly end: string } | undefined {
+  return map === null ? undefined : fileNameParts(map.details.file_name);
 }
 
 /** The picker's filter: each format's media type, then its extensions. */

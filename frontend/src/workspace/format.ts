@@ -40,6 +40,27 @@ export function formatFileSize(bytes: number): string {
   return `${formatNumber(bytes)} ${bytes === 1 ? "byte" : "bytes"}`;
 }
 
+/** How many characters of a file name's own part stay in view before its extension. */
+const NAME_ENDING_CHARACTERS = 4;
+/** A last part after a dot longer than this, the dot included, is not an extension. */
+const LONGEST_EXTENSION = 10;
+
+/**
+ * A file name in two parts that together are the name unchanged: a start, which may be cut
+ * short where there is no room, and an ending that is kept, holding the last characters of
+ * the name and its extension. Characters are never cut in two.
+ */
+export function fileNameParts(name: string): { readonly start: string; readonly end: string } {
+  const characters = Array.from(name);
+  const dot = characters.lastIndexOf(".");
+  const extension = dot > 0 && characters.length - dot <= LONGEST_EXTENSION ? characters.length - dot : 0;
+  const kept = Math.min(characters.length, extension + NAME_ENDING_CHARACTERS);
+  return {
+    start: characters.slice(0, characters.length - kept).join(""),
+    end: characters.slice(characters.length - kept).join(""),
+  };
+}
+
 /**
  * A length of time in seconds: seconds with one decimal at most below a minute, minutes and
  * whole seconds below an hour, hours and minutes from there.

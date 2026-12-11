@@ -9,7 +9,11 @@ export type AccordionStepProps = {
   number: number;
   title: string;
   /** One line shown at the right of the header: the step's current value. */
-  summary?: string | undefined;
+  /**
+   * The step's current value in one line. Given in two parts, the start gives way where
+   * there is no room and the ending stays in view; given as one text, its end is cut.
+   */
+  summary?: string | { readonly start: string; readonly end: string } | undefined;
   state: AccordionStepState;
   /** Why the step cannot be opened; shown beneath the header while it is unavailable. */
   unavailableReason?: string | undefined;
@@ -74,7 +78,16 @@ export function AccordionStep({
             {title}
           </span>
           <span className="visually-hidden"> ({STATE_WORDS[state]}) </span>
-          {summary === undefined ? null : <span className={styles.summary}>{summary}</span>}
+          {summary === undefined ? null : typeof summary === "string" ? (
+            <span className={styles.summary} title={summary}>
+              <span className={styles.summaryStart}>{summary}</span>
+            </span>
+          ) : (
+            <span className={styles.summary} title={summary.start + summary.end}>
+              <span className={styles.summaryStart}>{summary.start}</span>
+              <span className={styles.summaryEnd}>{summary.end}</span>
+            </span>
+          )}
         </button>
       </Heading>
       {reason === undefined ? null : (

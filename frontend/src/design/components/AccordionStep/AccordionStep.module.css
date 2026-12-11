@@ -94,17 +94,29 @@
   white-space: nowrap;
 }
 
+/* One line at the right. Its start is cut with an ellipsis where there is no room; its
+   ending, when it has one, is never cut, so a shortened text is shortened in the middle. */
 .summary {
+  display: flex;
   flex: 1;
+  justify-content: flex-end;
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-faint);
   font-family: var(--font-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-regular);
-  text-align: end;
+  white-space: pre;
+}
+
+.summaryStart {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.summaryEnd {
+  flex: none;
 }
 
 /* The words are styled by .unavailable-reason of base.css; this only places them. */

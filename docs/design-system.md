@@ -370,7 +370,7 @@ In a locked list the arrows move focus and select nothing. Space selects the foc
 |------|------|---------|
 | `number` | `number` | Shown in the circle |
 | `title` | `string` | In the heading face |
-| `summary?` | `string` | One line at the right of the header, cut short with an ellipsis |
+| `summary?` | `string` or `{ start, end }` | One line at the right of the header, with the whole text as its `title`. A string is cut short at its end with an ellipsis. In two parts, `start` is cut short and `end` is always shown, so a long text is shortened in the middle (step 1 passes a file name this way, keeping its ending and extension) |
 | `state` | `"done" \| "current" \| "not_reached" \| "unavailable"` | See below |
 | `unavailableReason?` | `string` | Shown beneath the header while `state` is `unavailable` |
 | `open` | `boolean` | Whether the body is shown; "one open at a time" is the caller's rule |

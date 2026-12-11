@@ -18,6 +18,22 @@ function renderStep(props: Partial<AccordionStepProps> = {}) {
 const header = (): HTMLElement => screen.getByRole("button", { name: /Grid/ });
 
 describe("AccordionStep", () => {
+  it("shows a summary given in two parts as one text, with the whole of it as its title", () => {
+    renderStep({ summary: { start: "crypt-entr", end: "ance.png" } });
+    const summary = header().querySelector("[title]");
+    expect(summary?.getAttribute("title")).toBe("crypt-entrance.png");
+    expect(summary?.textContent).toBe("crypt-entrance.png");
+    // Two parts: the first gives way, the ending is kept.
+    expect(Array.from(summary?.children ?? [], (part) => part.textContent)).toEqual(["crypt-entr", "ance.png"]);
+    expect(header().textContent).toContain("crypt-entrance.png");
+  });
+
+  it("shows a summary given as one text in the part that gives way, with no ending", () => {
+    renderStep({ summary: "12 × 8 · 140 px" });
+    const summary = header().querySelector("[title]");
+    expect(Array.from(summary?.children ?? [], (part) => part.textContent)).toEqual(["12 × 8 · 140 px"]);
+  });
+
   it("renders the header as a native button inside a heading, with number, title and summary", () => {
     renderStep({ summary: "12 × 8 · 140 px" });
     const button = header();

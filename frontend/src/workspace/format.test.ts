@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  fileNameParts,
   formatDuration,
   formatFileSize,
   formatList,
@@ -26,6 +27,44 @@ describe("formatPixels", () => {
     expect(formatPixels(640)).toBe("640 px");
     expect(formatPixels(8192)).toBe("8,192 px");
     expect(formatPixels(16384)).toBe("16,384 px");
+  });
+});
+
+describe("fileNameParts", () => {
+  it("keeps the last characters of the name and its extension in the ending", () => {
+    expect(fileNameParts("crypt-entrance.png")).toEqual({ start: "crypt-entr", end: "ance.png" });
+    expect(fileNameParts("the sunken temple, level 2.webp")).toEqual({
+      start: "the sunken temple, lev",
+      end: "el 2.webp",
+    });
+  });
+
+  it("always gives back the whole name, unchanged, in its two parts", () => {
+    for (const name of ["a.png", "cave.jpeg", "notes", ".hidden", "archive.tar.gz", "Крипта – 2ᵉ (地下 ñ).png", "🗺️🗺️🗺️🗺️🗺️🗺️.png", ""]) {
+      const { start, end } = fileNameParts(name);
+      expect(start + end).toBe(name);
+    }
+  });
+
+  it("puts a short name wholly in the ending", () => {
+    expect(fileNameParts("a.png")).toEqual({ start: "", end: "a.png" });
+    expect(fileNameParts("cave.png")).toEqual({ start: "", end: "cave.png" });
+  });
+
+  it("treats a name without an extension, or one that only starts with a dot, as all name", () => {
+    expect(fileNameParts("battlemap")).toEqual({ start: "battl", end: "emap" });
+    expect(fileNameParts(".hidden-map")).toEqual({ start: ".hidden", end: "-map" });
+  });
+
+  it("does not take a long last part after a dot for an extension", () => {
+    expect(fileNameParts("map v2.final version of the crypt")).toEqual({
+      start: "map v2.final version of the c",
+      end: "rypt",
+    });
+  });
+
+  it("never cuts a character in two", () => {
+    expect(fileNameParts("ab🗺🗺🗺🗺.png")).toEqual({ start: "ab", end: "🗺🗺🗺🗺.png" });
   });
 });
 

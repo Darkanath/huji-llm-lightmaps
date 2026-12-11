@@ -171,11 +171,13 @@ async function expectLoaded(page: Page, map: GivenMap): Promise<void> {
     "the image fills the drawing in one direction",
   ).toBeLessThanOrEqual(2 * SLACK);
 
-  // The name unchanged and the size in pixels, in the header and in the step's summary.
+  // The name unchanged and the size in pixels in the header; the name alone in the step's
+  // summary (FR-003).
   const size = pixelSize(map.width, map.height);
   await expect(mapHeader(page).getByText(map.name, { exact: true })).toBeVisible();
   await expect(mapHeader(page)).toContainText(size);
-  await expect(stepHeader(page, "Map image")).toContainText(`${map.name} · ${size}`);
+  await expect(stepHeader(page, "Map image")).toContainText(map.name);
+  await expect(stepHeader(page, "Map image")).not.toContainText("×");
 
   // The image shown is the file chosen: what the page holds at that address decodes to the
   // file's own size in pixels. (The page's policy lets a blob address be drawn, not fetched.)
@@ -431,6 +433,39 @@ test("a file name with spaces and letters outside ASCII is shown unchanged", asy
   // In the Map step too.
   await stepHeader(page, "Map image").click();
   await expect(panel(page).getByRole("region", { name: "Map image" }).getByText(map.name, { exact: true })).toBeVisible();
+});
+
+test("a name too long for the step's summary is shortened in the middle, and its ending and extension stay in view", async ({
+  page,
+  images,
+}) => {
+  await openWorkspace(page);
+  const ending = "north wing.png";
+  const map = mapOf(images.map1000x800, `The sunken temple of the tide mother, lower crypt and flooded vaults, ${ending}`);
+
+  await choose(page, chooseButton(page), map);
+  await expectLoaded(page, map);
+
+  const header = stepHeader(page, "Map image");
+  const summary = header.locator(`[title="${map.name}"]`);
+  // The whole name is there for whoever reads it or points at it.
+  await expect(summary).toHaveText(map.name);
+  const [start, end] = [summary.locator("span").first(), summary.locator("span").last()];
+  const shape = await summary.evaluate((whole) => {
+    const [first, last] = Array.from(whole.children) as HTMLElement[];
+    const box = (element: Element) => element.getBoundingClientRect();
+    return {
+      startCut: first !== undefined && first.scrollWidth > first.clientWidth,
+      endCut: last !== undefined && last.scrollWidth > last.clientWidth,
+      endInside: last !== undefined && box(last).right <= box(whole).right + 1 && box(last).left >= box(whole).left,
+      insideHeader: box(whole).right <= box(whole.closest("button") as Element).right,
+      oneLine: box(whole).height < 2 * parseFloat(getComputedStyle(whole).fontSize),
+    };
+  });
+  expect(shape).toEqual({ startCut: true, endCut: false, endInside: true, insideHeader: true, oneLine: true });
+  await expect(start).toHaveCSS("text-overflow", "ellipsis");
+  expect((await end.textContent())?.endsWith(".png")).toBe(true);
+  expect(ending.endsWith((await end.textContent()) ?? "?")).toBe(true);
 });
 
 // ---------------------------------------------------------------------------------------
