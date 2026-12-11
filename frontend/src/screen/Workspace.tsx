@@ -6,9 +6,11 @@ import { ConfirmDialog } from "../design/components/ConfirmDialog/ConfirmDialog"
 import { Legend } from "../design/components/Legend/Legend";
 import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
+import { calculateGrid, parseColumns, type UsableGrid } from "../grid/grid";
 import { isRunning } from "../trace/machine";
 import type { Controller } from "../workspace/controller";
 import {
+  gridLockedMessage,
   mapLockedMessage,
   notAFileMessage,
   problemMessage,
@@ -17,7 +19,9 @@ import {
 import type { PendingConfirmation, SettingsState, Step, WorkspaceState } from "../workspace/state";
 import { DropZone } from "./DropZone";
 import { MapHeader } from "./MapHeader";
+import { GridLayer } from "./map/GridLayer";
 import { MapView } from "./map/MapView";
+import { GridStep, gridStepSummary } from "./steps/GridStep";
 import { MapStep, mapStepSummary } from "./steps/MapStep";
 import { TopBar } from "./TopBar";
 import styles from "./Workspace.module.css";
@@ -77,6 +81,34 @@ function stepState(step: Step, workspace: WorkspaceState): AccordionStepState {
   if (isDone(step, workspace)) return "done";
   const current = STEPS.find((candidate) => !isDone(candidate.step, workspace))?.step;
   return step === current ? "current" : "not_reached";
+}
+
+/**
+ * The grid drawn over the map and stated in the map header. Before confirmation it is what
+ * the grid rule gives for the text of the columns field on the original image, so it
+ * follows the field on every change (FR-029), with the strip a crop would remove. Once
+ * confirmed it is the backend's grid over the working image, where nothing is left over.
+ * Null while the field gives no usable grid.
+ */
+function shownGrid(workspace: WorkspaceState): UsableGrid | null {
+  const { map, grid, settings } = workspace;
+  if (grid !== null) {
+    return {
+      usable: true,
+      columns: grid.columns,
+      rows: grid.rows,
+      cell_size_px: grid.cell_size_px,
+      crop_right_px: 0,
+      crop_bottom_px: 0,
+      exact: true,
+    };
+  }
+  if (map === null || settings.status !== "loaded") return null;
+  const maxColumns = settings.settings.max_columns;
+  const parsed = parseColumns(workspace.columnsInput, maxColumns);
+  if (parsed.kind !== "columns") return null;
+  const calculated = calculateGrid(map.details.width_px, map.details.height_px, parsed.columns, maxColumns);
+  return calculated.usable ? calculated : null;
 }
 
 /** A drop on the map that cannot be a map: several files (with how many), or no file. */
@@ -195,20 +227,22 @@ export type WorkspaceProps = {
 
 export function Workspace({ controller }: WorkspaceProps) {
   const { workspace, trace } = useSyncExternalStore(controller.subscribe, controller.getState);
-  const { settings, map } = workspace;
+  const { settings, map, grid, openStep } = workspace;
   const mapArea = useRef<HTMLElement>(null);
-  const panel = useRef<HTMLElement>(null);
+  /** The header of each step, by its number, for moving focus to the one that opened. */
+  const stepHeaders = useRef(new Map<Step, HTMLButtonElement>());
   const [invalidDrop, setInvalidDrop] = useState<InvalidDrop | null>(null);
 
   // A new map takes away the control the file was chosen with (the drop zone's button, or
-  // Replace image as its step closes). Focus is then put on the header of the step that
-  // opened; focus that is on something still in the page stays there.
+  // Replace image as its step closes), and a confirmed grid takes away Confirm grid as its
+  // step closes. Focus is then put on the header of the step that opened; focus that is on
+  // something still in the page stays there.
   useEffect(() => {
     if (map === null) return;
     const active = document.activeElement;
     if (active !== null && active !== document.body) return;
-    panel.current?.querySelector<HTMLElement>('button[aria-expanded="true"]')?.focus();
-  }, [map]);
+    stepHeaders.current.get(openStep)?.focus();
+  }, [map, openStep]);
 
   const retry = () => {
     // The button is about to leave the page; focus stays where it was, on the map area.
@@ -223,7 +257,9 @@ export function Workspace({ controller }: WorkspaceProps) {
   };
 
   // The one sentence the Map step and the map area both give (FR-019).
-  const lockedReason = isRunning(trace) ? mapLockedMessage() : undefined;
+  const running = isRunning(trace);
+  const lockedReason = running ? mapLockedMessage() : undefined;
+  const overlay = shownGrid(workspace);
   const question = confirmationWords(workspace.pendingConfirmation);
 
   return (
@@ -242,8 +278,12 @@ export function Workspace({ controller }: WorkspaceProps) {
             {map === null ? null : (
               <MapHeader
                 fileName={map.details.file_name}
-                width={map.details.width_px}
-                height={map.details.height_px}
+                // The cropped size once a crop is confirmed (FR-027); until then the original's.
+                width={grid?.working_width_px ?? map.details.width_px}
+                height={grid?.working_height_px ?? map.details.height_px}
+                grid={overlay}
+                gridShown={workspace.layers.grid}
+                onGridShownChange={(shown) => controller.setLayer("grid", shown)}
               />
             )}
           </section>
@@ -262,11 +302,15 @@ export function Workspace({ controller }: WorkspaceProps) {
                   imageUrl={map.objectUrl}
                   width={map.details.width_px}
                   height={map.details.height_px}
+                  visibleWidth={grid?.working_width_px}
+                  visibleHeight={grid?.working_height_px}
                   label={map.details.file_name}
                   onFile={loadMap}
                   onInvalidDrop={(problem, count) => setInvalidDrop({ problem, count })}
                   lockedReason={lockedReason}
-                />
+                >
+                  <GridLayer grid={overlay} visible={workspace.layers.grid} />
+                </MapView>
               )}
             </div>
             <div className={styles.mapNotice}>
@@ -291,7 +335,7 @@ export function Workspace({ controller }: WorkspaceProps) {
           </section>
         </main>
 
-        <aside ref={panel} className={styles.panel} aria-labelledby="panel-heading">
+        <aside className={styles.panel} aria-labelledby="panel-heading">
           <h2 id="panel-heading" className="visually-hidden">
             Steps
           </h2>
@@ -300,9 +344,25 @@ export function Workspace({ controller }: WorkspaceProps) {
             return (
               <AccordionStep
                 key={step}
+                ref={(header) => {
+                  if (header === null) stepHeaders.current.delete(step);
+                  else stepHeaders.current.set(step, header);
+                }}
                 number={step}
                 title={title}
-                summary={step === 1 ? mapStepSummary(map) : undefined}
+                summary={
+                  step === 1
+                    ? mapStepSummary(map)
+                    : step === 2 && settings.status === "loaded"
+                      ? gridStepSummary({
+                          width: map?.details.width_px ?? null,
+                          height: map?.details.height_px ?? null,
+                          columnsInput: workspace.columnsInput,
+                          grid,
+                          settings: settings.settings,
+                        })
+                      : undefined
+                }
                 state={state}
                 unavailableReason={state === "unavailable" ? NO_MAP_REASON : undefined}
                 open={step === workspace.openStep}
@@ -316,6 +376,22 @@ export function Workspace({ controller }: WorkspaceProps) {
                     upload={workspace.upload}
                     onFile={loadMap}
                     lockedReason={lockedReason}
+                  />
+                ) : step === 2 && settings.status === "loaded" && map !== null ? (
+                  <GridStep
+                    settings={settings.settings}
+                    // Always the original's size: a grid is never calculated from a crop (FR-027).
+                    width={map.details.width_px}
+                    height={map.details.height_px}
+                    proposal={workspace.proposal}
+                    columnsInput={workspace.columnsInput}
+                    cropConsent={workspace.cropConsent}
+                    grid={grid}
+                    confirmation={workspace.gridConfirmation}
+                    onColumnsChange={controller.setColumns}
+                    onCropConsentChange={controller.setCropConsent}
+                    onConfirm={() => void controller.confirmGrid()}
+                    lockedReason={running ? gridLockedMessage() : undefined}
                   />
                 ) : (
                   <StepBodySlot step={step} />

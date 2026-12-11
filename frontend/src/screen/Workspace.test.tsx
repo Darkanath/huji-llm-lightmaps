@@ -5,7 +5,15 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { MapDetails, Problem, Settings, Theme } from "../contract/generated/api";
+import type {
+  ConfirmedGrid,
+  GridConfirmation,
+  GridProposal,
+  MapDetails,
+  Problem,
+  Settings,
+  Theme,
+} from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
 import { idleTrace, type TraceInput } from "../trace/machine";
 import {
@@ -16,13 +24,20 @@ import {
 } from "../workspace/controller";
 import {
   acceptedImagesMessage,
+  gridLockedMessage,
+  gridNotConfirmedProblem,
   mapLockedMessage,
   mapNotSentProblem,
   notAFileMessage,
   problemMessage,
   tooManyFilesMessage,
 } from "../workspace/messages";
-import { initialWorkspace, type SettingsState, type WorkspaceState } from "../workspace/state";
+import {
+  initialWorkspace,
+  startTraceAvailability,
+  type SettingsState,
+  type WorkspaceState,
+} from "../workspace/state";
 import { Workspace } from "./Workspace";
 
 // The shell (T054): the five regions of FR-001, the top bar of FR-006 and FR-011, the four
@@ -370,6 +385,8 @@ afterAll(() => {
 // The client as the controller takes it: the screen itself never names the client's module.
 type WorkspaceClient = NonNullable<ControllerDependencies["client"]>;
 type MapAnswer = Awaited<ReturnType<WorkspaceClient["submitMap"]>>;
+type ProposalAnswer = Awaited<ReturnType<WorkspaceClient["getGridProposal"]>>;
+type GridAnswer = Awaited<ReturnType<WorkspaceClient["confirmGrid"]>>;
 
 const MEGABYTE = 1024 * 1024;
 
@@ -436,6 +453,12 @@ interface Story {
   reject(problem: Problem): Promise<void>;
   /** Puts inputs into the trace machine, as the trace wiring will. */
   trace(inputs: readonly TraceInput[]): void;
+  /** Answers the latest request for a proposal, and waits until the screen shows the answer. */
+  propose(result: ProposalAnswer): Promise<void>;
+  /** Every confirmation of a grid sent, in order. */
+  confirmations: { mapId: string; confirmation: GridConfirmation }[];
+  /** Answers the latest confirmation of a grid, and waits until the screen shows the answer. */
+  answerGrid(result: GridAnswer): Promise<void>;
 }
 
 /** The screen as it opens: the real controller, started, with the settings loaded. */
@@ -443,6 +466,9 @@ async function openWorkspace(): Promise<Story> {
   const sent: File[] = [];
   const revoked: string[] = [];
   const waiting: ((result: MapAnswer) => void)[] = [];
+  const proposals: ((result: ProposalAnswer) => void)[] = [];
+  const confirmations: { mapId: string; confirmation: GridConfirmation }[] = [];
+  const grids: ((result: GridAnswer) => void)[] = [];
   let made = 0;
   let apply: (inputs: readonly TraceInput[]) => void = () => undefined;
   const unused = (): never => {
@@ -456,8 +482,15 @@ async function openWorkspace(): Promise<Story> {
         waiting.push(resolve);
       }),
     // Asked for with every map; never answered in the stories of User Story 1.
-    getGridProposal: () => new Promise(() => undefined),
-    confirmGrid: unused,
+    getGridProposal: () =>
+      new Promise<ProposalAnswer>((resolve) => {
+        proposals.push(resolve);
+      }),
+    confirmGrid: (mapId, confirmation) =>
+      new Promise<GridAnswer>((resolve) => {
+        confirmations.push({ mapId, confirmation });
+        grids.push(resolve);
+      }),
     startTrace: unused,
     cancelTrace: unused,
     openEventStream: unused,
@@ -501,6 +534,23 @@ async function openWorkspace(): Promise<Story> {
     },
     reject: (problem) => answer({ outcome: "problem", problem }),
     trace: (inputs) => act(() => apply(inputs)),
+    propose: async (result) => {
+      const resolve = proposals.at(-1);
+      if (resolve === undefined) throw new Error("no proposal was asked for");
+      await act(async () => {
+        resolve(result);
+        await Promise.resolve();
+      });
+    },
+    confirmations,
+    answerGrid: async (result) => {
+      const resolve = grids.at(-1);
+      if (resolve === undefined) throw new Error("no grid was sent");
+      await act(async () => {
+        resolve(result);
+        await Promise.resolve();
+      });
+    },
   };
 }
 
@@ -571,7 +621,7 @@ describe("US1, acceptance 2 and 3: an accepted image", () => {
     // Step 1 closed, done, with its one-line summary; step 2 open.
     expect(stepText(1)).toBe("1Map image (done) crypt.png");
     expect(stepHeader(1).getAttribute("aria-expanded")).toBe("false");
-    expect(stepText(2)).toBe("2Grid (current)");
+    expect(stepText(2)).toBe("2Grid (current) Not confirmed");
     expect(stepHeader(2).getAttribute("aria-expanded")).toBe("true");
     expect(stepText(3)).toBe("3Model (not reached)");
     expect(stepHeader(4).hasAttribute("aria-disabled")).toBe(false);
@@ -863,6 +913,458 @@ describe("the steps open and close (FR-002, FR-004)", () => {
     expect(open()).toEqual([4]);
     // The Map step stays done whichever step is open.
     expect(stepText(1)).toContain("(done)");
-    expect(stepText(2)).toBe("2Grid (current)");
+    expect(stepText(2)).toBe("2Grid (current) Not confirmed");
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// User Story 2, Set and confirm the grid (T072, T073): the Grid step, the grid over the map
+// and the map header, over the real controller. The numbers are the specification's.
+// ---------------------------------------------------------------------------------------
+
+/** Opens the screen and loads one map of that size, whose proposal is still awaited. */
+async function withMapOf(width: number, height: number, name = "crypt.png"): Promise<Story> {
+  const story = await openWorkspace();
+  const file = png(name);
+  dropOn(dropZone(), file);
+  await story.answer({ outcome: "ok", body: detailsOf(file, width, height) });
+  return story;
+}
+
+const proposal = (columns: number, source: "detected" | "estimated" = "detected"): ProposalAnswer => ({
+  outcome: "ok",
+  body: { available: true, source, columns } satisfies GridProposal,
+});
+
+/** What a backend that follows the grid rule answers, for a usable number of columns. */
+function gridOf(width: number, height: number, columns: number): ConfirmedGrid {
+  const cell = Math.floor(width / columns);
+  const rows = Math.floor(height / cell);
+  const cropped = columns * cell !== width || rows * cell !== height;
+  return {
+    columns,
+    rows,
+    cell_size_px: cell,
+    crop_right_px: width - columns * cell,
+    crop_bottom_px: height - rows * cell,
+    working_width_px: columns * cell,
+    working_height_px: rows * cell,
+    working_image_url: cropped ? "/api/v1/maps/m/working-image" : null,
+  };
+}
+
+const columnsField = (): HTMLInputElement =>
+  within(panel()).getByRole("textbox", { name: "Columns" }) as HTMLInputElement;
+const confirmButton = (): HTMLElement => within(panel()).getByRole("button", { name: "Confirm grid" });
+const panelText = (): string => textOf(panel());
+const viewBox = (): string | null => drawing("crypt.png").getAttribute("viewBox");
+/** The side of the cell the overlay draws, in pixels of the image; null with no overlay. */
+const overlayCell = (): number | null => {
+  const tile = drawing("crypt.png").querySelector("pattern");
+  return tile === null ? null : Number(tile.getAttribute("width"));
+};
+/** The area the overlay's cells cover: its width and height in pixels of the image. */
+const overlayArea = (): number[] => {
+  const tile = drawing("crypt.png").querySelector("pattern");
+  const area = [...drawing("crypt.png").querySelectorAll("rect")].find(
+    (rect) => rect.getAttribute("fill") === `url(#${tile?.id})`,
+  );
+  return [Number(area?.getAttribute("width")), Number(area?.getAttribute("height"))];
+};
+
+async function typeColumns(user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> {
+  await user.clear(columnsField());
+  if (text !== "") await user.type(columnsField(), text);
+}
+
+describe("US2, acceptance 1: the proposal", () => {
+  it("is shown as awaited, then with its source, in the field, on the map and in the header", async () => {
+    const story = await withMapOf(2800, 2100);
+    expect(within(panel()).getByRole("progressbar", { name: "Looking for a grid in the image" })).not.toBeNull();
+    expect(columnsField().value).toBe("");
+    expect(overlayCell()).toBeNull();
+    expect(textOf(mapDetails())).not.toContain("cells");
+
+    await story.propose(proposal(40));
+    expect(within(panel()).queryByRole("progressbar")).toBeNull();
+    expect(panelText()).toContain("Detected");
+    expect(panelText()).toContain("from visible grid lines");
+    expect(columnsField().value).toBe("40");
+    expect(overlayCell()).toBe(70);
+    expect(overlayArea()).toEqual([2800, 2100]);
+    expect(textOf(mapDetails())).toContain("crypt.png·2,800 × 2,100 px·40 × 30 cells · 70 px");
+    // A proposal is not a confirmed grid (FR-030).
+    expect(stepText(2)).toBe("2Grid (current) 40 × 30 · 70 px · not confirmed");
+    expect(story.confirmations).toEqual([]);
+  });
+
+  it("says Estimated, with what that means, when the image shows no grid", async () => {
+    const story = await withMapOf(2800, 2100);
+    await story.propose(proposal(28, "estimated"));
+    expect(panelText()).toContain("Estimated");
+    expect(panelText()).toContain("the image shows no grid, so this is a guess to check");
+    expect(columnsField().value).toBe("28");
+  });
+
+  it("that cannot be fetched is said in the step, and the field stays usable (FR-066)", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await story.propose({ outcome: "network_failure" });
+    expect(panelText()).toContain("The grid proposal could not be fetched. Enter the number of columns yourself.");
+    await typeColumns(user, "40");
+    expect(overlayCell()).toBe(70);
+  });
+
+  it("that the backend does not have is said with its reason", async () => {
+    const story = await withMapOf(2800, 2100);
+    await story.propose({ outcome: "ok", body: { available: false, reason: "The image is too dark." } });
+    expect(panelText()).toContain("No proposal available. Enter the number of columns yourself.");
+    expect(panelText()).toContain("The image is too dark.");
+  });
+});
+
+describe("US2, acceptance 2: a number of columns that fills the image", () => {
+  it("2800 by 2100 at 40: 30 rows, cells of 70 pixels, an exact fit, and 40 by 30 cells on the map", async () => {
+    const user = userEvent.setup();
+    await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    expect(panelText()).toContain("Rows30");
+    expect(panelText()).toContain("Cell size70 px");
+    expect(panelText()).toContain("This grid fills the image exactly. No cropping is needed.");
+    expect(overlayCell()).toBe(70);
+    expect(overlayArea()).toEqual([40 * 70, 30 * 70]);
+    expect(textOf(mapDetails())).toContain("40 × 30 cells · 70 px");
+  });
+
+  it("the overlay follows the field on every change, for every usable value (FR-029)", async () => {
+    const user = userEvent.setup();
+    await withMapOf(2800, 2100);
+    await user.type(columnsField(), "4");
+    expect(overlayCell()).toBe(700);
+    await user.type(columnsField(), "0");
+    expect(overlayCell()).toBe(70);
+    await user.type(columnsField(), "{Backspace}");
+    expect(overlayCell()).toBe(700);
+    await user.type(columnsField(), "{Backspace}");
+    expect(overlayCell()).toBeNull();
+    expect(textOf(mapDetails())).not.toContain("cells");
+  });
+
+  it("the Grid switch of the header hides the overlay and shows it again, by keyboard", async () => {
+    const user = userEvent.setup();
+    await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    const control = within(mapDetails()).getByRole("switch", { name: "Grid" }) as HTMLInputElement;
+    expect(control.checked).toBe(true);
+    control.focus();
+    await user.keyboard(" ");
+    expect(control.checked).toBe(false);
+    expect(overlayCell()).toBeNull();
+    // The header still states the grid: only the drawing is hidden.
+    expect(textOf(mapDetails())).toContain("40 × 30 cells · 70 px");
+    await user.keyboard(" ");
+    expect(overlayCell()).toBe(70);
+  });
+});
+
+describe("US2, acceptance 3: the pairs that fill the image exactly", () => {
+  it("2800 by 2100: 40 by 30 and 28 by 21 are offered, and choosing one sets the field", async () => {
+    const user = userEvent.setup();
+    await withMapOf(2800, 2100);
+    await typeColumns(user, "35");
+    expect(within(panel()).getByRole("button", { name: "40 × 30" })).not.toBeNull();
+    await user.click(within(panel()).getByRole("button", { name: "28 × 21" }));
+    expect(columnsField().value).toBe("28");
+    expect(overlayCell()).toBe(100);
+    expect(panelText()).toContain("Rows21");
+    await user.click(within(panel()).getByRole("button", { name: "40 × 30" }));
+    expect(columnsField().value).toBe("40");
+    expect(overlayCell()).toBe(70);
+  });
+});
+
+describe("US2, acceptance 4 and 5: a crop is offered", () => {
+  it("2000 by 1500 at 30: cells of 66 pixels, 22 rows, and the crop in exact words", async () => {
+    const user = userEvent.setup();
+    await withMapOf(2000, 1500);
+    await typeColumns(user, "30");
+    expect(panelText()).toContain("Rows22");
+    expect(panelText()).toContain("Cell size66 px");
+    expect(panelText()).toContain("20 pixels from the right edge and 48 pixels from the bottom edge");
+    // The whole original is still shown, with the grid over the part that would be kept.
+    expect(viewBox()).toBe("0 0 2000 1500");
+    expect(overlayArea()).toEqual([1980, 1452]);
+    expect(textOf(mapDetails())).toContain("2,000 × 1,500 px·30 × 22 cells · 66 px");
+  });
+
+  it("without the consent the grid cannot be confirmed, and the image is not cropped", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2000, 1500);
+    await typeColumns(user, "30");
+    const consent = within(panel()).getByRole("checkbox", { name: "Crop the image to fit this grid" });
+    expect(consent).toHaveProperty("checked", false);
+    expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+    expect(describedBy(confirmButton())).toContain("Tick the box above to accept the crop first.");
+    await user.click(confirmButton());
+    expect(story.confirmations).toEqual([]);
+    expect(story.controller.getState().workspace.grid).toBeNull();
+    expect(viewBox()).toBe("0 0 2000 1500");
+    expect(stepText(2)).toBe("2Grid (current) 30 × 22 · 66 px · not confirmed");
+  });
+});
+
+describe("US2, acceptance 6: a consented crop is confirmed", () => {
+  async function cropConfirmed(user: ReturnType<typeof userEvent.setup>): Promise<Story> {
+    const story = await withMapOf(2000, 1500);
+    await typeColumns(user, "30");
+    await user.click(within(panel()).getByRole("checkbox", { name: "Crop the image to fit this grid" }));
+    await user.click(confirmButton());
+    expect(story.confirmations).toEqual([
+      { mapId: "map-of-crypt.png", confirmation: { columns: 30, crop_consent: true } },
+    ]);
+    // Awaited, and shown as such (FR-065).
+    expect(confirmButton().getAttribute("aria-busy")).toBe("true");
+    await story.answerGrid({ outcome: "ok", body: gridOf(2000, 1500, 30) });
+    return story;
+  }
+
+  it("the map is redrawn at the cropped size, from the user's own image", async () => {
+    const story = await cropConfirmed(userEvent.setup());
+    expect(viewBox()).toBe("0 0 1980 1452");
+    const image = drawing("crypt.png").querySelector("image");
+    expect(image?.getAttribute("href")).toBe("blob:story-1");
+    expect(image?.getAttribute("width")).toBe("2000");
+    expect(image?.getAttribute("height")).toBe("1500");
+    // The grid covers what is shown, and no strip is marked as going any more.
+    expect(overlayCell()).toBe(66);
+    expect(overlayArea()).toEqual([1980, 1452]);
+    expect(drawing("crypt.png").querySelectorAll("pattern")).toHaveLength(1);
+    // The file is the one the user gave, and its address was not given up.
+    expect(story.controller.getState().workspace.map?.file).toBe(story.sent[0]);
+    expect(story.sent).toHaveLength(1);
+    expect(story.revoked).toEqual([]);
+  });
+
+  it("the header shows the cropped size, and the step is done and says confirmed", async () => {
+    await cropConfirmed(userEvent.setup());
+    expect(textOf(mapDetails())).toContain("crypt.png·1,980 × 1,452 px·30 × 22 cells · 66 px");
+    expect(textOf(mapDetails())).not.toContain("2,000");
+    expect(stepText(2)).toBe("2Grid (done) 30 × 22 · 66 px · confirmed");
+  });
+
+  it("step 3 opens, and focus goes to its header rather than being lost with the button", async () => {
+    await cropConfirmed(userEvent.setup());
+    expect(stepHeader(2).getAttribute("aria-expanded")).toBe("false");
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    expect(stepText(3)).toBe("3Model (current)");
+    expect(document.activeElement).toBe(stepHeader(3));
+  });
+
+  it("the step, opened again, states the confirmed grid and the cropped size", async () => {
+    const user = userEvent.setup();
+    await cropConfirmed(user);
+    await user.click(stepHeader(2));
+    expect(textOf(within(panel()).getByTestId("grid-confirmed"))).toContain(
+      "30 × 22 cells of 66 px. The image was cropped to 1,980 × 1,452 px; your file is not changed.",
+    );
+    expect(within(panel()).queryByRole("button", { name: "Confirm grid" })).toBeNull();
+  });
+
+  it("a second confirmation is calculated from the original, never from the cropped image (FR-027)", async () => {
+    const user = userEvent.setup();
+    const story = await cropConfirmed(user);
+    await user.click(stepHeader(2));
+    // 40 columns: cells of 50 on the original's 2,000 pixels; of 49 on the cropped 1,980.
+    await typeColumns(user, "40");
+    expect(story.controller.getState().workspace.grid).toBeNull();
+    expect(viewBox()).toBe("0 0 2000 1500");
+    expect(textOf(mapDetails())).toContain("2,000 × 1,500 px·40 × 30 cells · 50 px");
+    expect(panelText()).toContain("Rows30");
+    expect(panelText()).toContain("Cell size50 px");
+    expect(panelText()).toContain("This grid fills the image exactly.");
+    expect(stepText(2)).toBe("2Grid (current) 40 × 30 · 50 px · not confirmed");
+
+    await user.click(confirmButton());
+    expect(story.confirmations.at(-1)).toEqual({
+      mapId: "map-of-crypt.png",
+      confirmation: { columns: 40, crop_consent: false },
+    });
+    await story.answerGrid({ outcome: "ok", body: gridOf(2000, 1500, 40) });
+    expect(viewBox()).toBe("0 0 2000 1500");
+    expect(textOf(mapDetails())).toContain("2,000 × 1,500 px·40 × 30 cells · 50 px");
+    expect(stepText(2)).toBe("2Grid (done) 40 × 30 · 50 px · confirmed");
+  });
+});
+
+describe("US2, acceptance 7: a number of columns that would crop too much", () => {
+  it("1000 by 800 at 60: refused with the reason, 58 offered in one click, and not confirmable", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(1000, 800);
+    await typeColumns(user, "60");
+    expect(panelText()).toContain("This number of columns would cut a whole cell or more off an edge of the image.");
+    expect(panelText()).toContain("The nearest that fits is 58 columns.");
+    expect(overlayCell()).toBeNull();
+    expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+    await user.click(confirmButton());
+    expect(story.confirmations).toEqual([]);
+
+    await user.click(within(panel()).getByRole("button", { name: "Use 58" }));
+    expect(columnsField().value).toBe("58");
+    expect(overlayCell()).toBe(17);
+    expect(within(panel()).queryByRole("button", { name: "Use 58" })).toBeNull();
+  });
+
+  it("a refusal by the backend is shown under the field, and its Use N sets the field (FR-066)", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    await user.click(confirmButton());
+    await story.answerGrid({
+      outcome: "problem",
+      problem: { kind: "crop_too_large", message: "Written by the backend.", nearest_columns: 28 },
+    });
+    expect(describedBy(columnsField())).toContain("The nearest that fits is 28 columns.");
+    expect(story.controller.getState().workspace.grid).toBeNull();
+    expect(stepHeader(2).getAttribute("aria-expanded")).toBe("true");
+
+    await user.click(within(panel()).getByRole("button", { name: "Use 28" }));
+    expect(columnsField().value).toBe("28");
+    // The next change takes the refusal away.
+    expect(describedBy(columnsField())).not.toContain("The nearest that fits");
+    expect(within(panel()).queryByRole("button", { name: "Use 28" })).toBeNull();
+  });
+
+  it("no answer from the backend is said under the field, and confirming again works", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "network_failure" });
+    expect(describedBy(columnsField())).toContain(gridNotConfirmedProblem().message);
+    expect(columnsField().value).toBe("40");
+    expect(drawing("crypt.png")).not.toBeNull();
+
+    await user.click(confirmButton());
+    expect(story.confirmations).toHaveLength(2);
+    await story.answerGrid({ outcome: "ok", body: gridOf(2800, 2100, 40) });
+    expect(stepText(2)).toBe("2Grid (done) 40 × 30 · 70 px · confirmed");
+  });
+});
+
+describe("US2, acceptance 8: the user's value comes before the proposal", () => {
+  it("typed 35 against a proposal of 40: 35 is confirmed, and the proposal never replaces it", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await story.propose(proposal(40));
+    await typeColumns(user, "35");
+    await user.click(within(panel()).getByRole("checkbox", { name: "Crop the image to fit this grid" }));
+    await user.click(confirmButton());
+    expect(story.confirmations).toEqual([
+      { mapId: "map-of-crypt.png", confirmation: { columns: 35, crop_consent: true } },
+    ]);
+    await story.answerGrid({ outcome: "ok", body: gridOf(2800, 2100, 35) });
+    expect(story.controller.getState().workspace.grid?.columns).toBe(35);
+    expect(story.controller.getState().workspace.columnsInput).toBe("35");
+    expect(stepText(2)).toBe("2Grid (done) 35 × 26 · 80 px · confirmed");
+  });
+
+  it("a proposal that arrives after the user typed does not replace the text", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "35");
+    await story.propose(proposal(40));
+    expect(columnsField().value).toBe("35");
+    expect(panelText()).toContain("Detected");
+    expect(overlayCell()).toBe(80);
+  });
+});
+
+describe("US2, acceptance 9: no trace before the grid is confirmed", () => {
+  // The Model step and its Start trace button are built by a later task; what the screen
+  // has of this case today is the state the button will read, and the step's number.
+  it("with the grid not confirmed, Start trace is unavailable for that reason, and step 3 is not reached", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    expect(startTraceAvailability(story.controller.getState().workspace, false)).toEqual({
+      available: false,
+      reason: "grid_not_confirmed",
+    });
+    expect(stepText(3)).toBe("3Model (not reached)");
+
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "ok", body: gridOf(2800, 2100, 40) });
+    expect(startTraceAvailability(story.controller.getState().workspace, false)).not.toEqual({
+      available: false,
+      reason: "grid_not_confirmed",
+    });
+  });
+});
+
+describe("US2, acceptance 10: changing a confirmed grid", () => {
+  async function confirmedWithResult(user: ReturnType<typeof userEvent.setup>): Promise<Story> {
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "ok", body: gridOf(2800, 2100, 40) });
+    story.trace([traceStarted, ...traceResult]);
+    await user.click(stepHeader(2));
+    return story;
+  }
+
+  it("with a result not downloaded it asks first; refused, the field and the grid are as they were", async () => {
+    const user = userEvent.setup();
+    const story = await confirmedWithResult(user);
+    await user.type(columnsField(), "0");
+    expect(dialog().hasAttribute("open")).toBe(true);
+    expect(textOf(dialog())).toContain("Change the grid?");
+    expect(columnsField().value).toBe("40");
+    await user.click(within(dialog()).getByRole("button", { name: "Keep this grid", hidden: true }));
+    expect(columnsField().value).toBe("40");
+    expect(stepText(2)).toBe("2Grid (done) 40 × 30 · 70 px · confirmed");
+    expect(story.controller.getState().trace.status).toBe("completed");
+  });
+
+  it("confirmed, the grid is unconfirmed with the new text, and the trace is cleared", async () => {
+    const user = userEvent.setup();
+    const story = await confirmedWithResult(user);
+    await user.type(columnsField(), "0");
+    await user.click(within(dialog()).getByRole("button", { name: "Change the grid", hidden: true }));
+    expect(columnsField().value).toBe("400");
+    expect(story.controller.getState().workspace.grid).toBeNull();
+    expect(story.controller.getState().trace).toEqual(idleTrace);
+  });
+});
+
+describe("US2, acceptance 11: a value that is not a whole number in the permitted range", () => {
+  it.each(["0", "201", "2.5", "abc", "-3"])("“%s” is refused with the permitted range, and cannot be confirmed", async (text) => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, text);
+    expect(panelText()).toContain("Enter a whole number of columns from 1 to 200.");
+    expect(overlayCell()).toBeNull();
+    expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+    await user.click(confirmButton());
+    expect(story.confirmations).toEqual([]);
+  });
+});
+
+describe("US2: while a trace is running (FR-034)", () => {
+  it("nothing of the grid can be changed, and the step says why", async () => {
+    const user = userEvent.setup();
+    const story = await withMapOf(2800, 2100);
+    await typeColumns(user, "40");
+    await user.click(confirmButton());
+    await story.answerGrid({ outcome: "ok", body: gridOf(2800, 2100, 40) });
+    story.trace([traceStarted]);
+    await user.click(stepHeader(2));
+    expect(describedBy(columnsField())).toContain(gridLockedMessage());
+    await user.type(columnsField(), "0");
+    expect(columnsField().value).toBe("40");
+    expect(story.controller.getState().workspace.grid?.columns).toBe(40);
+    // The overlay can still be hidden.
+    const control = within(mapDetails()).getByRole("switch", { name: "Grid" }) as HTMLInputElement;
+    await user.click(control);
+    expect(overlayCell()).toBeNull();
   });
 });
