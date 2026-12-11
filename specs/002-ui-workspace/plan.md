@@ -365,7 +365,8 @@ validator before dispatching it, and applies events once per animation frame.
 | Trace failed, capped, connection lost | Status area | Start trace, or download what there is |
 | Cancel not accepted (no answer, or a refusal) | Beside the Cancel trace button; the trace runs on | Cancel again |
 | Download failed | Export step | Download again |
-| The backend no longer has the map or the trace (`map_not_found`, `trace_not_found`) | Where the request was made: under the columns field, beside the Start or Cancel button, in the Export step | "Load the map again", one button: it sends the file the screen still holds. A cancel refused this way also ends the trace on the screen as "connection lost" |
+| The backend no longer has the map (`map_not_found`) | Where the request was made: under the columns field, beside the Start trace button, in the Export step | "Load the map again", one button: it sends the file the screen still holds. It does not ask first, even with a result that was not downloaded: the backend can no longer give that result |
+| The backend no longer has the trace (`trace_not_found`) | Where the request was made. A cancel refused this way also ends the trace on the screen as "connection lost" | Start trace. The map reload is offered only if that then reports `map_not_found` |
 
 **Layout.** At or above the switch width the panel is fixed on the right. Below it the panel
 is a drawer over the map, opened from a button in the top bar; it opens by itself when a

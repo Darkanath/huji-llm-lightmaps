@@ -247,13 +247,15 @@ export function Workspace({ controller }: WorkspaceProps) {
     void controller.retrySettings();
   };
 
-  /**
-   * A file from any of the three places, or the file the screen already holds, sent once
-   * more when the backend no longer has the map. What was said about the last drop is over.
-   */
+  /** A file from any of the three places. What was said about the last drop is over. */
   const loadMap = (file: File) => {
     setInvalidDrop(null);
     void controller.loadMap(file);
+  };
+  /** The file the screen already holds, sent once more: the backend no longer has the map. */
+  const loadMapAgain = () => {
+    setInvalidDrop(null);
+    void controller.loadMapAgain();
   };
 
   // The one sentence the Map step and the map area both give (FR-019).
@@ -415,7 +417,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     onColumnsChange={controller.setColumns}
                     onCropConsentChange={controller.setCropConsent}
                     onConfirm={() => void controller.confirmGrid()}
-                    onLoadMapAgain={() => loadMap(map.file)}
+                    onLoadMapAgain={loadMapAgain}
                     lockedReason={running ? gridLockedMessage() : undefined}
                   />
                 ) : step === 3 && settings.status === "loaded" && map !== null ? (
@@ -432,7 +434,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     onShowToolCallsChange={controller.setShowToolCalls}
                     onStart={() => void controller.startTrace()}
                     onCancel={() => void controller.cancelTrace()}
-                    onLoadMapAgain={() => loadMap(map.file)}
+                    onLoadMapAgain={loadMapAgain}
                   />
                 ) : step === 4 && settings.status === "loaded" && map !== null ? (
                   <ExportStep
@@ -444,7 +446,7 @@ export function Workspace({ controller }: WorkspaceProps) {
                     downloaded={workspace.downloaded}
                     onDownload={() => void controller.download()}
                     onTraceAgain={() => controller.openStep(3)}
-                    onLoadMapAgain={() => loadMap(map.file)}
+                    onLoadMapAgain={loadMapAgain}
                   />
                 ) : null}
               </AccordionStep>

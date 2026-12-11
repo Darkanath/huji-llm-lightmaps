@@ -388,10 +388,10 @@ describe("ModelStep", () => {
     });
   });
 
-  describe("when the backend no longer has the map or the trace (plan.md, \"Failures\")", () => {
+  describe("when the backend no longer has the map (plan.md, \"Failures\")", () => {
     const again = (): HTMLElement | null => screen.queryByRole("button", { name: loadMapAgainLabel() });
 
-    it.each(["map_not_found", "trace_not_found"])(
+    it.each(["map_not_found"])(
       "a start refused with %s offers to load the map again, in the refusal itself",
       async (kind) => {
         const { user, onLoadMapAgain, onStart } = setup({
@@ -416,16 +416,22 @@ describe("ModelStep", () => {
       expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
     });
 
-    it("a cancel refused because the trace is gone offers it too, once the trace is over", async () => {
+    it("a cancel refused because the trace is gone offers only a new trace, once the trace is over", () => {
       const lost: Problem = { kind: "trace_not_found", message: "Gone." };
-      const { user, onLoadMapAgain } = setup({ running: false, cancelProblem: lost, selectedModelId: "sh-swift" });
+      setup({ running: false, cancelProblem: lost, selectedModelId: "sh-swift" });
       const alert = screen.getByRole("alert");
       expect(alert.textContent).toContain(traceNotCancelledTitle());
       expect(alert.textContent).toContain(problemMessage(lost));
-      await user.click(again() as HTMLElement);
-      expect(onLoadMapAgain).toHaveBeenCalledTimes(1);
-      // Start trace is there as well: the retry that needs no other map.
+      expect(alert.textContent).toContain("Start a new trace");
+      // The map is still there: Start trace is the recovery, and no other map is offered.
+      expect(again()).toBeNull();
       expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("a start refused because the trace is gone offers no other map either", () => {
+      setup({ selectedModelId: "sh-swift", startProblem: { kind: "trace_not_found", message: "Gone." } });
+      expect(screen.getByRole("alert")).not.toBeNull();
+      expect(again()).toBeNull();
     });
 
     it.each(["provider_key_missing", "grid_not_confirmed", "trace_running", "something_new"])(

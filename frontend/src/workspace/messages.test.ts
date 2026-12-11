@@ -46,6 +46,7 @@ import {
   itemIgnoredMessage,
   loadMapAgainLabel,
   mapMustBeLoadedAgain,
+  traceIsGone,
   modelsLockedMessage,
   phasePositionMessage,
   showToolCallsLabel,
@@ -664,9 +665,10 @@ describe("the export (FR-054 to FR-059)", () => {
     expect(exportSummaryMessage("incomplete", false)).toBe(exportIncompleteTitle());
   });
 
-  it("knows the two refusals after which the map must be loaded again (plan.md, \"Failures\")", () => {
+  it("knows the one refusal after which the map must be loaded again (plan.md, \"Failures\")", () => {
     expect(mapMustBeLoadedAgain({ kind: "map_not_found", message: "m" })).toBe(true);
-    expect(mapMustBeLoadedAgain({ kind: "trace_not_found", message: "m" })).toBe(true);
+    // Only the trace is missing: a new trace is the recovery, not another map.
+    expect(mapMustBeLoadedAgain({ kind: "trace_not_found", message: "m" })).toBe(false);
     for (const kind of ["trace_running", "internal_error", "export_unavailable", "grid_not_confirmed", "something_new"]) {
       expect(mapMustBeLoadedAgain({ kind, message: "m" })).toBe(false);
     }
@@ -674,13 +676,21 @@ describe("the export (FR-054 to FR-059)", () => {
     expect(mapMustBeLoadedAgain(traceNotStartedProblem())).toBe(false);
   });
 
-  it("names the recovery in both refusals, in the words of its button", () => {
+  it("knows the refusal that says the backend no longer has the trace", () => {
+    expect(traceIsGone({ kind: "trace_not_found", message: "m" })).toBe(true);
+    for (const kind of ["map_not_found", "trace_running", "internal_error", "something_new"]) {
+      expect(traceIsGone({ kind, message: "m" })).toBe(false);
+    }
+    expect(traceIsGone(traceNotCancelledProblem())).toBe(false);
+  });
+
+  it("names the recovery of each refusal: the map again for a lost map, a new trace for a lost trace", () => {
     expect(loadMapAgainLabel()).toBe("Load the map again");
     expect(problemMessage({ kind: "map_not_found", message: "m" })).toBe(
       "The backend no longer has this map. Load the map again.",
     );
     expect(problemMessage({ kind: "trace_not_found", message: "m" })).toBe(
-      "The backend no longer has this trace. Start a new trace; if that is refused too, load the map again.",
+      "The backend no longer has this trace. Start a new trace.",
     );
   });
 

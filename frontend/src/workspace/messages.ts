@@ -107,8 +107,7 @@ const builders = {
   // Several requests.
   trace_running: () => "A trace is running. Wait for it to end, or cancel it.",
   map_not_found: () => "The backend no longer has this map. Load the map again.",
-  trace_not_found: () =>
-    "The backend no longer has this trace. Start a new trace; if that is refused too, load the map again.",
+  trace_not_found: () => "The backend no longer has this trace. Start a new trace.",
   invalid_request: () =>
     "The backend did not accept the request as it was sent. Reload the page and try again.",
   internal_error: () => "Something went wrong in the backend. Try again.",
@@ -134,12 +133,21 @@ export function problemMessage(problem: Problem, context: MessageContext = {}): 
 }
 
 /**
- * Whether the refusal says that the backend no longer has what the screen is working on:
- * the map, or the trace on it. The place that shows such a refusal offers to load the map
- * again (plan.md, "Failures"): the screen still holds the file, and the backend does not.
+ * Whether the refusal says that the backend no longer has the map. The place that shows
+ * such a refusal offers to load the map again (plan.md, "Failures"): the screen still holds
+ * the file, and the backend does not. A trace that is missing is not this: the map may
+ * well be there, and a new trace is its recovery.
  */
 export function mapMustBeLoadedAgain(problem: Problem): boolean {
-  return problem.kind === "map_not_found" || problem.kind === "trace_not_found";
+  return problem.kind === "map_not_found";
+}
+
+/**
+ * Whether the refusal says that the backend no longer has the trace. Nothing more will come
+ * of such a trace, so the screen ends it too.
+ */
+export function traceIsGone(problem: Problem): boolean {
+  return problem.kind === "trace_not_found";
 }
 
 /** The button of that recovery: it sends the file the screen holds once more. */

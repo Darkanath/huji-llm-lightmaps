@@ -117,6 +117,7 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     retrySettings: vi.fn<Controller["retrySettings"]>(() => Promise.resolve()),
     setTheme: vi.fn<Controller["setTheme"]>(),
     loadMap: () => Promise.resolve(),
+    loadMapAgain: () => Promise.resolve(),
     answerConfirmation: () => Promise.resolve(),
     setColumns: () => undefined,
     setCropConsent: () => undefined,
@@ -2323,7 +2324,7 @@ describe("US5: a cancel that fails", () => {
     expect(cancelButton().getAttribute("aria-busy")).toBe("true");
   });
 
-  it("because the backend no longer has the trace ends the trace, and offers to load the map again", async () => {
+  it("because the backend no longer has the trace ends the trace, and offers only a new trace; the map again once that says the map is gone", async () => {
     const { story, user } = await tracing();
     story.events(recordedEvents.slice(0, 3));
     story.answerCancelsWith({ outcome: "problem", problem: { kind: "trace_not_found", message: "Gone." } });
@@ -2332,7 +2333,12 @@ describe("US5: a cancel that fails", () => {
     expect(textOf(liveStatus())).toContain(connectionLostMessage());
     expect(textOf(within(panel()).getByRole("alert"))).toContain(traceNotCancelledTitle());
     expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    expect(queryLoadAgain()).toBeNull();
 
+    // Nothing was placed, so the new trace is asked for at once. The map is gone as well.
+    await user.click(startButton());
+    await story.answerStart({ outcome: "problem", problem: MAP_GONE });
+    expect(textOf(within(panel()).getByRole("alert"))).toContain(problemMessage(MAP_GONE));
     await user.click(loadAgainButton());
     expect(story.sent).toHaveLength(2);
     expect(story.sent[1]).toBe(story.sent[0]);
@@ -2375,7 +2381,7 @@ describe("US5: the backend no longer has the map (plan.md, \"Failures\")", () =>
     expect(story.sent[1]).toBe(story.sent[0]);
   });
 
-  it("at the download: said in the Export step; loading again asks first, the result being lost with it", async () => {
+  it("at the download: said in the Export step; loading again does not ask, the result being out of reach already", async () => {
     const { story, user } = await traced();
     await user.click(downloadButton());
     await story.answerExport({ outcome: "problem", problem: MAP_GONE });
@@ -2384,9 +2390,27 @@ describe("US5: the backend no longer has the map (plan.md, \"Failures\")", () =>
     expect(drawn()).toBe(4);
 
     await user.click(within(alert).getByRole("button", { name: loadMapAgainLabel() }));
-    expect(dialog().hasAttribute("open")).toBe(true);
-    expect(story.sent).toHaveLength(1);
-    await user.click(within(dialog()).getByRole("button", { name: "Replace the map" }));
+    // One action: the file is sent at once, and nothing is asked.
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(story.sent).toHaveLength(2);
+    expect(story.sent[1]).toBe(story.sent[0]);
+    await story.accept();
+    expect(drawn()).toBe(0);
+    expect(stepHeader(2).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("after a stopped trace with geometry: the start refused with the map gone, and the map loaded again with no question", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 5));
+    act(() => story.streams.at(-1)?.handlers.onLost());
+    story.events([]);
+    expect(drawn()).toBe(1);
+
+    await user.click(startButton());
+    await user.click(within(dialog()).getByRole("button", { name: "Start a new trace" }));
+    await story.answerStart({ outcome: "problem", problem: MAP_GONE });
+    await user.click(loadAgainButton());
+    expect(document.querySelector("dialog[open]")).toBeNull();
     expect(story.sent).toHaveLength(2);
     expect(story.sent[1]).toBe(story.sent[0]);
   });

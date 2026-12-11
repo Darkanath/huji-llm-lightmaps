@@ -93,7 +93,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `layers` | grid shown, geometry shown | The two switches of the map header |
 | `view` | zoom and centre | Reset to fit when the map or the working size changes |
 | `downloaded` | boolean | True after a download succeeded since the last trace ended |
-| `download` | idle, in progress, failed (reason, and whether the map must be loaded again) | The second is set when the refusal is `map_not_found` or `trace_not_found`: the same download cannot succeed |
+| `download` | idle, in progress, failed (reason, and whether the map must be loaded again) | The second is set when the refusal is `map_not_found`: the same download cannot succeed |
 | `pendingConfirmation` | none, or the action awaiting an answer | Replace map, change grid, start trace |
 
 **Derived, never stored**:

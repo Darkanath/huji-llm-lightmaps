@@ -61,6 +61,7 @@ import {
   downloadNotSavedMessage,
   gridNotConfirmedProblem,
   mapMustBeLoadedAgain,
+  traceIsGone,
   mapNotSentProblem,
   problemMessage,
   traceNotCancelledProblem,
@@ -156,6 +157,14 @@ export interface Controller {
    * sent; it never rejects.
    */
   loadMap(file: File): Promise<void>;
+  /**
+   * Sends the file of the map the screen holds once more, for when the backend has
+   * reported that it no longer has the map (`map_not_found`). It does not ask first, even
+   * with a result that is not downloaded: the backend can no longer give that result, so
+   * nothing is left to lose. It sends nothing with no map, while a trace is running
+   * (FR-019) or while a file is being sent. The promise ends as `loadMap`'s does.
+   */
+  loadMapAgain(): Promise<void>;
   /**
    * The user's answer to the pending confirmation: carries the action out, or drops it.
    * Does nothing when none is pending. The promise ends when the action has.
@@ -823,7 +832,7 @@ export function createController(dependencies: ControllerDependencies = {}): Con
 
     const problem = result.outcome === "problem" ? result.problem : traceNotCancelledProblem();
     const refused: WorkspaceAction = { type: "trace_cancel_refused", problem };
-    if (mapMustBeLoadedAgain(problem)) {
+    if (traceIsGone(problem)) {
       // The backend has no such trace, so nothing more will come of it: it is over here
       // too, as a lost connection, with everything received kept. Nothing stays locked.
       closeStream();
@@ -870,6 +879,12 @@ export function createController(dependencies: ControllerDependencies = {}): Con
         return Promise.resolve();
       }
       return sendMap(file);
+    },
+
+    loadMapAgain() {
+      const { map } = state.workspace;
+      if (map === null || !mapCanBeSent()) return Promise.resolve();
+      return sendMap(map.file);
     },
 
     answerConfirmation(confirmed) {

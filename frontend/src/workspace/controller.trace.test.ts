@@ -786,7 +786,7 @@ describe("a cancel that fails (FR-066)", () => {
     expect(trace.walls).toHaveLength(1);
     expect(trace.feed).toHaveLength(2);
     expect(stream.closed).toBe(true);
-    // Held for the Model step, which offers to load the map again.
+    // Held for the Model step. Start trace is the recovery: the map is still there.
     expect(workspace.traceCancel).toEqual({ status: "refused", problem: lost });
     // Nothing is stuck: no trace is running, so the map can be loaded and a trace started.
     expect(startTraceAvailability(workspace, false)).toEqual({ available: true });
@@ -825,9 +825,63 @@ describe("recovering with no reload (FR-066)", () => {
     expect(trace.status === "running" && trace.feed).toEqual([]);
   });
 
-  it.each(["map_not_found", "trace_not_found"])(
-    "after a start refused with %s, loading the map again sends the file the screen holds and clears the refusal",
-    async (kind) => {
+  it("loading the map again sends nothing when no map is held", async () => {
+    const backend = fakeBackend();
+    const controller = createController({
+      client: backend.client,
+      storage: null,
+      document: { documentElement: { setAttribute: () => {}, removeAttribute: () => {}, offsetWidth: 0 } },
+      objectUrls: { createObjectURL: () => "blob:map", revokeObjectURL: () => {} },
+    });
+    const started = controller.start();
+    backend.settingsAnswer.resolve({ outcome: "ok", body: settings });
+    await started;
+    await controller.loadMapAgain();
+    expect(backend.mapAnswers).toEqual([]);
+  });
+
+  it("loading the map again sends nothing while a trace is running (FR-019)", async () => {
+    const context = await prepared();
+    await running(context);
+    await context.controller.loadMapAgain();
+    expect(context.backend.mapAnswers).toHaveLength(1);
+  });
+
+  it("loading the map again does not ask first, even over a result that was not downloaded: the backend cannot give it any more", async () => {
+    const context = await prepared();
+    await played(context, "completed");
+    const before = context.controller.getState();
+    expect(before.trace.status).toBe("completed");
+    expect(before.workspace.downloaded).toBe(false);
+    const held = before.workspace.map?.file;
+
+    const loading = context.controller.loadMapAgain();
+    expect(context.controller.getState().workspace.pendingConfirmation).toBeNull();
+    expect(context.backend.mapAnswers).toHaveLength(2);
+    context.backend.mapAnswers[1]?.resolve({ outcome: "ok", body: { ...details, map_id: "map-2" } });
+    await loading;
+
+    const { workspace, trace } = context.controller.getState();
+    expect(workspace.map?.details.map_id).toBe("map-2");
+    expect(workspace.map?.file).toBe(held);
+    expect(trace.status).toBe("idle");
+    // Choosing a file is another matter: that still asks (FR-018). Here nothing is left to lose.
+    expect(workspace.pendingConfirmation).toBeNull();
+  });
+
+  it("a file the user chooses over a result that was not downloaded still asks first (FR-018)", async () => {
+    const context = await prepared();
+    await played(context, "completed");
+    const held = context.controller.getState().workspace.map?.file;
+    if (held === undefined) throw new Error("no map is held");
+    await context.controller.loadMap(held);
+    expect(context.controller.getState().workspace.pendingConfirmation).toEqual({ action: "replace_map", file: held });
+    expect(context.backend.mapAnswers).toHaveLength(1);
+  });
+
+  it("after a start refused with map_not_found, loading the map again sends the file the screen holds and clears the refusal",
+    async () => {
+      const kind = "map_not_found";
       const context = await prepared();
       const problem: Problem = { kind, message: "Gone." };
       const asked = context.controller.startTrace();
@@ -837,8 +891,7 @@ describe("recovering with no reload (FR-066)", () => {
       expect(mapMustBeLoadedAgain(problem)).toBe(true);
 
       const held = context.controller.getState().workspace.map?.file;
-      if (held === undefined) throw new Error("no map is held");
-      const loading = context.controller.loadMap(held);
+      const loading = context.controller.loadMapAgain();
       expect(context.backend.mapAnswers).toHaveLength(2);
       context.backend.mapAnswers[1]?.resolve({ outcome: "ok", body: { ...details, map_id: "map-2" } });
       await loading;
