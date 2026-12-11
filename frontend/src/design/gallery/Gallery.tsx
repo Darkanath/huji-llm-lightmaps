@@ -207,6 +207,11 @@ function Buttons() {
             {PlusIcon}
           </Button>
         </Specimen>
+        <Specimen caption="icon only, unavailable, the reason out of sight">
+          <Button iconOnly aria-label="Larger" disabledReason="As large as it goes." reasonHidden onClick={count}>
+            {PlusIcon}
+          </Button>
+        </Specimen>
         <Specimen caption="icon only, busy">
           <Button iconOnly busy aria-label="Larger, working">
             {PlusIcon}

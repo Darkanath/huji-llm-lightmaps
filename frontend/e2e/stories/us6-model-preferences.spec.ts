@@ -25,6 +25,7 @@ import {
   panel,
   providerIndicators,
   settingsDuring,
+  showPanel,
   stepHeader,
   type GivenMap,
 } from "../support/workspace";
@@ -306,6 +307,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   await expect(statusArea(page).getByRole("listitem")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Model thinking" })).toHaveCount(0);
   await expect(page.locator('[data-layer="geometry"]')).toHaveCount(0);
+  await showPanel(page);
   await expect(stepHeader(page, "Map image")).toHaveAttribute("aria-expanded", "true");
   for (const title of ["Grid", "Model", "Export"]) {
     await expect(stepHeader(page, title)).toHaveAttribute("aria-disabled", "true");

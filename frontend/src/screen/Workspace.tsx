@@ -28,10 +28,11 @@ import {
 } from "../workspace/state";
 import { DropZone } from "./DropZone";
 import { useDrawerLayout } from "./layout";
-import { MapHeader } from "./MapHeader";
+import { MapHeader, type MapHeaderZoom } from "./MapHeader";
 import { GeometryLayer } from "./map/GeometryLayer";
 import { GridLayer } from "./map/GridLayer";
 import { MapView } from "./map/MapView";
+import { canZoomIn, canZoomOut, shownView, zoomedIn, zoomedOut, type Size } from "./map/view";
 import { StatusArea } from "./StatusArea";
 import { ExportStep, exportStepSummary } from "./steps/ExportStep";
 import { GridStep, gridStepSummary } from "./steps/GridStep";
@@ -49,10 +50,12 @@ import styles from "./Workspace.module.css";
  *
  * Below the layout's switch width the panel is a drawer over the map column, opened and
  * closed by a button of the top bar and closed by Escape (FR-095, FR-096). Whether it is
- * open is the controller's state, which also opens and closes it by itself. While it is
- * open the map column behind it takes no focus and no pointer; while it is closed the
- * panel takes none. Opened, it takes the focus on the header of the open step; closed, it
- * returns the focus to its button.
+ * open is the controller's state, which also opens and closes it by itself. The map column
+ * stays in view and in reach beneath it, since the grid is set while looking at the map;
+ * pressing the column or moving the focus into it closes the drawer, so the focus is never
+ * beneath it. Closed, the panel takes no focus and no pointer. Opened, the drawer takes
+ * the focus on the header of the open step; closed, it returns the focus to its button,
+ * unless the user has already put it somewhere else.
  */
 
 /** The four steps, in order, with their names (FR-002). */
@@ -237,8 +240,12 @@ export function Workspace({ controller }: WorkspaceProps) {
   /** The header of each step, by its number, for moving focus to the one that opened. */
   const stepHeaders = useRef(new Map<Step, HTMLButtonElement>());
   const [invalidDrop, setInvalidDrop] = useState<InvalidDrop | null>(null);
+  /** The size of the map area on the screen, as the map measures it; null until it has. */
+  const [mapAreaSize, setMapAreaSize] = useState<Size | null>(null);
   const panelId = useId();
   const drawerButton = useRef<HTMLButtonElement>(null);
+  const panelElement = useRef<HTMLElement>(null);
+  const mapColumn = useRef<HTMLElement>(null);
   const drawerLayout = useDrawerLayout();
   /** The drawer is on the screen: the layout has one, and the state says it is open. */
   const drawerShown = drawerLayout && workspace.drawerOpen;
@@ -258,14 +265,36 @@ export function Workspace({ controller }: WorkspaceProps) {
   }, [map, openStep]);
 
   // The drawer takes the focus when it opens and gives it to its button when it closes
-  // (FR-096), whoever opened or closed it. A change of layout moves nothing.
+  // (FR-096), whoever opened or closed it. Closed because the user went to the map column
+  // or the top bar, the focus is theirs and stays. A change of layout moves nothing.
   useEffect(() => {
     const was = drawerWasShown.current;
     drawerWasShown.current = drawerShown;
     if (!drawerLayout || was === drawerShown) return;
-    if (drawerShown) stepHeaders.current.get(openStep)?.focus();
-    else drawerButton.current?.focus();
+    if (drawerShown) {
+      // Not scrolled to: the drawer is still beyond the edge it slides in from, and the
+      // browser would move the whole screen sideways to bring the header into view.
+      stepHeaders.current.get(openStep)?.focus({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    const lost = active === null || active === document.body;
+    if (lost || panelElement.current?.contains(active) === true) drawerButton.current?.focus();
   }, [drawerLayout, drawerShown, openStep]);
+
+  // The map column was pressed, or took the focus: the open drawer gets out of its way.
+  // The column is not a control, so it is listened to here and given no handler of its own.
+  useEffect(() => {
+    const column = mapColumn.current;
+    if (!drawerShown || column === null) return;
+    const leave = () => controller.setDrawerOpen(false);
+    column.addEventListener("pointerdown", leave);
+    column.addEventListener("focusin", leave);
+    return () => {
+      column.removeEventListener("pointerdown", leave);
+      column.removeEventListener("focusin", leave);
+    };
+  }, [drawerShown, controller]);
 
   // Escape closes the open drawer (FR-096). One that answers a confirmation is the dialog's.
   useEffect(() => {
@@ -300,6 +329,41 @@ export function Workspace({ controller }: WorkspaceProps) {
   const overlay = shownGrid(workspace);
   const question = confirmationWords(workspace.pendingConfirmation);
 
+  // The zoom (FR-009). The image is the part of the map that is shown: the working size
+  // once a crop is confirmed. The largest zoom is the settings'; the limits for this image
+  // in this area are view.ts's, the same ones the map applies when it draws.
+  const shownImage: Size | null =
+    map === null
+      ? null
+      : {
+          width: grid?.working_width_px ?? map.details.width_px,
+          height: grid?.working_height_px ?? map.details.height_px,
+        };
+  const maxZoomPercent = settings.status === "loaded" ? settings.settings.max_zoom_percent : 0;
+  // No map, no area: the map that reported the size is gone.
+  const zoomArea = map === null ? null : mapAreaSize;
+  const shown = shownImage === null ? null : shownView(workspace.view, shownImage, zoomArea, maxZoomPercent);
+  const zoom: MapHeaderZoom | undefined =
+    shownImage === null
+      ? undefined
+      : {
+          percent: shown?.zoomPercent ?? null,
+          fitted: shown?.fitted ?? true,
+          canZoomIn: canZoomIn(shown, shownImage, zoomArea, maxZoomPercent),
+          canZoomOut: canZoomOut(shown),
+          onZoomIn: () => {
+            if (shown !== null && zoomArea !== null) {
+              controller.setView(zoomedIn(shown, shownImage, zoomArea, maxZoomPercent));
+            }
+          },
+          onZoomOut: () => {
+            if (shown !== null && zoomArea !== null) {
+              controller.setView(zoomedOut(shown, shownImage, zoomArea, maxZoomPercent));
+            }
+          },
+          onFit: () => controller.setView({ mode: "fit" }),
+        };
+
   return (
     <div className={styles.page} data-layout={drawerLayout ? "drawer" : "fixed"}>
       <TopBar
@@ -318,7 +382,7 @@ export function Workspace({ controller }: WorkspaceProps) {
         drawerButtonRef={drawerButton}
       />
       <div className={styles.columns}>
-        <main className={styles.main} inert={drawerShown}>
+        <main ref={mapColumn} className={styles.main}>
           <section className={styles.mapHeader} aria-labelledby="map-header-heading">
             <h2 id="map-header-heading" className="visually-hidden">
               Map details
@@ -331,12 +395,13 @@ export function Workspace({ controller }: WorkspaceProps) {
                 height={grid?.working_height_px ?? map.details.height_px}
                 grid={overlay}
                 gridShown={workspace.layers.grid}
-                onGridShownChange={(shown) => controller.setLayer("grid", shown)}
+                onGridShownChange={(gridShown) => controller.setLayer("grid", gridShown)}
+                zoom={zoom}
               >
                 <Switch
                   label="Traced geometry"
                   checked={workspace.layers.geometry}
-                  onChange={(shown) => controller.setLayer("geometry", shown)}
+                  onChange={(geometryShown) => controller.setLayer("geometry", geometryShown)}
                 />
               </MapHeader>
             )}
@@ -362,6 +427,10 @@ export function Workspace({ controller }: WorkspaceProps) {
                   onFile={loadMap}
                   onInvalidDrop={(problem, count) => setInvalidDrop({ problem, count })}
                   lockedReason={lockedReason}
+                  view={workspace.view}
+                  maxZoomPercent={maxZoomPercent}
+                  onViewChange={controller.setView}
+                  onAreaChange={setMapAreaSize}
                 >
                   <GridLayer grid={overlay} visible={workspace.layers.grid} />
                   {/* Above the grid. Items are in cells of the confirmed grid (FR-045). */}
@@ -403,18 +472,8 @@ export function Workspace({ controller }: WorkspaceProps) {
           </section>
         </main>
 
-        {/* Over the map column while the drawer is open: pressing it closes the drawer.
-            The keyboard's ways are the button and Escape. */}
-        {drawerShown ? (
-          <div
-            role="presentation"
-            className={styles.scrim}
-            data-drawer-scrim=""
-            onPointerDown={() => controller.setDrawerOpen(false)}
-          />
-        ) : null}
-
         <aside
+          ref={panelElement}
           id={panelId}
           className={styles.panel}
           aria-labelledby="panel-heading"

@@ -196,4 +196,39 @@ describe("Button", () => {
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it("disabled with a reason kept out of sight: the same, and the reason is not shown", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Button iconOnly aria-label="Closer" disabledReason="As close as it goes." reasonHidden onClick={onClick}>
+        <svg aria-hidden="true" />
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Closer" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.hasAttribute("disabled")).toBe(false);
+
+    const reason = screen.getByText("As close as it goes.");
+    expect(button.getAttribute("aria-describedby")).toBe(reason.id);
+    expect(reason.classList.contains("visually-hidden")).toBe(true);
+    expect(reason.classList.contains("unavailable-reason")).toBe(false);
+
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    await user.keyboard("{Enter}");
+    await user.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("a reason is shown unless it is asked out of sight, and none is made up", () => {
+    const { rerender } = render(<Button disabledReason="Not yet.">Go</Button>);
+    expect(screen.getByText("Not yet.").classList.contains("unavailable-reason")).toBe(true);
+    expect(screen.getByText("Not yet.").classList.contains("visually-hidden")).toBe(false);
+    rerender(<Button reasonHidden>Go</Button>);
+    const button = screen.getByRole("button", { name: "Go" });
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector(".visually-hidden")).toBeNull();
+  });
 });

@@ -14,8 +14,11 @@ import { Workspace } from "./Workspace";
 // `matchMedia`, which this file replaces with one it can turn. Whether the drawer is open
 // is the controller's state; the screen shows it and asks for changes.
 //
-// What only a browser can show (that the drawer slides over the map, that nothing behind it
-// takes focus, that the bar is one line) is in e2e/stories/us8-layout.spec.ts.
+// The drawer does not take the map column away: the Grid step is set while looking at the
+// map, so the column stays in view, undimmed and in reach, and using it closes the drawer.
+//
+// What only a browser can show (that the drawer slides over the map, that the focus is
+// never beneath it, that the bar is one line) is in e2e/stories/us8-layout.spec.ts.
 
 const TOKEN = "--layout-switch-width";
 
@@ -94,6 +97,7 @@ function fakeController(changes: Partial<WorkspaceState>, trace: TraceState = id
     download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
+    setView: () => undefined,
   };
 }
 
@@ -180,7 +184,7 @@ const queryDrawerButton = (): HTMLElement | null =>
   within(screen.getByRole("banner")).queryByRole("button", { name: "Steps" });
 const stepHeader = (title: string): HTMLElement =>
   within(panel()).getByRole("button", { name: new RegExp(title), hidden: true });
-const scrim = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-drawer-scrim]");
+const gridSwitch = (): HTMLElement => within(main()).getByRole("switch", { name: "Grid" });
 
 // ---------------------------------------------------------------------------------------
 
@@ -198,8 +202,8 @@ describe("which layout (FR-095)", () => {
     expect(page().getAttribute("data-layout")).toBe("fixed");
     expect(queryDrawerButton()).toBeNull();
     expect(panel().hasAttribute("inert")).toBe(false);
+    expect(panel().hasAttribute("data-open")).toBe(false);
     expect(main().hasAttribute("inert")).toBe(false);
-    expect(scrim()).toBeNull();
     expect(screen.getByRole("banner").hasAttribute("data-compact")).toBe(false);
   });
 
@@ -207,8 +211,8 @@ describe("which layout (FR-095)", () => {
     wide();
     render(<Workspace controller={fakeController({ ...withMap, drawerOpen: true })} />);
     expect(panel().hasAttribute("inert")).toBe(false);
+    expect(panel().hasAttribute("data-open")).toBe(false);
     expect(main().hasAttribute("inert")).toBe(false);
-    expect(scrim()).toBeNull();
   });
 
   it("below it the panel is a drawer with a button in the top bar", () => {
@@ -265,7 +269,15 @@ describe("the drawer, closed (FR-095)", () => {
     expect(panel().hasAttribute("inert")).toBe(true);
     expect(panel().getAttribute("data-open")).toBe("false");
     expect(main().hasAttribute("inert")).toBe(false);
-    expect(scrim()).toBeNull();
+  });
+
+  it("using the map column asks for nothing", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: false });
+    render(<Workspace controller={controller} />);
+    gridSwitch().focus();
+    fireEvent.pointerDown(main());
+    expect(controller.setDrawerOpen).not.toHaveBeenCalled();
   });
 
   it("its button says it is closed and names the panel", () => {
@@ -295,14 +307,13 @@ describe("the drawer, closed (FR-095)", () => {
 });
 
 describe("the drawer, open (FR-095, FR-096)", () => {
-  it("is in reach, over the map column, which is not", () => {
+  it("is in reach, and so is the map column it lies over", () => {
     narrow();
     render(<Workspace controller={fakeController({ ...withMap, drawerOpen: true })} />);
     expect(panel().hasAttribute("inert")).toBe(false);
     expect(panel().getAttribute("data-open")).toBe("true");
-    expect(main().hasAttribute("inert")).toBe(true);
+    expect(main().hasAttribute("inert")).toBe(false);
     expect(drawerButton().getAttribute("aria-expanded")).toBe("true");
-    expect(scrim()).not.toBeNull();
   });
 
   it("the button asks for it to be closed", async () => {
@@ -347,14 +358,41 @@ describe("the drawer, open (FR-095, FR-096)", () => {
     expect(controller.setDrawerOpen).not.toHaveBeenCalled();
   });
 
-  it("pressing the map column behind it asks for it to be closed", () => {
+  it("pressing the map column asks for it to be closed", () => {
     narrow();
     const controller = fakeController({ ...withMap, drawerOpen: true });
     render(<Workspace controller={controller} />);
-    const behind = scrim();
-    if (behind === null) throw new Error("nothing lies over the map column");
-    fireEvent.pointerDown(behind);
+    fireEvent.pointerDown(screen.getByRole("region", { name: "Legend" }));
     expect(controller.setDrawerOpen).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("moving the focus into the map column asks for it to be closed, so the focus is never beneath it", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: true });
+    render(<Workspace controller={controller} />);
+    stepHeader("Grid").focus();
+    expect(controller.setDrawerOpen).not.toHaveBeenCalled();
+    gridSwitch().focus();
+    expect(controller.setDrawerOpen).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("pressing the panel itself, or the top bar, asks for nothing", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: true });
+    render(<Workspace controller={controller} />);
+    fireEvent.pointerDown(panel());
+    fireEvent.pointerDown(screen.getByRole("banner"));
+    screen.getByRole("switch", { name: "Dark theme" }).focus();
+    expect(controller.setDrawerOpen).not.toHaveBeenCalled();
+  });
+
+  it("beside a fixed panel, using the map column asks for nothing", () => {
+    wide();
+    const controller = fakeController({ ...withMap, drawerOpen: true });
+    render(<Workspace controller={controller} />);
+    gridSwitch().focus();
+    fireEvent.pointerDown(main());
+    expect(controller.setDrawerOpen).not.toHaveBeenCalled();
   });
 
   it("beside a fixed panel Escape asks for nothing", async () => {
@@ -377,6 +415,15 @@ describe("where the focus goes (FR-096)", () => {
     expect(document.activeElement).toBe(stepHeader("Grid"));
   });
 
+  it("takes the focus without scrolling to it: the drawer is still sliding in from beyond the edge", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: false });
+    render(<Workspace controller={controller} />);
+    const focus = vi.spyOn(stepHeader("Grid"), "focus");
+    controller.set({ drawerOpen: true });
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  });
+
   it("opened by itself when a trace ends, it takes the focus on the step that opened with it", () => {
     narrow();
     const controller = fakeController({ ...withMap, drawerOpen: false, openStep: 3 }, runningTrace);
@@ -384,6 +431,26 @@ describe("where the focus goes (FR-096)", () => {
     drawerButton().focus();
     controller.set({ drawerOpen: true, openStep: 4 });
     expect(document.activeElement).toBe(stepHeader("Export"));
+  });
+
+  it("closed by the user going to the map column, it leaves the focus where they put it", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: true });
+    render(<Workspace controller={controller} />);
+    gridSwitch().focus();
+    controller.set({ drawerOpen: false });
+    expect(document.activeElement).toBe(gridSwitch());
+  });
+
+  it("closed with the focus lost, it gives the focus to its button", () => {
+    narrow();
+    const controller = fakeController({ ...withMap, drawerOpen: true });
+    render(<Workspace controller={controller} />);
+    expect(document.activeElement).not.toBe(drawerButton());
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    controller.set({ drawerOpen: false });
+    expect(document.activeElement).toBe(drawerButton());
   });
 
   it("closed, it returns the focus to its button", () => {
@@ -445,6 +512,6 @@ describe("where the focus goes (FR-096)", () => {
     grid.focus();
     window1024.turn(true);
     expect(document.activeElement).toBe(grid);
-    expect(main().hasAttribute("inert")).toBe(false);
+    expect(panel().hasAttribute("inert")).toBe(false);
   });
 });

@@ -10,7 +10,7 @@
  * Below --layout-switch-width the page carries data-layout="drawer" (a media query cannot
  * use the token, so the screen reads it and says which layout this is). The map column
  * then takes the full width, and the panel is a drawer that slides over it from the right,
- * beneath the top bar, with a scrim over the map column while it is open.
+ * beneath the top bar. The column is not dimmed: the map is watched while the grid is set.
  */
 
 /* One column, never wider than the window whatever a row holds. */
@@ -21,12 +21,13 @@
   height: 100vh;
 }
 
-/* What the drawer and its scrim are placed in; the closed drawer waits outside its edge. */
+/* What the drawer is placed in; the closed drawer waits outside its edge. Clipped, not
+   hidden: what is beyond the edge can never be scrolled to. */
 .columns {
   position: relative;
   display: flex;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .main {
@@ -117,6 +118,8 @@
   flex: none;
   width: var(--layout-panel-width);
   overflow-y: auto;
+  /* A control brought into view by the focus keeps the room its focus ring takes. */
+  scroll-padding-block: calc(var(--focus-ring-offset) + var(--focus-ring-width));
   border-left: var(--border-width) solid var(--color-line);
   background-color: var(--color-panel);
 }
@@ -142,12 +145,4 @@
   visibility: hidden;
   box-shadow: none;
   transition-delay: 0s, var(--motion-duration-slow);
-}
-
-/* Beneath the drawer, which comes after it, and over everything else in the column. */
-.scrim {
-  position: absolute;
-  z-index: var(--z-drawer);
-  inset: 0;
-  background-color: var(--color-scrim);
 }

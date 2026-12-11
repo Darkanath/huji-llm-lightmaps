@@ -36,6 +36,7 @@ import {
   panel,
   providerIndicators,
   settingsDuring,
+  showPanel,
   simulatedMarker,
   stepHeader,
   type GivenMap,
@@ -174,6 +175,7 @@ test("a backend of a contract version the screen does not support is refused in 
   await expect(page.locator("input[type=file]")).toHaveCount(0);
   await expect(notice.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("img")).toHaveCount(0);
+  await showPanel(page);
   for (const title of ["Grid", "Model", "Export"]) {
     await expect(stepHeader(page, title)).toHaveAttribute("aria-disabled", "true");
   }
@@ -319,6 +321,7 @@ test("while a trace runs the grid and the map cannot be changed, each step sayin
     if (request.method() !== "GET" && !path.includes("/traces")) changing.push(`${request.method()} ${path}`);
   });
   await startButton(page).click();
+  await showPanel(page);
   await expect(cancelButton(page)).toBeVisible();
 
   await stepHeader(page, "Grid").click();
@@ -420,6 +423,8 @@ test("a cancel the backend does not answer is said beside the Cancel trace butto
   await startButton(page).click();
   await expect.poll(() => drawn(page, map, "wall").count()).toBeGreaterThanOrEqual(1);
 
+  // Start trace closed the drawer, where the panel is one: Cancel trace is reached by opening it.
+  await showPanel(page);
   await cancelButton(page).click();
   const notice = modelStep(page).getByRole("alert");
   await expect(notice).toContainText("The trace was not cancelled");
@@ -447,6 +452,7 @@ test("a cancel refused because the backend no longer has the trace ends the trac
   await expect.poll(() => drawn(page, map, "wall").count()).toBeGreaterThanOrEqual(1);
   const walls = await drawn(page, map, "wall").count();
 
+  await showPanel(page);
   await cancelButton(page).click();
   await expect(liveStatus(page)).toContainText("Trace failed");
   await expect(liveStatus(page)).toContainText(CONNECTION_LOST);
@@ -727,7 +733,9 @@ test("a feed of more than a thousand lines keeps every line, can be scrolled, an
     return fromEnd / height;
   };
   await expect.poll(farFromEnd).toBeGreaterThan(LONG / 100);
-  // A change to the lines does not take the reader back to the end.
+  // A change to the lines does not take the reader back to the end. (Reading the feed
+  // closed the drawer, where the panel is one.)
+  await showPanel(page);
   await toolCalls.check();
   await expect(feedLines(page)).toHaveCount(own + LONG);
   expect(await farFromEnd()).toBeGreaterThan(LONG / 100);
@@ -759,6 +767,7 @@ test("leaving the page while a trace runs reopens the workspace with no map, and
   await expect(dropZone(page)).toBeVisible();
   await expect(page.getByRole("img")).toHaveCount(0);
   await expect(statusArea(page)).toContainText("No trace yet");
+  await showPanel(page);
   for (const title of ["Grid", "Model", "Export"]) {
     await expect(stepHeader(page, title)).toHaveAttribute("aria-disabled", "true");
   }

@@ -169,6 +169,57 @@ export async function shownAddress(page: Page, name: string): Promise<string> {
 }
 
 // ---------------------------------------------------------------------------------------
+// The two layouts (FR-095, FR-096)
+// ---------------------------------------------------------------------------------------
+
+/** The button of the top bar that opens and closes the drawer; there only below the switch width. */
+export const drawerButton = (page: Page) => page.getByRole("banner").getByRole("button", { name: "Steps" });
+
+/**
+ * Whether the panel is a drawer in this window. The page says which layout it is in; the
+ * width at which it switches is a token of the design system, never a number of a test.
+ */
+export async function hasDrawer(page: Page): Promise<boolean> {
+  return (await page.locator('[data-layout="drawer"]').count()) > 0;
+}
+
+/** Whether the drawer is open. False where the panel is fixed beside the map. */
+export async function drawerOpen(page: Page): Promise<boolean> {
+  return (await hasDrawer(page)) && (await drawerButton(page).getAttribute("aria-expanded")) === "true";
+}
+
+/**
+ * Brings the panel within reach, as a user does before using it: where it is a drawer and
+ * closed, its button is pressed. Beside a fixed panel, and with the drawer open, nothing.
+ */
+export async function showPanel(page: Page): Promise<void> {
+  if (!(await hasDrawer(page))) return;
+  if (!(await drawerOpen(page))) await drawerButton(page).click();
+  await expect(drawerButton(page)).toHaveAttribute("aria-expanded", "true");
+  await drawerAtRest(page);
+  await expect(panel(page)).toBeVisible();
+}
+
+/** The drawer has finished sliding: what is in it is where it stays, or is out of sight. */
+async function drawerAtRest(page: Page): Promise<void> {
+  await page
+    .locator('[data-layout="drawer"] aside')
+    .evaluate((drawer) => Promise.all(drawer.getAnimations().map((motion) => motion.finished.catch(() => undefined))));
+}
+
+/**
+ * Brings the map column (the map header, the map, the legend, the status area) within
+ * reach: where the panel is a drawer and open, it is closed with its button.
+ */
+export async function showMapColumn(page: Page): Promise<void> {
+  if (!(await hasDrawer(page))) return;
+  if (await drawerOpen(page)) await drawerButton(page).click();
+  await expect(drawerButton(page)).toHaveAttribute("aria-expanded", "false");
+  await drawerAtRest(page);
+  await expect(panel(page)).toBeHidden();
+}
+
+// ---------------------------------------------------------------------------------------
 // The Simulated marker
 // ---------------------------------------------------------------------------------------
 

@@ -28,6 +28,7 @@ import {
   openWorkspace,
   panel,
   shownAddress,
+  showPanel,
   stepHeader,
   type GivenFile,
   type GivenMap,
@@ -130,6 +131,8 @@ async function expectNoMap(page: Page): Promise<void> {
   await expect(mapArea(page).getByRole("img")).toHaveCount(0);
   // Only its hidden heading: no name and no size.
   await expect(mapHeader(page)).toHaveText("Map details");
+  // The steps are in the panel: where it is a drawer, it is opened to read them.
+  await showPanel(page);
   await expect(stepHeader(page, "Map image")).not.toContainText("×");
   for (const title of ["Grid", "Model", "Export"]) {
     await expect(stepHeader(page, title)).toHaveAttribute("aria-disabled", "true");

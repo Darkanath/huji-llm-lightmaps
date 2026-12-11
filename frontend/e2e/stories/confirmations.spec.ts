@@ -28,6 +28,7 @@ import {
   mapOf,
   openWorkspace,
   panel,
+  showPanel,
   stepHeader,
   type GivenMap,
 } from "../support/workspace";
@@ -108,6 +109,8 @@ async function traceCancelledPartway(page: Page, map: GivenMap): Promise<void> {
   await prepare(page, map);
   await startButton(page).click();
   await expect.poll(() => geometry(page, map).count()).toBeGreaterThanOrEqual(2);
+  // Start trace closed the drawer, where the panel is one: Cancel trace is reached by opening it.
+  await showPanel(page);
   await cancelButton(page).click();
   await expect(liveStatus(page)).toContainText("Trace cancelled");
   await expect(startButton(page)).toBeVisible();

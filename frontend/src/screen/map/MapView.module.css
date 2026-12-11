@@ -66,3 +66,13 @@
   color: var(--color-text);
   box-shadow: var(--shadow-overlay);
 }
+
+/* Zoomed in, the map can be taken hold of and moved. */
+.map[data-zoomed] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.map[data-panning] {
+  cursor: grabbing;
+}

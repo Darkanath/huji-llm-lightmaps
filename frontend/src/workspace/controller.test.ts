@@ -1684,3 +1684,36 @@ describe("the drawer (FR-095, FR-096)", () => {
     expect(context.storage.writes()).toBe(0);
   });
 });
+
+describe("the view of the map (FR-009)", () => {
+  const zoomed = { mode: "manual", zoomPercent: 150, centre: { x: 40, y: 30 } } as const;
+
+  it("is fitted until another is asked for, then holds what was asked", async () => {
+    const context = await withMap();
+    expect(context.controller.getState().workspace.view).toEqual({ mode: "fit" });
+    context.controller.setView(zoomed);
+    expect(context.controller.getState().workspace.view).toEqual(zoomed);
+  });
+
+  it("returns to fitted when that is asked for", async () => {
+    const context = await withMap();
+    context.controller.setView(zoomed);
+    context.controller.setView({ mode: "fit" });
+    expect(context.controller.getState().workspace.view).toEqual({ mode: "fit" });
+  });
+
+  it("is fitted again when the map is replaced, and is not written to the preferences", async () => {
+    const context = await withMap();
+    context.controller.setView(zoomed);
+    await load(context, fileNamed("second.f1"));
+    expect(context.controller.getState().workspace.view).toEqual({ mode: "fit" });
+    expect(context.storage.writes()).toBe(0);
+  });
+
+  it("can be changed while a trace is running", async () => {
+    const context = await withMap();
+    context.trace([traceStarted]);
+    context.controller.setView(zoomed);
+    expect(context.controller.getState().workspace.view).toEqual(zoomed);
+  });
+});

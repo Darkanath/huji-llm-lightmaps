@@ -79,6 +79,7 @@ import {
   leaveConfirmationNeeded,
   resultNotDownloaded,
   type Layer,
+  type MapViewState,
   type Step,
   type WorkspaceAction,
   type WorkspaceState,
@@ -264,6 +265,13 @@ export interface Controller {
   setLayer(layer: Layer, shown: boolean): void;
   /** Opens a step of the panel, which closes the others. An unavailable step stays closed. */
   openStep(step: Step): void;
+  /**
+   * What the map area shows (FR-009): fitted, or a zoom about a centre, as the zoom controls
+   * and the map ask for it. Held as asked; the map holds it inside its limits when it draws.
+   * It returns to fitted by itself when the map or its working size changes. Available
+   * while a trace is running, and not remembered.
+   */
+  setView(view: MapViewState): void;
   /**
    * Opens or closes the drawer the panel is below the layout's switch width (FR-095): the
    * button of the top bar, and Escape. It also opens and closes by itself (FR-096). Kept
@@ -1055,6 +1063,14 @@ export function createController(dependencies: ControllerDependencies = {}): Con
 
     openStep(step) {
       dispatch({ type: "step_opened", step });
+    },
+
+    setView(view) {
+      dispatch(
+        view.mode === "fit"
+          ? { type: "view_fitted" }
+          : { type: "view_changed", zoomPercent: view.zoomPercent, centre: view.centre },
+      );
     },
 
     setDrawerOpen(open) {

@@ -4,7 +4,16 @@
 // once the backend is back. Every state passes the axe check.
 import { startStandin, stopStandin } from "../../scripts/stack.mjs";
 import { expectNoAxeViolations } from "../support/axe";
-import { expect, mapArea, openWorkspace, providerIndicators, settingsDuring, settingsError, test } from "../support/workspace";
+import {
+  expect,
+  mapArea,
+  openWorkspace,
+  providerIndicators,
+  settingsDuring,
+  settingsError,
+  showPanel,
+  test,
+} from "../support/workspace";
 
 // The second test stops the one stand-in: nothing else may run beside it.
 test.describe.configure({ mode: "serial" });
@@ -38,7 +47,8 @@ test("the workspace opens with the drop zone's area, the Simulated marker and th
   await expect(mapArea(page).getByRole("progressbar")).toHaveCount(0);
   await expect(mapArea(page).getByRole("alert")).toHaveCount(0);
 
-  // The four steps of the panel.
+  // The four steps of the panel; where it is a drawer, behind its button.
+  await showPanel(page);
   await expect(page.getByRole("complementary", { name: "Steps" })).toBeVisible();
 
   await expectNoAxeViolations(page);

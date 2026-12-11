@@ -29,6 +29,7 @@ import {
   mapOf,
   openWorkspace,
   panel,
+  showPanel,
   stepHeader,
   type GivenMap,
 } from "../support/workspace";
@@ -210,6 +211,9 @@ test("Cancel trace stops the trace within two seconds, keeps everything received
   const map = mapOf(images.map1000x800);
   const settings = await prepare(page, map);
   await startButton(page).click();
+  // Start trace closed the drawer, where the panel is one: Cancel trace is reached by
+  // opening it again, and the steps are read from it.
+  await showPanel(page);
 
   // Partway: some walls are on the map, and more would follow.
   await expect.poll(() => drawn(page, map, "wall").count()).toBeGreaterThanOrEqual(2);
@@ -281,6 +285,7 @@ test("while the cancel is awaited the button is busy and the status area says th
   await startButton(page).click();
   await expect.poll(() => drawn(page, map, "wall").count()).toBeGreaterThanOrEqual(1);
 
+  await showPanel(page);
   await cancelButton(page).click();
   await expect(cancelButton(page)).toHaveAttribute("aria-busy", "true");
   await expect(liveStatus(page)).toContainText("Cancelling the trace");

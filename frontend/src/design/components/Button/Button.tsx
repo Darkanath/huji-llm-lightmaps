@@ -14,6 +14,9 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   /** A non-empty reason makes the button unavailable: it stays focusable, ignores
    *  activation, and shows the reason as text that describes it. */
   disabledReason?: string | undefined;
+  /** Keeps the reason out of sight: it still describes the button for assistive
+   *  technology. Use only where the surroundings already show in view why. */
+  reasonHidden?: boolean | undefined;
 };
 
 export function Button({
@@ -21,6 +24,7 @@ export function Button({
   iconOnly = false,
   busy = false,
   disabledReason,
+  reasonHidden = false,
   type = "button",
   className,
   onClick,
@@ -76,7 +80,7 @@ export function Button({
         {busy && iconOnly ? null : children}
       </button>
       {hasReason ? (
-        <span id={reasonId} className={`unavailable-reason ${styles.reason}`}>
+        <span id={reasonId} className={reasonHidden ? "visually-hidden" : `unavailable-reason ${styles.reason}`}>
           {disabledReason}
         </span>
       ) : null}

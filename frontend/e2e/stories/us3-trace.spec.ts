@@ -30,6 +30,8 @@ import {
   mapOf,
   openWorkspace,
   panel,
+  showMapColumn,
+  showPanel,
   stepHeader,
   type GivenFile,
   type GivenMap,
@@ -279,7 +281,9 @@ test("Start trace becomes Cancel trace in the same place, the model list is lock
 
   await start(page);
 
-  // While it runs: the other button, where the first one was, and the list locked.
+  // While it runs: the other button, where the first one was, and the list locked. Where
+  // the panel is a drawer, Start trace closed it; opened again, the button is in that place.
+  await showPanel(page);
   await expect(cancelButton(page)).toBeVisible();
   await expect(startButton(page)).toHaveCount(0);
   expect(await cancelButton(page).boundingBox()).toEqual(place);
@@ -394,6 +398,8 @@ test("with the tool-call checkbox off the feed shows reasoning only; turned on d
 
   // During the trace, once something has been said.
   await expect(feedLines(page)).not.toHaveCount(0);
+  // Start trace closed the drawer, where the panel is one: the checkbox is reached by opening it.
+  await showPanel(page);
   await toolCallsBox(page).check();
 
   await ended(page);
@@ -492,6 +498,8 @@ test("the geometry switch hides and shows the traced geometry, the grid switch t
   const grid = drawing(page, map.name).locator("pattern");
   await expect(grid).toHaveCount(1);
 
+  // The switches are in the map column: the drawer the ended trace opened is closed first.
+  await showMapColumn(page);
   await geometrySwitch(page).click();
   await expect(geometrySwitch(page)).not.toBeChecked();
   await expect(drawn(page, map)).toHaveCount(0);

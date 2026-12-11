@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { MapHeader } from "./MapHeader";
+import { MapHeader, type MapHeaderZoom } from "./MapHeader";
 
 // The map header's name and size (T065, FR-008): the file name, in full for assistive
 // technology and as a title when it is cut short, the size in pixels with thousands
@@ -120,5 +120,117 @@ describe("MapHeader", () => {
   it("renders no trailing part when it is given nothing", () => {
     const { container } = render(<MapHeader fileName="cave.png" width={10} height={10} />);
     expect(container.querySelectorAll("button")).toHaveLength(0);
+  });
+});
+
+// The zoom controls (T112; FR-008, FR-009): zoom out, a button that shows the zoom and
+// returns to the fitted view, zoom in. The header shows what it is told and reports the
+// presses; the limits are worked out where the size of the map area is known.
+
+function withZoom(changes: Partial<MapHeaderZoom> = {}) {
+  const onZoomIn = vi.fn<() => void>();
+  const onZoomOut = vi.fn<() => void>();
+  const onFit = vi.fn<() => void>();
+  const given: MapHeaderZoom = {
+    percent: 150,
+    fitted: false,
+    canZoomIn: true,
+    canZoomOut: true,
+    onZoomIn,
+    onZoomOut,
+    onFit,
+    ...changes,
+  };
+  render(
+    <MapHeader fileName="cave.png" width={10} height={10} gridShown onGridShownChange={() => undefined} zoom={given}>
+      <span data-testid="other">other</span>
+    </MapHeader>,
+  );
+  return { onZoomIn, onZoomOut, onFit, user: userEvent.setup() };
+}
+
+const zoomOut = (): HTMLElement => screen.getByRole("button", { name: "Zoom out" });
+const zoomIn = (): HTMLElement => screen.getByRole("button", { name: "Zoom in" });
+const fitButton = (): HTMLElement => screen.getByRole("button", { name: /^Fit the whole map/ });
+
+describe("MapHeader, the zoom controls (FR-009)", () => {
+  it("has none unless it is given the zoom", () => {
+    render(<MapHeader fileName="cave.png" width={10} height={10} gridShown onGridShownChange={() => undefined} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("are three buttons, last in the header: zoom out, the zoom, zoom in", () => {
+    withZoom();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toEqual([zoomOut(), fitButton(), zoomIn()]);
+    const other = screen.getByTestId("other");
+    expect(other.compareDocumentPosition(zoomOut()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the middle button shows the zoom as a whole percentage while zoomed in", () => {
+    withZoom({ percent: 150 });
+    expect(fitButton().textContent).toBe("150%");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (now at 150%)");
+  });
+
+  it("rounds the zoom it shows, with a separator in the thousands", () => {
+    withZoom({ percent: 1599.6 });
+    expect(fitButton().textContent).toBe("1,600%");
+  });
+
+  it("shows Fit while the whole map is in view, and says the zoom that is", () => {
+    withZoom({ percent: 28.4, fitted: true, canZoomOut: false });
+    expect(fitButton().textContent).toBe("Fit");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map (shown at 28%)");
+  });
+
+  it("shows Fit alone while the zoom cannot be worked out", () => {
+    withZoom({ percent: null, fitted: true, canZoomIn: false, canZoomOut: false });
+    expect(fitButton().textContent).toBe("Fit");
+    expect(fitButton().getAttribute("aria-label")).toBe("Fit the whole map");
+  });
+
+  it("each button reports its press, by pointer and by keyboard", async () => {
+    const { onZoomIn, onZoomOut, onFit, user } = withZoom();
+    await user.click(zoomIn());
+    await user.click(zoomOut());
+    await user.click(fitButton());
+    expect([onZoomIn, onZoomOut, onFit].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
+    zoomOut().focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(document.activeElement).toBe(fitButton());
+    await user.keyboard(" ");
+    await user.tab();
+    expect(document.activeElement).toBe(zoomIn());
+    await user.keyboard("{Enter}");
+    expect([onZoomIn, onZoomOut, onFit].map((spy) => spy.mock.calls.length)).toEqual([2, 2, 2]);
+  });
+
+  it("at the largest zoom, zoom in is unavailable: still a stop, announced, and its press ignored", async () => {
+    const { onZoomIn, user } = withZoom({ percent: 800, canZoomIn: false });
+    expect(zoomIn().getAttribute("aria-disabled")).toBe("true");
+    expect(zoomIn().hasAttribute("disabled")).toBe(false);
+    expect(zoomOut().hasAttribute("aria-disabled")).toBe(false);
+    await user.click(zoomIn());
+    zoomIn().focus();
+    await user.keyboard("{Enter}");
+    expect(onZoomIn).not.toHaveBeenCalled();
+  });
+
+  it("fitted, zoom out is unavailable in the same way", async () => {
+    const { onZoomOut, user } = withZoom({ percent: 28, fitted: true, canZoomOut: false });
+    expect(zoomOut().getAttribute("aria-disabled")).toBe("true");
+    expect(zoomIn().hasAttribute("aria-disabled")).toBe(false);
+    await user.click(zoomOut());
+    expect(onZoomOut).not.toHaveBeenCalled();
+  });
+
+  it("the buttons with a mark alone are named, and their marks are not read out", () => {
+    withZoom();
+    for (const button of [zoomOut(), zoomIn()]) {
+      expect(button.getAttribute("data-icon-only")).toBe("true");
+      expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 });

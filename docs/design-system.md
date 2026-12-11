@@ -276,9 +276,11 @@ attribute and `ref`.
 | `iconOnly?` | `boolean` | A square button holding an icon; give `aria-label` |
 | `busy?` | `boolean` | Shows a turning mark before the label, sets `aria-busy`, ignores activation |
 | `disabledReason?` | `string` | Non-empty: unavailable, still focusable, the reason shown beneath and tied to it |
+| `reasonHidden?` | `boolean` | Keeps that reason out of sight; it still describes the button. Only where the surroundings show why, as beside the zoom the map header states |
 | `disabled?` | `boolean` | The native attribute: not focusable, no reason. Prefer `disabledReason` |
 
-States: default, hover, focus, busy, unavailable with a reason, native disabled.
+States: default, hover, focus, busy, unavailable with a reason (shown, or out of sight),
+native disabled.
 Keyboard: Tab to reach; Enter or Space activates. Busy and unavailable buttons take focus
 and do nothing (a submit button does not send its form).
 Note: with `disabledReason` the component renders the button and then the reason as a

@@ -32,6 +32,8 @@ import {
   mapOf,
   openWorkspace,
   panel,
+  showMapColumn,
+  showPanel,
   shownAddress,
   stepHeader,
   type GivenMap,
@@ -779,19 +781,25 @@ test("the Grid switch of the map header hides and shows the overlay, which is on
   await expectOverlay(page, map, { cell: 70, width: 2800, height: 2100 });
 
   // Hidden: nothing is drawn, and the header still states the grid.
+  // The switch is in the map column and the field in the panel: where the panel is a
+  // drawer over the map, the user closes it for the one and opens it for the other.
+  await showMapColumn(page);
   await expect(gridSwitch(page)).toBeChecked();
   await gridSwitch(page).click();
   await expect(gridSwitch(page)).not.toBeChecked();
   await expect(overlay(page, map)).toHaveCount(0);
   await expect(mapHeader(page)).toContainText("40 × 30 cells · 70 px");
   // It stays hidden while the value changes. 28 columns: 100 px cells, 21 rows.
+  await showPanel(page);
   await columnsField(page).fill("28");
   await expect(mapHeader(page)).toContainText("28 × 21 cells · 100 px");
   await expect(overlay(page, map)).toHaveCount(0);
 
+  await showMapColumn(page);
   await gridSwitch(page).click();
   await expect(gridSwitch(page)).toBeChecked();
   await expectOverlay(page, map, { cell: 100, width: 2800, height: 2100 });
+  await showPanel(page);
 
   // One pattern on one rectangle: 4 × 3 = 12 cells and 56 × 42 = 2,352 cells are drawn
   // with the same number of elements.
