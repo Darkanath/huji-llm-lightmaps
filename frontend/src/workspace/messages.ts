@@ -438,6 +438,11 @@ export function modelsLockedMessage(): string {
   return "The model cannot be changed while a trace is running.";
 }
 
+/** Why the models of a provider without a key cannot be chosen (FR-036), after its name. */
+export function providerWithoutKeyReason(): string {
+  return "no API key";
+}
+
 /** The label of the checkbox that shows or hides tool calls in the feed (FR-038). */
 export function showToolCallsLabel(): string {
   return "Show tool calls in the thinking feed";

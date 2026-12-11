@@ -1,0 +1,297 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Problem, Settings } from "../../contract/generated/api";
+import { modelsLockedMessage, problemMessage, startUnavailableMessage } from "../../workspace/messages";
+import type { StartTraceAvailability } from "../../workspace/state";
+import { ModelStep, modelStepSummary, type ModelStepProps } from "./ModelStep";
+
+// The Model step (T082): the list exactly as the backend gives it (FR-035), the tool-call
+// checkbox (FR-038), Start trace with its reason when unavailable (FR-039), Cancel trace in
+// the same place with the list locked while a trace runs (FR-040), and a start refusal shown
+// beside the button. Providers, models and descriptions here are this test's own: the step
+// has none.
+
+const settings = (changes: Partial<Settings> = {}): Settings => ({
+  contract_version: "1.0.0",
+  simulated: true,
+  accepted_formats: [{ id: "f1", label: "F1", media_type: "image/f1", extensions: [".f1"] }],
+  max_image_dimension_px: 8192,
+  max_file_size_bytes: 20971520,
+  max_columns: 200,
+  suggestion_count: 4,
+  max_zoom_percent: 800,
+  default_theme: "dark",
+  default_show_tool_calls: true,
+  providers: [
+    {
+      id: "second-house",
+      name: "Second House",
+      key_present: true,
+      models: [
+        { id: "sh-swift", name: "Swift", description: "Quickest" },
+        { id: "sh-plain", name: "Plain" },
+      ],
+    },
+    {
+      id: "first-house",
+      name: "First House",
+      key_present: true,
+      models: [{ id: "fh-deep", name: "Deep", description: "Most careful" }],
+    },
+  ],
+  ...changes,
+});
+
+const AVAILABLE: StartTraceAvailability = { available: true };
+const unavailable = (reason: "grid_not_confirmed" | "no_model_selected" | "start_in_flight"): StartTraceAvailability => ({
+  available: false,
+  reason,
+});
+
+function setup(props: Partial<ModelStepProps> = {}) {
+  const handlers = {
+    onSelectModel: vi.fn<(modelId: string) => void>(),
+    onShowToolCallsChange: vi.fn<(show: boolean) => void>(),
+    onStart: vi.fn<() => void>(),
+    onCancel: vi.fn<() => void>(),
+  };
+  const all: ModelStepProps = {
+    settings: settings(),
+    selectedModelId: null,
+    showToolCalls: true,
+    running: false,
+    start: AVAILABLE,
+    startProblem: null,
+    ...handlers,
+    ...props,
+  };
+  const view = render(<ModelStep {...all} />);
+  return { ...view, ...handlers, props: all, user: userEvent.setup() };
+}
+
+const radios = (): HTMLInputElement[] => screen.getAllByRole<HTMLInputElement>("radio");
+const row = (radio: HTMLElement): HTMLElement => radio.closest("label") as HTMLElement;
+const startButton = (): HTMLElement => screen.getByRole("button", { name: /start trace/i });
+const describedBy = (element: HTMLElement): string =>
+  (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+
+describe("ModelStep", () => {
+  describe("the list of models (FR-035)", () => {
+    it("is one single-choice list, grouped by provider, in the order received", () => {
+      setup();
+      const list = screen.getByRole("radiogroup");
+      expect(within(list).getAllByRole("group").map((group) => group.querySelector("legend")?.textContent)).toEqual([
+        "Second House",
+        "First House",
+      ]);
+      expect(radios().map((radio) => radio.value)).toEqual(["sh-swift", "sh-plain", "fh-deep"]);
+      expect(radios().map((radio) => screen.getByLabelText(row(radio).querySelector("span")?.textContent ?? ""))).toEqual(
+        radios(),
+      );
+      expect(new Set(radios().map((radio) => radio.name)).size).toBe(1);
+    });
+
+    it("shows the names as received", () => {
+      setup();
+      expect(radios().map((radio) => row(radio).querySelector("span")?.textContent)).toEqual(["Swift", "Plain", "Deep"]);
+    });
+
+    it("shows a model's description at the right of its row, and nothing where there is none", () => {
+      setup();
+      const [swift, plain, deep] = radios().map(row);
+      expect(swift?.querySelector('[data-slot="description"]')?.textContent).toBe("Quickest");
+      expect(deep?.querySelector('[data-slot="description"]')?.textContent).toBe("Most careful");
+      expect(plain?.querySelector('[data-slot="description"]')).toBeNull();
+      expect(plain?.textContent).toBe("Plain");
+    });
+
+    it("follows the settings: another list, other names, another order", () => {
+      setup({
+        settings: settings({
+          providers: [
+            { id: "p", name: "Only House", key_present: true, models: [{ id: "only", name: "The Only One" }] },
+          ],
+        }),
+      });
+      expect(radios().map((radio) => radio.value)).toEqual(["only"]);
+      expect(screen.getByRole("group").querySelector("legend")?.textContent).toBe("Only House");
+    });
+
+    it("shows the selected model as selected, and no model when none is", () => {
+      const { rerender, props } = setup();
+      expect(radios().filter((radio) => radio.checked)).toHaveLength(0);
+      rerender(<ModelStep {...props} selectedModelId="fh-deep" />);
+      expect(radios().filter((radio) => radio.checked).map((radio) => radio.value)).toEqual(["fh-deep"]);
+    });
+
+    it("reports the model the user chooses, by pointer and by keyboard", async () => {
+      const { user, onSelectModel } = setup({ selectedModelId: "sh-swift" });
+      await user.click(screen.getByRole("radio", { name: "Deep" }));
+      expect(onSelectModel).toHaveBeenLastCalledWith("fh-deep");
+
+      radios()[0]?.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(onSelectModel).toHaveBeenLastCalledWith("sh-plain");
+    });
+
+    it("keeps the models of a provider without a key listed, with the reason, and not selectable", async () => {
+      const keyless = settings();
+      (keyless.providers[1] as { key_present: boolean }).key_present = false;
+      const { user, onSelectModel } = setup({ settings: keyless });
+      const deep = screen.getByRole<HTMLInputElement>("radio", { name: "Deep" });
+      expect(deep.matches(":disabled")).toBe(true);
+      expect(deep.closest("fieldset")?.querySelector("legend")?.textContent).toMatch(/First House.*no API key/i);
+      await user.click(deep);
+      expect(onSelectModel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the tool-call checkbox (FR-038)", () => {
+    it("shows the setting and reports a change", async () => {
+      const { user, onShowToolCallsChange, rerender, props } = setup({ showToolCalls: true });
+      const box = screen.getByRole<HTMLInputElement>("checkbox", { name: /tool calls/i });
+      expect(box.checked).toBe(true);
+      await user.click(box);
+      expect(onShowToolCallsChange).toHaveBeenLastCalledWith(false);
+
+      rerender(<ModelStep {...props} showToolCalls={false} />);
+      expect(box.checked).toBe(false);
+      box.focus();
+      await user.keyboard(" ");
+      expect(onShowToolCallsChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it("can be changed while a trace is running", async () => {
+      const { user, onShowToolCallsChange } = setup({ running: true, selectedModelId: "sh-swift" });
+      await user.click(screen.getByRole("checkbox", { name: /tool calls/i }));
+      expect(onShowToolCallsChange).toHaveBeenCalledWith(false);
+    });
+  });
+
+  describe("Start trace (FR-039)", () => {
+    it("starts the trace when it is available", async () => {
+      const { user, onStart } = setup({ selectedModelId: "sh-swift" });
+      expect(startButton().getAttribute("aria-disabled")).toBeNull();
+      await user.click(startButton());
+      expect(onStart).toHaveBeenCalledTimes(1);
+    });
+
+    it("is the primary action of the step", () => {
+      setup({ selectedModelId: "sh-swift" });
+      expect(startButton().getAttribute("data-variant")).toBe("primary");
+    });
+
+    it.each(["grid_not_confirmed", "no_model_selected"] as const)(
+      "is unavailable, with the reason shown and tied to it: %s",
+      async (reason) => {
+        const { user, onStart } = setup({ start: unavailable(reason) });
+        const button = startButton();
+        expect(button.getAttribute("aria-disabled")).toBe("true");
+        expect(describedBy(button)).toContain(startUnavailableMessage(reason));
+        expect(screen.getByText(startUnavailableMessage(reason))).toBeTruthy();
+        // Still a stop for the keyboard, so the reason can be found.
+        button.focus();
+        expect(document.activeElement).toBe(button);
+        await user.keyboard("{Enter}");
+        await user.click(button);
+        expect(onStart).not.toHaveBeenCalled();
+      },
+    );
+
+    it("is busy, and starts nothing more, while the start is awaited", async () => {
+      const { user, onStart } = setup({ selectedModelId: "sh-swift", start: unavailable("start_in_flight") });
+      expect(startButton().getAttribute("aria-busy")).toBe("true");
+      await user.click(startButton());
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it("shows a refusal of the start beside the button, in the screen's own words", () => {
+      const problem: Problem = { kind: "model_unknown", message: "TEXT WRITTEN BY THE BACKEND" };
+      setup({ selectedModelId: "sh-swift", startProblem: problem });
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toContain(problemMessage(problem));
+      expect(alert.textContent).not.toContain("TEXT WRITTEN BY THE BACKEND");
+      expect(alert.parentElement).toBe(startButton().parentElement);
+      // Starting again is the way out: the button stays available.
+      expect(startButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("shows the backend's own reason for a refusal of a kind it does not know", () => {
+      setup({ startProblem: { kind: "something_new", message: "A reason only the backend knows." } });
+      expect(screen.getByRole("alert").textContent).toContain("A reason only the backend knows.");
+    });
+
+    it("shows no refusal when there is none", () => {
+      setup();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("while a trace is running (FR-040)", () => {
+    it("has Cancel trace where Start trace was: the same button, so focus stays on it", async () => {
+      const { rerender, props, user, onCancel, onStart } = setup({ selectedModelId: "sh-swift" });
+      const button = startButton();
+      button.focus();
+
+      rerender(<ModelStep {...props} running />);
+
+      expect(screen.queryByRole("button", { name: /start trace/i })).toBeNull();
+      const cancel = screen.getByRole("button", { name: "Cancel trace" });
+      expect(cancel).toBe(button);
+      expect(document.activeElement).toBe(cancel);
+      // The outline form: it stops work, it does not begin it.
+      expect(cancel.getAttribute("data-variant")).toBe("outline");
+
+      await user.keyboard("{Enter}");
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it("locks the list, with the reason, and the selection stays readable", async () => {
+      const { user, onSelectModel } = setup({ running: true, selectedModelId: "sh-swift" });
+      const list = screen.getByRole("radiogroup");
+      expect(list.getAttribute("aria-disabled")).toBe("true");
+      expect(describedBy(list)).toContain(modelsLockedMessage());
+      expect(screen.getByRole<HTMLInputElement>("radio", { name: "Swift" }).checked).toBe(true);
+
+      await user.click(screen.getByRole("radio", { name: "Deep" }));
+      radios()[0]?.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(onSelectModel).not.toHaveBeenCalled();
+    });
+
+    it("returns to Start trace, with the list unlocked, when the trace has ended", () => {
+      const { rerender, props } = setup({ running: true, selectedModelId: "sh-swift" });
+      rerender(<ModelStep {...props} running={false} selectedModelId="sh-swift" />);
+      expect(startButton()).toBeTruthy();
+      expect(screen.getByRole("radiogroup").getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("shows no refusal of an earlier start", () => {
+      setup({ running: true, startProblem: { kind: "model_unknown", message: "m" } });
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  describe("the step's summary", () => {
+    it("is the selected model's name, as received", () => {
+      expect(modelStepSummary(settings(), "fh-deep")).toBe("Deep");
+      expect(modelStepSummary(settings(), "sh-plain")).toBe("Plain");
+    });
+
+    it("is nothing while no model is selected, or the selected one is not offered", () => {
+      expect(modelStepSummary(settings(), null)).toBeUndefined();
+      expect(modelStepSummary(settings(), "gone")).toBeUndefined();
+    });
+  });
+
+  it("holds nothing of progress or outcome: those are the status area's (FR-005)", () => {
+    const { container } = setup({ running: true, selectedModelId: "sh-swift" });
+    expect(container.querySelector("progress, [role='status'], output")).toBeNull();
+  });
+});
