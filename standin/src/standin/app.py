@@ -25,6 +25,10 @@ A trace's stream is the scenario player's events, one server-sent event each. Th
 opened by a dependency, so that a refusal is answered before the stream begins; the same
 dependency ends the trace when the request is over without an ending event, which is how
 the reader going away stops it (CR-010, FR-094).
+
+A cancel only sets a flag on the trace and answers that it was received. The player sees
+the flag and ends the stream with ``cancelled``; a trace that has already ended keeps the
+ending it has (CR-003).
 """
 
 import logging
@@ -45,6 +49,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from standin import images, problems
 from standin.contract.models import (
+    CancelAccepted,
     ConfirmedGrid,
     Extension,
     GridConfirmation,
@@ -419,6 +424,17 @@ def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: C
             yield ServerSentEvent(
                 raw_data=event.model_dump_json(), event=event.type, id=str(event.seq)
             )
+
+    # The answer says the request was received, and nothing of how the trace ends: that is
+    # on its stream (CR-003). A trace that has ended is left as it is; one whose stream was
+    # never opened is cancelled as soon as it is. A discarded trace is not found (CR-004).
+    @app.post(f"{API}/traces/{{trace_id}}/cancel", status_code=HTTPStatus.ACCEPTED)
+    async def cancel_trace(trace_id: str) -> CancelAccepted:  # pyright: ignore[reportUnusedFunction]
+        trace = session.trace_with(trace_id)
+        if trace is None:
+            raise Refused(problems.trace_not_found())
+        trace.request_cancel()
+        return CancelAccepted(trace_id=trace.trace_id)
 
 
 def _add_export_route(app: FastAPI, session: Session, sample_file: Path) -> None:

@@ -496,11 +496,6 @@ def test_confirming_a_grid_discards_the_trace(backend: Backend, client: httpx.Cl
     validate_problem(client.get(trace["events_url"]), 404, "trace_not_found")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the cancel route arrives in T095. Remove this mark then. Until then the discarded "
-    "trace is seen through its stream, in the test above",
-)
 def test_a_trace_discarded_by_a_new_grid_cannot_be_cancelled(
     backend: Backend, client: httpx.Client
 ) -> None:

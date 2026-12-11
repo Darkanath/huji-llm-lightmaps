@@ -26,10 +26,6 @@ def test_the_contract_has_requests() -> None:
     assert ("GET", "/api/v1/settings") in contract_requests()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="routes are added task by task; the last one, cancel, arrives in T095",
-)
 def test_the_routes_are_exactly_those_of_the_contract(backend: Backend) -> None:
     if backend.application is None:
         pytest.skip("the routes of another backend cannot be listed")
