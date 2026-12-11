@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { Result, WorkspaceClient } from "../contract/client";
-import type { MapDetails, Problem, Settings } from "../contract/generated/api";
+import type {
+  ConfirmedGrid,
+  GridConfirmation,
+  GridProposal,
+  MapDetails,
+  Problem,
+  Settings,
+} from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
 import { CONTRACT_VERSION } from "../contract/generated/version";
 import {
@@ -19,7 +26,7 @@ import {
   type ControllerDependencies,
   type ObjectUrls,
 } from "./controller";
-import { mapNotSentProblem } from "./messages";
+import { gridNotConfirmedProblem, mapNotSentProblem } from "./messages";
 
 // ---------------------------------------------------------------------------------------
 // Values the tests work with. Every name and number here is the test's own.
@@ -69,12 +76,47 @@ interface FakeClient {
   answerMap(result: Result<MapDetails>): void;
   /** Makes the latest submission's promise reject. */
   failMap(): void;
+  /** The map of every proposal asked for, in order. */
+  proposals(): string[];
+  /** Answers the proposal request with that number, counted from 1; the latest when left out. */
+  answerProposal(result: Result<GridProposal>, request?: number): void;
+  /** Makes the latest proposal request's promise reject. */
+  failProposal(): void;
+  /** Every confirmation of a grid sent, in order. */
+  confirmations(): { mapId: string; confirmation: GridConfirmation }[];
+  /** Answers the confirmation with that number, counted from 1; the latest when left out. */
+  answerGrid(result: Result<ConfirmedGrid>, request?: number): void;
+  /** Makes the latest confirmation's promise reject. */
+  failGrid(): void;
+}
+
+/** One kind of request: what was sent each time, and the way to answer each. */
+function requests<Sent, Answer>() {
+  const sent: Sent[] = [];
+  const waiting: { resolve(result: Result<Answer>): void; reject(error: Error): void }[] = [];
+  const at = (request = waiting.length) => {
+    const found = waiting[request - 1];
+    if (found === undefined) throw new Error(`there is no request number ${request}`);
+    return found;
+  };
+  return {
+    sent,
+    send: (what: Sent) =>
+      new Promise<Result<Answer>>((resolve, reject) => {
+        sent.push(what);
+        waiting.push({ resolve, reject });
+      }),
+    answer: (result: Result<Answer>, request?: number) => at(request).resolve(result),
+    fail: () => at().reject(new Error("rejected")),
+  };
 }
 
 function fakeClient(): FakeClient {
   const pending: { resolve(result: Result<Settings>): void; reject(error: Error): void }[] = [];
   const sent: File[] = [];
   const maps: { resolve(result: Result<MapDetails>): void; reject(error: Error): void }[] = [];
+  const proposals = requests<string, GridProposal>();
+  const grids = requests<{ mapId: string; confirmation: GridConfirmation }, ConfirmedGrid>();
   const unused = (): never => {
     throw new Error("not used by these tests");
   };
@@ -93,8 +135,8 @@ function fakeClient(): FakeClient {
         sent.push(file);
         maps.push({ resolve, reject });
       }),
-    getGridProposal: unused,
-    confirmGrid: unused,
+    getGridProposal: (mapId) => proposals.send(mapId),
+    confirmGrid: (mapId, confirmation) => grids.send({ mapId, confirmation }),
     startTrace: unused,
     cancelTrace: unused,
     openEventStream: unused,
@@ -113,6 +155,12 @@ function fakeClient(): FakeClient {
     sent: () => sent,
     answerMap: (result) => latestMap().resolve(result),
     failMap: () => latestMap().reject(new Error("rejected")),
+    proposals: () => proposals.sent,
+    answerProposal: proposals.answer,
+    failProposal: proposals.fail,
+    confirmations: () => grids.sent,
+    answerGrid: grids.answer,
+    failGrid: grids.fail,
   };
 }
 
@@ -997,5 +1045,579 @@ describe("opening a step", () => {
     const before = controller.getState();
     controller.openStep(2);
     expect(controller.getState()).toBe(before);
+  });
+});
+
+// ---------------------------------------------------------------------------------------
+// The grid: its proposal and its confirmation (T072)
+// ---------------------------------------------------------------------------------------
+
+// The maps of these tests are 400 by 300 pixels and the settings allow 50 columns. By the
+// grid rule: 20 columns fill the image (cells of 20, 15 rows); 30 columns need a crop (cells
+// of 13, 23 rows, 10 pixels off the right and 1 off the bottom); 45 columns are refused
+// (cells of 8 would leave 40 pixels at the right).
+
+/** Until everything already answered has been taken. */
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+const proposed = (columns: number, source: "detected" | "estimated" = "detected"): Result<GridProposal> => ({
+  outcome: "ok",
+  body: { available: true, source, columns },
+});
+
+/** What the backend answers for 20 columns. */
+const grid20: ConfirmedGrid = {
+  columns: 20,
+  rows: 15,
+  cell_size_px: 20,
+  crop_right_px: 0,
+  crop_bottom_px: 0,
+  working_width_px: 400,
+  working_height_px: 300,
+  working_image_url: null,
+};
+
+/** What the backend answers for 30 columns with consent. */
+const grid30: ConfirmedGrid = {
+  columns: 30,
+  rows: 23,
+  cell_size_px: 13,
+  crop_right_px: 10,
+  crop_bottom_px: 1,
+  working_width_px: 390,
+  working_height_px: 299,
+  working_image_url: "/somewhere/working-image",
+};
+
+const confirmedAs = (grid: ConfirmedGrid): Result<ConfirmedGrid> => ({ outcome: "ok", body: grid });
+
+const gridRefusal: Problem = { kind: "crop_too_large", message: "Written by the backend.", nearest_columns: 44 };
+
+/** A context with a map and that grid confirmed. */
+async function withGrid(grid: ConfirmedGrid = grid20): Promise<Context & { first: File }> {
+  const context = await withMap();
+  context.controller.setColumns(String(grid.columns));
+  if (grid.crop_right_px > 0 || grid.crop_bottom_px > 0) context.controller.setCropConsent(true);
+  const done = context.controller.confirmGrid();
+  context.backend.answerGrid(confirmedAs(grid));
+  await done;
+  expect(context.controller.getState().workspace.grid).toBe(grid);
+  return context;
+}
+
+describe("the grid proposal (FR-020, FR-065)", () => {
+  it("requested: asked for once the map is loaded, for that map, and shown as awaited", async () => {
+    const context = await withMap();
+    expect(context.backend.proposals()).toEqual(["map-of-first.f1"]);
+    expect(context.controller.getState().workspace.proposal).toEqual({ status: "waiting" });
+  });
+
+  it("requested: the subscribers are told of the map and of the awaited proposal together", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const seen: string[] = [];
+    context.controller.subscribe(() => {
+      const { workspace } = context.controller.getState();
+      if (workspace.map !== null) seen.push(workspace.proposal.status);
+    });
+    await load(context, fileNamed("first.f1"));
+    expect(seen).toEqual(["waiting"]);
+  });
+
+  it("is not asked for when the map is rejected", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const done = context.controller.loadMap(fileNamed("first.f1"));
+    context.backend.answerMap(rejection("not_an_image"));
+    await done;
+    expect(context.backend.proposals()).toEqual([]);
+  });
+
+  it("available: holds the source and fills the columns field", async () => {
+    const context = await withMap();
+    context.backend.answerProposal(proposed(20, "estimated"));
+    await settled();
+    const { workspace } = context.controller.getState();
+    expect(workspace.proposal).toEqual({ status: "available", source: "estimated", columns: 20 });
+    expect(workspace.columnsInput).toBe("20");
+    // A proposal is never a confirmed grid (FR-030), and nothing was sent to confirm it.
+    expect(workspace.grid).toBeNull();
+    expect(context.backend.confirmations()).toEqual([]);
+  });
+
+  it("not available: holds the reason and leaves the field empty", async () => {
+    const context = await withMap();
+    context.backend.answerProposal({ outcome: "ok", body: { available: false, reason: "Too dark." } });
+    await settled();
+    const { workspace } = context.controller.getState();
+    expect(workspace.proposal).toEqual({ status: "not_available", reason: "Too dark." });
+    expect(workspace.columnsInput).toBe("");
+  });
+
+  it("never replaces what the user typed while it was awaited (FR-031)", async () => {
+    const context = await withMap();
+    context.controller.setColumns("35");
+    context.backend.answerProposal(proposed(20));
+    await settled();
+    const { workspace } = context.controller.getState();
+    expect(workspace.columnsInput).toBe("35");
+    expect(workspace.proposal).toEqual({ status: "available", source: "detected", columns: 20 });
+  });
+
+  it("never replaces a grid confirmed while it was awaited (FR-031)", async () => {
+    const context = await withGrid();
+    context.backend.answerProposal(proposed(25));
+    await settled();
+    expect(context.controller.getState().workspace.grid).toBe(grid20);
+    expect(context.controller.getState().workspace.columnsInput).toBe("20");
+  });
+
+  const failures: [string, (context: Context) => void][] = [
+    ["a network failure", ({ backend }) => backend.answerProposal({ outcome: "network_failure" })],
+    ["a request that rejects", ({ backend }) => backend.failProposal()],
+    [
+      "a refusal by the backend",
+      ({ backend }) =>
+        backend.answerProposal({ outcome: "problem", problem: { kind: "map_not_found", message: "Gone." } }),
+    ],
+    [
+      "an answer that is no proposal",
+      ({ backend }) => backend.answerProposal({ outcome: "ok", body: { columns: 20 } as unknown as GridProposal }),
+    ],
+    [
+      "a proposal of something that is not a number of columns",
+      ({ backend }) =>
+        backend.answerProposal({
+          outcome: "ok",
+          body: { available: true, source: "detected", columns: "20" } as unknown as GridProposal,
+        }),
+    ],
+  ];
+  it.each(failures)("failed: %s is shown as failed, and the field stays usable (FR-066)", async (_name, fail) => {
+    const context = await withMap();
+    fail(context);
+    await settled();
+    expect(context.controller.getState().workspace.proposal).toEqual({ status: "failed" });
+    expect(context.controller.getState().workspace.columnsInput).toBe("");
+    expect(context.controller.getState().workspace.map?.file).toBe(context.first);
+    context.controller.setColumns("20");
+    expect(context.controller.getState().workspace.columnsInput).toBe("20");
+  });
+
+  it("late: an answer for a map since replaced is dropped, whatever it says", async () => {
+    const context = await withMap();
+    const second = fileNamed("second.f1");
+    await load(context, second);
+    expect(context.backend.proposals()).toEqual(["map-of-first.f1", "map-of-second.f1"]);
+    const before = context.controller.getState();
+
+    context.backend.answerProposal(proposed(20), 1);
+    await settled();
+    expect(context.controller.getState()).toBe(before);
+    expect(before.workspace.proposal).toEqual({ status: "waiting" });
+
+    // The answer for the map that is loaded is taken.
+    context.backend.answerProposal(proposed(25), 2);
+    await settled();
+    expect(context.controller.getState().workspace.columnsInput).toBe("25");
+  });
+
+  it("late: a failure for a map since replaced is dropped too", async () => {
+    const context = await withMap();
+    await load(context, fileNamed("second.f1"));
+    const before = context.controller.getState();
+    context.backend.answerProposal({ outcome: "network_failure" }, 1);
+    await settled();
+    expect(context.controller.getState()).toBe(before);
+  });
+});
+
+describe("the columns field and the consent to a crop", () => {
+  it("the field holds the text as given, and a change of it takes the consent back", async () => {
+    const context = await withMap();
+    context.controller.setColumns("30");
+    context.controller.setCropConsent(true);
+    expect(context.controller.getState().workspace.columnsInput).toBe("30");
+    expect(context.controller.getState().workspace.cropConsent).toBe(true);
+    context.controller.setColumns("abc");
+    expect(context.controller.getState().workspace.columnsInput).toBe("abc");
+    expect(context.controller.getState().workspace.cropConsent).toBe(false);
+  });
+
+  it("neither does anything with no map", async () => {
+    const context = await startWith(ok(settingsWith()));
+    const before = context.controller.getState();
+    context.controller.setColumns("20");
+    context.controller.setCropConsent(true);
+    await context.controller.confirmGrid();
+    expect(context.controller.getState()).toBe(before);
+    expect(context.backend.confirmations()).toEqual([]);
+  });
+});
+
+describe("confirming a grid (FR-030, FR-065)", () => {
+  it("sent: the columns of the field go to the backend for this map, and the answer is shown as awaited", async () => {
+    const context = await withMap();
+    context.controller.setColumns(" 20 ");
+    void context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toEqual([
+      { mapId: "map-of-first.f1", confirmation: { columns: 20, crop_consent: false } },
+    ]);
+    const { workspace } = context.controller.getState();
+    expect(workspace.gridConfirmation).toEqual({ status: "confirming" });
+    expect(workspace.grid).toBeNull();
+  });
+
+  it("confirmed: the grid is the backend's answer, never the screen's own calculation", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    // Not what the rule gives for 20 columns: it is the answer that is kept.
+    const answer: ConfirmedGrid = { ...grid20, rows: 14, working_height_px: 280 };
+    context.backend.answerGrid(confirmedAs(answer));
+    await done;
+    const { workspace } = context.controller.getState();
+    expect(workspace.grid).toBe(answer);
+    expect(workspace.gridConfirmation).toEqual({ status: "idle" });
+    expect(workspace.columnsInput).toBe("20");
+  });
+
+  it("confirmed: step 3 opens, in the same change as the grid arrives", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    const seen: unknown[] = [];
+    context.controller.subscribe(() => {
+      const { workspace } = context.controller.getState();
+      seen.push([workspace.grid, workspace.openStep]);
+    });
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(seen).toEqual([[grid20, 3]]);
+  });
+
+  it.each([
+    ["an empty field", "", false],
+    ["text that is no number", "abc", false],
+    ["more columns than the settings allow", "51", false],
+    ["columns the grid rule refuses", "45", false],
+    ["columns that need a crop, without consent", "30", false],
+  ])("not sent: %s", async (_name, text, consent) => {
+    const context = await withMap();
+    context.controller.setColumns(text);
+    context.controller.setCropConsent(consent);
+    const before = context.controller.getState();
+    await context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toEqual([]);
+    expect(context.controller.getState()).toBe(before);
+  });
+
+  it("sent with the consent when the columns need a crop and the user consented (FR-026)", async () => {
+    const context = await withMap();
+    context.controller.setColumns("30");
+    context.controller.setCropConsent(true);
+    const done = context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toEqual([
+      { mapId: "map-of-first.f1", confirmation: { columns: 30, crop_consent: true } },
+    ]);
+    context.backend.answerGrid(confirmedAs(grid30));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBe(grid30);
+  });
+
+  it("a confirmed crop leaves the user's file and its address as they were (FR-028)", async () => {
+    const context = await withGrid(grid30);
+    const { map } = context.controller.getState().workspace;
+    expect(map?.file).toBe(context.first);
+    expect(map?.objectUrl).toBe("blob:test-1");
+    expect(context.urls.made()).toEqual(["blob:test-1"]);
+    expect(context.urls.revoked()).toEqual([]);
+  });
+
+  it("a second confirmation while one is awaited is ignored", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    await context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toHaveLength(1);
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBe(grid20);
+  });
+
+  it("is not sent again once the grid is confirmed", async () => {
+    const context = await withGrid();
+    await context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toHaveLength(1);
+  });
+});
+
+describe("a grid the backend refuses (FR-066)", () => {
+  async function refusedGrid(): Promise<Context> {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    context.backend.answerGrid({ outcome: "problem", problem: gridRefusal });
+    await done;
+    return context;
+  }
+
+  it("refused: the Problem is held for the field, and the grid stays unconfirmed", async () => {
+    const context = await refusedGrid();
+    const { workspace } = context.controller.getState();
+    expect(workspace.gridConfirmation).toEqual({ status: "refused", problem: gridRefusal });
+    expect(workspace.grid).toBeNull();
+    expect(workspace.openStep).toBe(2);
+    expect(workspace.columnsInput).toBe("20");
+  });
+
+  it("refused: the next change of the field clears it", async () => {
+    const context = await refusedGrid();
+    context.controller.setColumns("21");
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "idle" });
+  });
+
+  it("refused: the grid can be confirmed again without a reload", async () => {
+    const context = await refusedGrid();
+    const done = context.controller.confirmGrid();
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "confirming" });
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBe(grid20);
+  });
+
+  const failures: [string, (context: Context) => void][] = [
+    ["a network failure", ({ backend }) => backend.answerGrid({ outcome: "network_failure" })],
+    ["a request that rejects", ({ backend }) => backend.failGrid()],
+    [
+      "an answer that is no grid",
+      ({ backend }) => backend.answerGrid({ outcome: "ok", body: { columns: 20 } as unknown as ConfirmedGrid }),
+    ],
+  ];
+  it.each(failures)("not answered: %s is shown where refusals are, and can be retried", async (_name, fail) => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const first = context.controller.confirmGrid();
+    fail(context);
+    await first;
+    const { workspace } = context.controller.getState();
+    expect(workspace.gridConfirmation).toEqual({ status: "refused", problem: gridNotConfirmedProblem() });
+    expect(workspace.grid).toBeNull();
+    expect(workspace.map?.file).toBe(context.first);
+    expect(workspace.columnsInput).toBe("20");
+
+    const second = context.controller.confirmGrid();
+    expect(context.backend.confirmations()).toHaveLength(2);
+    context.backend.answerGrid(confirmedAs(grid20));
+    await second;
+    expect(context.controller.getState().workspace.grid).toBe(grid20);
+  });
+});
+
+// The rule for an answer that arrives late: a confirmation is abandoned by any change of
+// the columns field or of the consent, and by a new map. Its answer, whatever it says, is
+// then dropped, and the grid stays unconfirmed until the user confirms again.
+describe("a late answer to a confirmation", () => {
+  it("late: dropped when the field changed while it was awaited", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    context.controller.setColumns("25");
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "idle" });
+    const before = context.controller.getState();
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState()).toBe(before);
+    expect(before.workspace.grid).toBeNull();
+    expect(before.workspace.openStep).toBe(2);
+  });
+
+  it("late: dropped even when the field was changed back to the value sent", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    context.controller.setColumns("25");
+    context.controller.setColumns("20");
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBeNull();
+  });
+
+  it("late: a refusal is dropped as well", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    context.controller.setColumns("25");
+    context.backend.answerGrid({ outcome: "problem", problem: gridRefusal });
+    await done;
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "idle" });
+  });
+
+  it("late: dropped when the consent was taken back while it was awaited", async () => {
+    const context = await withMap();
+    context.controller.setColumns("30");
+    context.controller.setCropConsent(true);
+    const done = context.controller.confirmGrid();
+    context.controller.setCropConsent(false);
+    context.backend.answerGrid(confirmedAs(grid30));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBeNull();
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "idle" });
+  });
+
+  it("late: the answer to an abandoned confirmation is not taken for the one sent after it", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const first = context.controller.confirmGrid();
+    context.controller.setColumns("16");
+    const second = context.controller.confirmGrid();
+    expect(context.backend.confirmations().map((sent) => sent.confirmation.columns)).toEqual([20, 16]);
+
+    context.backend.answerGrid(confirmedAs(grid20), 1);
+    await first;
+    expect(context.controller.getState().workspace.grid).toBeNull();
+    expect(context.controller.getState().workspace.gridConfirmation).toEqual({ status: "confirming" });
+
+    const grid16: ConfirmedGrid = { ...grid20, columns: 16, rows: 12, cell_size_px: 25 };
+    context.backend.answerGrid(confirmedAs(grid16), 2);
+    await second;
+    expect(context.controller.getState().workspace.grid).toBe(grid16);
+  });
+
+  it("late: dropped when the map was replaced while it was awaited", async () => {
+    const context = await withMap();
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    await load(context, fileNamed("second.f1"));
+    const before = context.controller.getState();
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState()).toBe(before);
+    expect(before.workspace.grid).toBeNull();
+    expect(before.workspace.gridConfirmation).toEqual({ status: "idle" });
+    expect(before.workspace.openStep).toBe(2);
+  });
+});
+
+describe("changing a confirmed grid (FR-033)", () => {
+  /** A trace that ended with nothing placed: there is a feed, and no result to lose. */
+  const emptyTrace: readonly TraceInput[] = [
+    traceStarted,
+    { kind: "event", event: { ...recordedEvent("completed"), seq: 1 } },
+  ];
+
+  it("changed with no result: unconfirmed at once, with the new text, and the trace is cleared, in one change", async () => {
+    const context = await withGrid();
+    context.trace(emptyTrace);
+    expect(context.controller.getState().trace.status).toBe("completed");
+    let told = 0;
+    context.controller.subscribe(() => {
+      told += 1;
+    });
+    context.controller.setColumns("2");
+    const { workspace, trace } = context.controller.getState();
+    expect(told).toBe(1);
+    expect(workspace.grid).toBeNull();
+    expect(workspace.columnsInput).toBe("2");
+    expect(workspace.pendingConfirmation).toBeNull();
+    expect(trace).toEqual(idleTrace);
+  });
+
+  it("the same text given again changes nothing", async () => {
+    const context = await withGrid();
+    const before = context.controller.getState();
+    context.controller.setColumns("20");
+    expect(context.controller.getState()).toBe(before);
+  });
+
+  it("the consent cannot be changed on a confirmed grid", async () => {
+    const context = await withGrid(grid30);
+    const before = context.controller.getState();
+    context.controller.setCropConsent(false);
+    expect(context.controller.getState()).toBe(before);
+  });
+
+  it("asked with a result not downloaded: the field and the grid stay as they were", async () => {
+    const context = await withGrid();
+    context.trace([traceStarted, ...traceResult]);
+    context.controller.setColumns("25");
+    const { workspace, trace } = context.controller.getState();
+    expect(workspace.pendingConfirmation).toEqual({ action: "change_grid", columnsInput: "25" });
+    expect(workspace.columnsInput).toBe("20");
+    expect(workspace.grid).toBe(grid20);
+    expect(trace.status).toBe("completed");
+  });
+
+  it("refused: the field, the grid and the result are kept", async () => {
+    const context = await withGrid();
+    context.trace([traceStarted, ...traceResult]);
+    const before = context.controller.getState();
+    context.controller.setColumns("25");
+    await context.controller.answerConfirmation(false);
+    const after = context.controller.getState();
+    expect(after.workspace).toEqual(before.workspace);
+    expect(after.workspace.grid).toBe(grid20);
+    expect(after.trace).toBe(before.trace);
+  });
+
+  it("confirmed: the grid is unconfirmed, the field holds the new text, geometry and feed are cleared", async () => {
+    const context = await withGrid();
+    context.trace([traceStarted, ...traceResult]);
+    context.controller.setColumns("25");
+    await context.controller.answerConfirmation(true);
+    const { workspace, trace } = context.controller.getState();
+    expect(workspace.pendingConfirmation).toBeNull();
+    expect(workspace.grid).toBeNull();
+    expect(workspace.columnsInput).toBe("25");
+    expect(trace).toEqual(idleTrace);
+    // Nothing was sent: the new grid waits for the user to confirm it.
+    expect(context.backend.confirmations()).toHaveLength(1);
+  });
+
+  it("a second confirmation is asked for the new columns, and replaces the first grid", async () => {
+    const context = await withGrid(grid30);
+    context.controller.setColumns("20");
+    const done = context.controller.confirmGrid();
+    expect(context.backend.confirmations().at(-1)).toEqual({
+      mapId: "map-of-first.f1",
+      confirmation: { columns: 20, crop_consent: false },
+    });
+    context.backend.answerGrid(confirmedAs(grid20));
+    await done;
+    expect(context.controller.getState().workspace.grid).toBe(grid20);
+  });
+});
+
+describe("the grid while a trace is running (FR-034)", () => {
+  it("running: the field, the consent and the confirmation do nothing", async () => {
+    const context = await withMap();
+    context.controller.setColumns("30");
+    context.trace([traceStarted]);
+    const before = context.controller.getState();
+    context.controller.setColumns("20");
+    context.controller.setCropConsent(true);
+    await context.controller.confirmGrid();
+    expect(context.controller.getState()).toBe(before);
+    expect(context.backend.confirmations()).toEqual([]);
+  });
+
+  it("running: a confirmed grid stays confirmed", async () => {
+    const context = await withGrid();
+    context.trace([traceStarted]);
+    const before = context.controller.getState();
+    context.controller.setColumns("25");
+    expect(context.controller.getState()).toBe(before);
+    expect(before.workspace.grid).toBe(grid20);
+  });
+
+  it("running: a change asked before the trace started is not carried out when answered", async () => {
+    const context = await withGrid();
+    context.trace([traceStarted, ...traceResult]);
+    context.controller.setColumns("25");
+    context.trace([{ kind: "reset" }, traceStarted]);
+    await context.controller.answerConfirmation(true);
+    const { workspace, trace } = context.controller.getState();
+    expect(workspace.grid).toBe(grid20);
+    expect(workspace.columnsInput).toBe("20");
+    expect(workspace.pendingConfirmation).toBeNull();
+    expect(trace.status).toBe("running");
   });
 });

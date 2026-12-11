@@ -84,6 +84,9 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     setTheme: vi.fn<Controller["setTheme"]>(),
     loadMap: () => Promise.resolve(),
     answerConfirmation: () => Promise.resolve(),
+    setColumns: () => undefined,
+    setCropConsent: () => undefined,
+    confirmGrid: () => Promise.resolve(),
     openStep: () => undefined,
   };
 }
@@ -451,7 +454,8 @@ async function openWorkspace(): Promise<Story> {
         sent.push(file);
         waiting.push(resolve);
       }),
-    getGridProposal: unused,
+    // Asked for with every map; never answered in the stories of User Story 1.
+    getGridProposal: () => new Promise(() => undefined),
     confirmGrid: unused,
     startTrace: unused,
     cancelTrace: unused,

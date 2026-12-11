@@ -207,6 +207,7 @@ const FIELDS = [
   "columnsInput",
   "cropConsent",
   "grid",
+  "gridConfirmation",
   "selectedModelId",
   "showToolCalls",
   "theme",
@@ -240,6 +241,7 @@ describe("the workspace state", () => {
       columnsInput: "",
       cropConsent: false,
       grid: null,
+      gridConfirmation: { status: "idle" },
       selectedModelId: null,
       showToolCalls: null,
       theme: null,
@@ -608,10 +610,20 @@ describe("the proposal", () => {
     expect(state.columnsInput).toBe("");
   });
 
-  it("is none when the request for it fails", () => {
+  it("is failed when the request for it fails, which is not the same as none (FR-066)", () => {
     const state = run(withMap, [requested, { type: "proposal_failed", mapId: details.map_id }]);
-    expect(state.proposal).toEqual({ status: "none" });
+    expect(state.proposal).toEqual({ status: "failed" });
     expect(state.columnsInput).toBe("");
+    expect(changed(withMap, state)).toEqual(["proposal"]);
+  });
+
+  it("a failed one goes with its map", () => {
+    const state = run(withMap, [
+      requested,
+      { type: "proposal_failed", mapId: details.map_id },
+      otherMapLoaded,
+    ]);
+    expect(state.proposal).toEqual({ status: "none" });
   });
 
   it("never replaces typed text (FR-031)", () => {
@@ -732,6 +744,70 @@ describe("the grid", () => {
     expect(downloaded.downloaded).toBe(true);
     expect(run(downloaded, [{ type: "grid_unconfirmed" }]).downloaded).toBe(false);
     expect(run(downloaded, [{ type: "grid_confirmed", grid: croppedGrid }]).downloaded).toBe(false);
+  });
+});
+
+describe("the confirmation of a grid (FR-065, FR-066)", () => {
+  const typed = run(withMap, [{ type: "columns_typed", text: "10" }]);
+  const started: WorkspaceAction = { type: "grid_confirmation_started" };
+  const refusal: Problem = { kind: "crop_too_large", message: "Too large a crop.", nearest_columns: 9 };
+  const refusedAction: WorkspaceAction = { type: "grid_confirmation_refused", problem: refusal };
+  const confirming = run(typed, [started]);
+  const refused = run(confirming, [refusedAction]);
+
+  it("is idle until it is asked for, and after a map is loaded", () => {
+    expect(withMap.gridConfirmation).toEqual({ status: "idle" });
+    expect(run(confirming, [otherMapLoaded]).gridConfirmation).toEqual({ status: "idle" });
+    expect(run(refused, [otherMapLoaded]).gridConfirmation).toEqual({ status: "idle" });
+  });
+
+  it("is confirming while the answer is awaited, and nothing else changes", () => {
+    expect(confirming.gridConfirmation).toEqual({ status: "confirming" });
+    expect(changed(typed, confirming)).toEqual(["gridConfirmation"]);
+  });
+
+  it("is not started with no map, or with a grid already confirmed", () => {
+    expect(reduceWorkspace(ready, started, idleTrace)).toBe(ready);
+    expect(reduceWorkspace(withGrid, started, idleTrace)).toBe(withGrid);
+  });
+
+  it("holds the backend's refusal, and the grid stays unconfirmed", () => {
+    expect(refused.gridConfirmation).toEqual({ status: "refused", problem: refusal });
+    expect(refused.grid).toBeNull();
+    expect(changed(confirming, refused)).toEqual(["gridConfirmation"]);
+  });
+
+  it("takes a refusal only while an answer is awaited", () => {
+    expect(reduceWorkspace(typed, refusedAction, idleTrace)).toBe(typed);
+  });
+
+  it("can be asked for again after a refusal", () => {
+    expect(run(refused, [started]).gridConfirmation).toEqual({ status: "confirming" });
+  });
+
+  it("a refusal is cleared by the next change of the field or of the consent", () => {
+    expect(run(refused, [{ type: "columns_typed", text: "9" }]).gridConfirmation).toEqual({ status: "idle" });
+    expect(run(refused, [{ type: "crop_consent_changed", consent: true }]).gridConfirmation).toEqual({
+      status: "idle",
+    });
+  });
+
+  it("a change of the field or of the consent while it is awaited abandons it", () => {
+    expect(run(confirming, [{ type: "columns_typed", text: "9" }]).gridConfirmation).toEqual({ status: "idle" });
+    expect(run(confirming, [{ type: "crop_consent_changed", consent: true }]).gridConfirmation).toEqual({
+      status: "idle",
+    });
+  });
+
+  it("the same text or the same consent given again changes nothing", () => {
+    expect(reduceWorkspace(refused, { type: "columns_typed", text: "10" }, idleTrace)).toBe(refused);
+    expect(reduceWorkspace(refused, { type: "crop_consent_changed", consent: false }, idleTrace)).toBe(refused);
+  });
+
+  it("is idle once the grid is confirmed", () => {
+    const state = run(confirming, [{ type: "grid_confirmed", grid: exactGrid }]);
+    expect(state.grid).toBe(exactGrid);
+    expect(state.gridConfirmation).toEqual({ status: "idle" });
   });
 });
 

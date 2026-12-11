@@ -297,6 +297,23 @@ export function confirmUnavailableMessage(reason: ConfirmUnavailable): string {
   }
 }
 
+/** The kind of `gridNotConfirmedProblem`. Not a kind of the contract: the screen's own. */
+const GRID_NOT_CONFIRMED = "grid_not_confirmed_no_answer";
+
+/**
+ * A confirmation of the grid that got no answer from the backend (FR-066), in the shape of
+ * a refusal, so that it is shown where refusals of a grid are shown: under the columns
+ * field. Its kind is not one of the contract's, so `problemMessage` gives its message as
+ * written here.
+ */
+export function gridNotConfirmedProblem(): Problem {
+  return {
+    kind: GRID_NOT_CONFIRMED,
+    message:
+      "The grid could not be confirmed: the backend did not answer. Check that it is running, then confirm again.",
+  };
+}
+
 /** A confirmed grid in words, with the cropped size when the image was cropped (FR-027). */
 export function gridConfirmedMessage(grid: ConfirmedGrid): string {
   const size = `${exactFitLabel(grid.columns, grid.rows)} cells of ${formatPixels(grid.cell_size_px)}.`;

@@ -15,6 +15,7 @@ import {
   exactFitsHeading,
   gridChangeNote,
   gridConfirmedMessage,
+  gridNotConfirmedProblem,
   gridFillsImageMessage,
   gridLockedMessage,
   gridRefusalMessage,
@@ -306,6 +307,19 @@ describe("a map that could not be sent (FR-066)", () => {
     );
     // Shown through the same function as a refusal, it reads as written.
     expect(problemMessage(notSent, { fileName: "cellar.png" })).toBe(notSent.message);
+  });
+});
+
+describe("a grid whose confirmation got no answer (FR-066)", () => {
+  it("is a problem of a kind of the screen's own, whose message says what to do", () => {
+    const notConfirmed = gridNotConfirmedProblem();
+    expect(KNOWN_KINDS).not.toContain(notConfirmed.kind);
+    expect(notConfirmed.message).toBe(
+      "The grid could not be confirmed: the backend did not answer. Check that it is running, then confirm again.",
+    );
+    expect(notConfirmed.nearest_columns).toBeUndefined();
+    // Shown through the same function as a refusal, it reads as written.
+    expect(problemMessage(notConfirmed)).toBe(notConfirmed.message);
   });
 });
 

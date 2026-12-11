@@ -11,7 +11,13 @@
  * functions that need it take it as an argument, as it is at the time of the call.
  *
  * The reducer does not send anything, revoke an object URL or reset the trace: the
- * controller does, and tells the reducer what happened.
+ * controller does, and tells the reducer what happened. The controller also decides which
+ * answer to a confirmation of the grid is still wanted, and refuses every change of the grid
+ * while a trace is running (FR-034).
+ *
+ * Two things are held beyond the data model's list, because the Grid step has to show them
+ * (FR-065, FR-066): a proposal that could not be fetched, which is not "none"; and where the
+ * confirmation of the grid stands (`gridConfirmation`).
  */
 
 import type {
@@ -55,7 +61,19 @@ export type ProposalState =
   | { readonly status: "none" }
   | { readonly status: "waiting" }
   | { readonly status: "available"; readonly source: "detected" | "estimated"; readonly columns: number }
-  | { readonly status: "not_available"; readonly reason: string };
+  | { readonly status: "not_available"; readonly reason: string }
+  /** The request got no usable answer. The field stays usable (FR-066). */
+  | { readonly status: "failed" };
+
+/**
+ * Where the confirmation of the grid stands: not asked for, awaited (FR-065), or refused,
+ * with the backend's Problem or one of the screen's own for "no answer" (FR-066). Once the
+ * grid is confirmed it is idle again: the grid itself says so.
+ */
+export type GridConfirmationState =
+  | { readonly status: "idle" }
+  | { readonly status: "confirming" }
+  | { readonly status: "refused"; readonly problem: Problem };
 
 /** The steps of the panel, by number. */
 export type Step = 1 | 2 | 3 | 4;
@@ -101,6 +119,7 @@ export interface WorkspaceState {
   readonly columnsInput: string;
   readonly cropConsent: boolean;
   readonly grid: ConfirmedGrid | null;
+  readonly gridConfirmation: GridConfirmationState;
   readonly selectedModelId: string | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly showToolCalls: boolean | null;
@@ -142,6 +161,10 @@ export type WorkspaceAction =
   /** The user typed in the columns field, or chose a suggestion. */
   | { readonly type: "columns_typed"; readonly text: string }
   | { readonly type: "crop_consent_changed"; readonly consent: boolean }
+  /** "Confirm a grid" was sent. */
+  | { readonly type: "grid_confirmation_started" }
+  /** The backend refused the grid, or gave no answer: the problem says which. */
+  | { readonly type: "grid_confirmation_refused"; readonly problem: Problem }
   /** The backend's answer to "confirm a grid". */
   | { readonly type: "grid_confirmed"; readonly grid: ConfirmedGrid }
   /** A confirmed grid was changed (FR-033). The trace has been reset by then. */
@@ -179,6 +202,8 @@ export type WorkspaceAction =
 
 const idleUpload: UploadState = { status: "idle" };
 const noProposal: ProposalState = { status: "none" };
+const failedProposal: ProposalState = { status: "failed" };
+const notConfirming: GridConfirmationState = { status: "idle" };
 const idleDownload: DownloadState = { status: "idle" };
 const fitView: MapViewState = { mode: "fit" };
 
@@ -196,6 +221,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     columnsInput: "",
     cropConsent: false,
     grid: null,
+    gridConfirmation: notConfirming,
     selectedModelId: null,
     showToolCalls: remembered?.showToolCalls ?? null,
     theme: remembered?.theme ?? null,
@@ -231,9 +257,14 @@ function isCurrentMap(state: WorkspaceState, mapId: string): boolean {
   return state.map !== null && state.map.details.map_id === mapId;
 }
 
-/** The text of the columns field replaced, and the consent given for the old text with it. */
+/**
+ * The text of the columns field replaced, and with it the consent given for the old text
+ * and whatever was said or awaited about confirming it.
+ */
 function withColumns(state: WorkspaceState, text: string): WorkspaceState {
-  return text === state.columnsInput ? state : { ...state, columnsInput: text, cropConsent: false };
+  return text === state.columnsInput
+    ? state
+    : { ...state, columnsInput: text, cropConsent: false, gridConfirmation: notConfirming };
 }
 
 function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState): WorkspaceState {
@@ -304,6 +335,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         columnsInput: "",
         cropConsent: false,
         grid: null,
+        gridConfirmation: notConfirming,
         openStep: 2,
         drawerOpen: true,
         downloaded: false,
@@ -314,7 +346,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
     case "proposal_requested":
       return isCurrentMap(state, action.mapId) ? { ...state, proposal: { status: "waiting" } } : state;
     case "proposal_failed":
-      return isCurrentMap(state, action.mapId) ? { ...state, proposal: noProposal } : state;
+      return isCurrentMap(state, action.mapId) ? { ...state, proposal: failedProposal } : state;
     case "proposal_received": {
       if (!isCurrentMap(state, action.mapId)) return state;
       const { proposal } = action;
@@ -334,9 +366,26 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
     case "columns_typed":
       return withColumns(state, action.text);
     case "crop_consent_changed":
-      return action.consent === state.cropConsent ? state : { ...state, cropConsent: action.consent };
+      // What was said or awaited about confirming was about the old consent.
+      return action.consent === state.cropConsent
+        ? state
+        : { ...state, cropConsent: action.consent, gridConfirmation: notConfirming };
+    case "grid_confirmation_started":
+      return state.map === null || state.grid !== null
+        ? state
+        : { ...state, gridConfirmation: { status: "confirming" } };
+    case "grid_confirmation_refused":
+      return state.gridConfirmation.status === "confirming"
+        ? { ...state, gridConfirmation: { status: "refused", problem: action.problem } }
+        : state;
     case "grid_confirmed":
-      return { ...state, grid: action.grid, downloaded: false, download: idleDownload };
+      return {
+        ...state,
+        grid: action.grid,
+        gridConfirmation: notConfirming,
+        downloaded: false,
+        download: idleDownload,
+      };
     case "grid_unconfirmed":
       return state.grid === null
         ? state
