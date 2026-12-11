@@ -482,12 +482,6 @@ def test_a_new_map_discards_the_grid_of_the_map_before_it(
     validate_problem(client.get(working_image_address(second)), 409, "grid_not_confirmed")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a discarded trace can be asked for once a trace can be started: the start-a-trace "
-    "and event-stream routes arrive in T078. Remove this mark then. Until then the rule is "
-    "tested on the session, in tests/unit/test_session.py",
-)
 def test_confirming_a_grid_discards_the_trace(backend: Backend, client: httpx.Client) -> None:
     """CR-004, as the contract shows it: the trace's id is no longer found."""
     map_id = submit_flat(backend, client, 400, 300)
@@ -500,6 +494,26 @@ def test_confirming_a_grid_discards_the_trace(backend: Backend, client: httpx.Cl
     confirmed(confirm(client, map_id, 4, False))
 
     validate_problem(client.get(trace["events_url"]), 404, "trace_not_found")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="the cancel route arrives in T095. Remove this mark then. Until then the discarded "
+    "trace is seen through its stream, in the test above",
+)
+def test_a_trace_discarded_by_a_new_grid_cannot_be_cancelled(
+    backend: Backend, client: httpx.Client
+) -> None:
+    """CR-004 again, through request 6: the trace's id is no longer found there either."""
+    map_id = submit_flat(backend, client, 400, 300)
+    confirmed(confirm(client, map_id, 4, False))
+    model_id = backend.configuration["workspace"]["providers"][0]["models"][0]["id"]
+    started = client.post(f"{API}/traces", json={"map_id": map_id, "model_id": model_id})
+    assert started.status_code == 201, started.text
+    trace: Document = started.json()
+
+    confirmed(confirm(client, map_id, 4, False))
+
     validate_problem(
         client.post(f"{API}/traces/{trace['trace_id']}/cancel"), 404, "trace_not_found"
     )

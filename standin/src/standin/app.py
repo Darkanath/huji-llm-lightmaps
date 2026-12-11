@@ -13,17 +13,25 @@ Every answer that is not a success has the contract's ``Problem`` body (FR-074):
 - any error nothing handled is ``internal_error``.
 
 One line is logged per request: the method, the path, the status code and the time taken.
-The query, the headers and the bodies are never logged.
+The query, the headers and the bodies are never logged. One more is logged when a trace
+ends, with how it ended.
+
+A trace's stream is the scenario player's events, one server-sent event each. The stream is
+opened by a dependency, so that a refusal is answered before the stream begins; the same
+dependency ends the trace when the request is over without an ending event, which is how
+the reader going away stops it (CR-010, FR-094).
 """
 
 import logging
 import time
+from collections.abc import AsyncGenerator, AsyncIterable
 from http import HTTPStatus
 from typing import Annotated, Final
 
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import ConfigDict
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -42,11 +50,14 @@ from standin.contract.models import (
     Provider,
     Settings,
     Theme,
+    TraceStart,
+    TraceStarted,
 )
 from standin.grid import GridRefusal, calculate_grid, proposed_columns
+from standin.player import Clock, RealClock, play
 from standin.problems import Refusal
 from standin.scenarios import ProposalUnavailable, Startup
-from standin.session import Map, Session
+from standin.session import Map, Session, StreamAlreadyOpened, Trace
 
 CONTRACT_VERSION: Final = "1.0.0"
 """``info.version`` of the contract's ``openapi.json``, which a contract test compares."""
@@ -54,6 +65,7 @@ API: Final = "/api/v1"
 """Where every address of the contract starts."""
 
 log = logging.getLogger("standin.requests")
+trace_log = logging.getLogger("standin.traces")
 
 
 class Refused(Exception):
@@ -107,16 +119,28 @@ def settings_of(startup: Startup) -> Settings:
     )
 
 
-def create_app(startup: Startup) -> FastAPI:
-    """The application for one configuration, its scenarios and one session."""
+def session_of(app: FastAPI) -> Session:
+    """The one session of an application built by ``create_app``. For tests: no route of the
+    contract shows the state of a trace whose stream has closed."""
+    session: Session = app.state.session
+    return session
+
+
+def create_app(startup: Startup, clock: Clock | None = None) -> FastAPI:
+    """The application for one configuration, its scenarios and one session.
+
+    ``clock`` paces the traces; left out, it is the real one.
+    """
     # FastAPI's own description and its pages are not requests of the contract.
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
     app.add_middleware(RequestLog)
     _add_error_handlers(app)
     session = Session()  # The one session: what this application holds for its one user.
+    app.state.session = session
     _add_settings_route(app, startup)
     _add_map_routes(app, startup, session)
     _add_grid_routes(app, startup, session)
+    _add_trace_routes(app, startup, session, RealClock() if clock is None else clock)
     return app
 
 
@@ -139,7 +163,9 @@ def _add_map_routes(app: FastAPI, startup: Startup, session: Session) -> None:
     async def submit_map(  # pyright: ignore[reportUnusedFunction]
         request: Request, filename: Annotated[str, Query(min_length=1)]
     ) -> MapDetails:
-        # A refusal for the state of the session belongs here, before the body is read.
+        # Refused for the state of the session before the body is read, whatever it holds.
+        if session.trace_running:
+            raise Refused(problems.trace_running())
         data = await _body_within(request, config.max_file_size_bytes)
         if data is None:
             raise Refused(problems.file_too_large(config))
@@ -220,7 +246,9 @@ def _add_grid_routes(app: FastAPI, startup: Startup, session: Session) -> None:
         map_id: str, confirmation: _GridConfirmationAsWritten
     ) -> ConfirmedGrid:
         held = held_map(map_id)
-        # A refusal for the state of the session belongs here, before the rule is applied.
+        # Refused for the state of the session before the rule is applied.
+        if session.trace_running:
+            raise Refused(problems.trace_running())
         # Always from the original image, never from an earlier working image (FR-027).
         result = calculate_grid(
             width=held.width,
@@ -262,6 +290,88 @@ def _add_grid_routes(app: FastAPI, startup: Startup, session: Session) -> None:
             media_type=media_types[held.format],
             headers={"cache-control": "no-store"},
         )
+
+
+class _TraceStartAsWritten(TraceStart):
+    """The contract's ``TraceStart``, read strictly: an id is text, as the contract gives it."""
+
+    model_config = ConfigDict(strict=True)
+
+
+def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: Clock) -> None:
+    config = startup.config
+    scenario = startup.active
+    without_key = frozenset(scenario.providers_without_key)
+
+    def events_address(trace_id: str) -> str:
+        return f"{API}/traces/{trace_id}/events"
+
+    # The trace waits: it plays nothing until its stream is opened, and the next start
+    # replaces it (data-model.md, section 4).
+    @app.post(f"{API}/traces", status_code=HTTPStatus.CREATED)
+    async def start_trace(start: _TraceStartAsWritten) -> TraceStarted:  # pyright: ignore[reportUnusedFunction]
+        if session.map_with(start.map_id) is None:
+            raise Refused(problems.map_not_found())
+        if session.trace_running:
+            raise Refused(problems.trace_running())
+        if session.grid is None:
+            raise Refused(problems.grid_not_confirmed())
+        offered = config.model(start.model_id)
+        if offered is None:
+            raise Refused(problems.model_unknown(start.model_id))
+        provider, model = offered
+        if provider.id in without_key:
+            raise Refused(problems.provider_key_missing(provider.name))
+        trace = session.start_trace(model)  # Discards the trace before it (CR-004).
+        return TraceStarted(trace_id=trace.trace_id, events_url=events_address(trace.trace_id))
+
+    async def opened_trace(trace_id: str) -> AsyncGenerator[Trace]:
+        """The trace, its stream opened by this request, or a refusal before any stream.
+
+        What follows the ``yield`` runs when the request is over, however it ended. A trace
+        that is still running then had its reader go away, or its stream never began: it is
+        stopped there and then, with no timer (CR-010, FR-094).
+        """
+        trace = session.trace_with(trace_id)
+        if trace is None:
+            raise Refused(problems.trace_not_found())
+        try:
+            trace.open_stream()
+        except StreamAlreadyOpened as opened:
+            raise Refused(problems.stream_already_opened()) from opened
+        try:
+            yield trace
+        finally:
+            if trace.state == "running":
+                trace.end("dropped")
+            trace_log.info(
+                "trace %s ended: %s, with %d walls, %d portals and %d lights placed",
+                trace.trace_id,
+                trace.ending,
+                trace.walls,
+                trace.portals,
+                trace.lights,
+            )
+
+    # ``event:`` is the event's type, ``id:`` its ``seq``, ``data:`` the whole event on one
+    # line (contract, "The event stream"). The response ends after the ending event.
+    @app.get(f"{API}/traces/{{trace_id}}/events", response_class=EventSourceResponse)
+    async def get_events(  # pyright: ignore[reportUnusedFunction]
+        trace: Annotated[Trace, Depends(opened_trace)],
+    ) -> AsyncIterable[ServerSentEvent]:
+        grid = session.grid
+        assert grid is not None, "a trace is started only on a confirmed grid"
+        async for event in play(
+            scenario,
+            trace,
+            columns=grid.confirmed.columns,
+            rows=grid.confirmed.rows,
+            duration_seconds=config.duration_seconds,
+            clock=clock,
+        ):
+            yield ServerSentEvent(
+                raw_data=event.model_dump_json(), event=event.type, id=str(event.seq)
+            )
 
 
 async def _body_within(request: Request, limit: int) -> bytes | None:

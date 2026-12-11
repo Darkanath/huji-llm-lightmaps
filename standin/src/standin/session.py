@@ -75,8 +75,9 @@ class Grid:
 class Trace:
     """One trace: its state, what it has placed and how it ended.
 
-    Read by the application, changed only through the methods: the player calls
-    ``open_stream``, ``place`` and ``end``; a cancel request calls ``request_cancel``.
+    Read by the application, changed only through the methods: the request for the stream
+    calls ``open_stream``, the player ``place`` and ``end``; a cancel request calls
+    ``request_cancel``.
     """
 
     def __init__(self, trace_id: str, model: config.Model) -> None:
