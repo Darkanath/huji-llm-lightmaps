@@ -217,7 +217,9 @@
 
   /* Layout. */
   --layout-switch-width: 1024px;
-  --layout-panel-width: 380px;
+  --layout-panel-min-width: 380px; /* the least the side panel gets */
+  --layout-panel-share: 33.3333vw; /* a third of the window; the map column takes the rest */
+  --layout-panel-width: max(var(--layout-panel-min-width), var(--layout-panel-share));
   --layout-map-max-width: 1020px;
   --size-map-area-min-height: 240px; /* the map area, however short the window */
   --size-map-notice-width: 440px; /* a notice shown in place of the drop zone */

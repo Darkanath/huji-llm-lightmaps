@@ -620,11 +620,11 @@ test("at or above the switch width the panel is fixed on the right beside the ma
     await expect(drawerButton(page), state).toHaveCount(0);
     await expect(panel(page), state).toBeVisible();
     const [column, side, bar] = [await boxOf(mapColumn(page)), await boxOf(panel(page)), await boxOf(topBar(page))];
-    // The panel: at the right edge, as wide as its token, beneath the top bar.
+    // The panel: at the right edge, a third of the window wide (its token's least width at the narrowest), beneath the top bar.
     expect(Math.abs(right(side) - windowWidth), `${state}: the panel at the right edge`).toBeLessThanOrEqual(TOLERANCE_PX);
-    expect(Math.abs(side.width - (await token(page, "--layout-panel-width"))), `${state}: the panel's width`).toBeLessThanOrEqual(
-      TOLERANCE_PX,
-    );
+    // A third of the window, and no less than the token's least width.
+    const wanted = Math.max(await token(page, "--layout-panel-min-width"), windowWidth / 3);
+    expect(Math.abs(side.width - wanted), `${state}: the panel's width`).toBeLessThanOrEqual(TOLERANCE_PX);
     expect(side.y, `${state}: the panel beneath the top bar`).toBeGreaterThanOrEqual(bottom(bar) - TOLERANCE_PX);
     // The map column: from the left edge to the panel, and not under it.
     expect(Math.abs(column.x), `${state}: the map column at the left edge`).toBeLessThanOrEqual(TOLERANCE_PX);

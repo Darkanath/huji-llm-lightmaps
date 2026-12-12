@@ -198,7 +198,9 @@ and every control edge at 3 to 1, in both themes, and that both themes define th
 | Token | Use | Value |
 |-------|-----|-------|
 | `--layout-switch-width` | Below it the panel becomes a drawer (read from script) | `1024px` |
-| `--layout-panel-width` | The side panel | `380px` |
+| `--layout-panel-min-width` | The least width of the side panel | `380px` |
+| `--layout-panel-share` | The panel's share of the window; the map column takes the rest | `33.3333vw` (a third) |
+| `--layout-panel-width` | The side panel: a third of the window, and no less than its least width | `max(var(--layout-panel-min-width), var(--layout-panel-share))` |
 | `--layout-map-max-width` | The map, the status area, the gallery page | `1020px` |
 | `--size-map-area-min-height` | The least height of the map area, however short the window | `240px` |
 | `--size-map-notice-width` | The widest a notice shown in place of the drop zone gets | `440px` |

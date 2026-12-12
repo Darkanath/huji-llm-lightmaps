@@ -154,6 +154,13 @@ describe("the tokens that do not depend on the theme", () => {
     expect(readTokens().root.get("--layout-switch-width")).toBe("1024px");
   });
 
+  it("give the panel a third of the window, and no less than its least width, through tokens", () => {
+    const { root } = readTokens();
+    expect(root.get("--layout-panel-min-width")).toBe("380px");
+    expect(root.get("--layout-panel-share")).toBe("33.3333vw");
+    expect(root.get("--layout-panel-width")).toBe("max(var(--layout-panel-min-width), var(--layout-panel-share))");
+  });
+
   it("make every motion duration zero when the user prefers reduced motion", () => {
     const { root, css } = readTokens();
     const durations = [...root.keys()].filter((name) => name.startsWith("--motion-duration-"));
