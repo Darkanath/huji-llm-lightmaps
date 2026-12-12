@@ -4,7 +4,7 @@ Summaries are written by the backend from the call and its result (FR-037). They
 never "door" (FR-032), and hold no identifier of a stored file and no image data: a result's
 numbers and counts are used, never its identifiers, and a failure's text is cleaned first.
 
-A later task (T010) adds the stated range of cells of a picture to this module.
+Task T010 adds the stated range of cells of a picture (``cells_range_text``).
 """
 
 import re
@@ -289,3 +289,20 @@ def summarise_outcome(name: str, succeeded: bool, result: Mapping[str, object]) 
     if not succeeded:
         return _failure(result)
     return _success(name, result)
+
+
+def cells_range_text(region_px: tuple[float, float, float, float], cell_size_px: int) -> str:
+    """The stated range of cells of a picture (model-actions.md, "Reading coordinates off a
+    picture"), from the region the tool REPORTED, in map pixels: (x, y, width, height).
+
+    Each number is the pixel value divided by the cell size, to two decimal places.
+    """
+    if cell_size_px < 1:
+        raise ValueError("cell_size_px must be at least 1")
+    x, y, width, height = (value / cell_size_px for value in region_px)
+    left, right, top, bottom = f"{x:.2f}", f"{x + width:.2f}", f"{y:.2f}", f"{y + height:.2f}"
+    return (
+        f"This picture shows columns {left} to {right} and rows {top} to {bottom} "
+        f"({width:.2f} by {height:.2f} cells). Its left edge is x = {left}, "
+        f"its right edge x = {right}, its top edge y = {top}, its bottom edge y = {bottom}."
+    )

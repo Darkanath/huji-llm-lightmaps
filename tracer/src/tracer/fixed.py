@@ -100,3 +100,21 @@ GRID_LINE_WIDTH_PX: Final[int] = 1
 
 GRID_NUMBERED_LINE_WIDTH_PX: Final[int] = 2
 """The width of a numbered grid line, drawn heavier than the others when lines are skipped."""
+
+VIEW_BACKGROUND: Final[tuple[int, int, int]] = (255, 255, 255)
+"""The colour of the margins of the numbered view: plain, so that the numbers stand out."""
+
+VIEW_NUMBER_COLOUR: Final[tuple[int, int, int]] = (20, 40, 160)
+"""The colour of the numbers on the numbered view: the same blue as its grid lines."""
+
+VIEW_LINE_DARK: Final[tuple[int, int, int, int]] = (20, 40, 160, 255)
+"""A numbered grid line (RGBA): fully opaque, the darker shade of research R8."""
+
+VIEW_LINE_LIGHT: Final[tuple[int, int, int, int]] = (20, 40, 160, 90)
+"""A grid line that is not numbered (RGBA): the same blue, translucent, the lighter shade."""
+
+VIEW_LABEL_GAP_PX: Final[int] = 3
+"""The least clear space between two neighbouring numbers, and between a number and the map."""
+
+VIEW_ORIENTATION_CELL_PX: Final[int] = 8
+"""A cell drawn narrower than this cannot be told apart from its neighbours (R8: 6.4 px was not)."""
