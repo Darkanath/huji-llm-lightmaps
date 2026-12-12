@@ -263,6 +263,9 @@ What the model-facing shape of a toolbox action changes, all in `toolbox_actions
 - "portals" where the toolbox says "doors", translated both ways by `terms.py`.
 - A light source has no range: the backend fills it from the configuration when drawing a
   preview and when exporting.
+- A draft named like a committed item, in a preview that draws the committed items too, is
+  refused by the backend before the toolbox is called, with an error of the same five fields:
+  the toolbox would only say that an identifier is used twice.
 - Every action has a required `note`: one short sentence on what the model is doing. The
   first note among a step's toolbox actions and commits is that step's note line in the feed
   (research R4); the note of `end_phase` or `finish` is never shown.

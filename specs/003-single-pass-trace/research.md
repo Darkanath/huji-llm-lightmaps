@@ -195,7 +195,9 @@ SDKs being sufficient and small, not on a measured shortcoming of the wrappers.
 
 ## R6. The MCP client for the toolbox
 
-**Decision**: the official `mcp` client 2.3.0 over streamable HTTP, one session per trace.
+**Decision**: the official `mcp` client 2.3.0 over streamable HTTP, one session held by the
+client for as long as it works: opened by the first call, used by every later call one at a
+time, and opened again after a call was abandoned, timed out or lost its connection (T018).
 
 **Tried** against the toolbox started from its own project on a temporary store:
 
@@ -210,6 +212,21 @@ SDKs being sufficient and small, not on a measured shortcoming of the wrappers.
   `remedy`). It is not an exception.
 - Cancelling a call's task raised `CancelledError` in 0.2 ms, and the same session answered
   the next call. So the stop mechanism of R3 covers toolbox calls too.
+- **Found in T018**, with a server whose tool hangs: cancelling only the call's task returns
+  at once but leaves the tool running in the server and the transport's reader of the
+  response open in this process. So the client closes the session with the call (it sends
+  nothing on leaving, `terminate_on_close=False`): the connection closes, the server sees the
+  caller go and stops the tool, and no task of the call is left here. That took 1 to 2 ms.
+  The same is done after the timeout and after a lost connection; the next call opens a new
+  session, so a restarted toolbox is found again.
+- The session's context managers must be left by the task that entered them, while calls
+  come from several tasks, so the client holds the session in one task of its own.
+- What is not a tool's error and not a result: a server that is not there fails the opening
+  with a connection error (unreachable); a server that dies during a call gives
+  `MCPError(-32000, "Connection closed")` (unreachable); a name that is no tool and a tool
+  that raised give `is_error` true with plain text instead of the five-field JSON (a reply
+  outside the contract, its own error class). The timeout is measured on the injected clock
+  and covers the opening of the session.
 - The toolbox accepts the host names `toolbox` and loopback (`TOOLBOX_ALLOWED_HOSTS`), which
   is what this service uses inside Compose and in tests.
 
