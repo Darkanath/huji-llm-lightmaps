@@ -39,8 +39,13 @@ place.
 
 Four more real traces, made on 2026-12-12 in the same screen with each provider's strongest
 model at medium effort, after their adapters were written. All four ended as completed, none
-drafted the map from the first picture, and no commit was refused. Total cost: 2.15 USD. The
-tracer by then had a fifth phase, checking the result, so "Steps" has five numbers here.
+drafted the map from the first picture, and no commit was refused. Total cost: 2.15 USD.
+
+The phases, the prompts and the graph were the same for all thirteen traces: five phases, the
+last being "Checking the result". Traces 6 to 9 called `finish` from the light-sources phase
+and did no work in "Checking the result", so their "Steps" has four numbers. Traces 10 to 13
+ended the light-sources phase, entered "Checking the result" and finished from there, so
+theirs has five.
 
 | # | Map, model, effort | Steps (per phase) | Time | Cost USD | Walls | Portals | Lights | Toolbox calls (failed) | Refused commits |
 |---|---|---|---|---|---|---|---|---|---|
