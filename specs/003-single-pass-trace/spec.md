@@ -52,6 +52,20 @@ committed item appears on the screen at once. The trace passes through named pha
 exactly one way: completed, cancelled, failed or stopped at the budget cap. Whatever was
 committed can then be exported.
 
+## Clarifications
+
+### Session 2026-12-12
+
+- Q: Are the four open questions (OQ-1 to OQ-4) accepted with the choices this specification
+  made? → A: Yes, all four as proposed. They are decisions of the project owner. Contract
+  1.0.0 and the toolbox's contract stay unchanged in this feature.
+- Q: Is anything added to OQ-3? → A: Yes. When the measured grid has an offset, the trace
+  record notes it, so that a poor result can later be traced to a misaligned grid (FR-083).
+  The screen is still told nothing of the offset.
+- Q: Are the assumptions accepted (the suggested defaults, the phase names, the feed bound,
+  the limit on committed items, how commits appear in the feed, the other points listed in
+  the checklist's notes)? → A: Yes, as placeholders, to be tuned after the first real traces.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Trace a map with a real model and import the result (Priority: P1)
@@ -288,8 +302,9 @@ reason given when there is no proposal.
   proposal is the usable number of columns whose cell size is nearest the measured one; if no
   number is usable, the answer is "not available".
 - **Measured grid does not start at the corner**: the toolbox's measurement has an offset. The
-  proposal still carries columns only; the offset is not used and not reported (grid offsets
-  are out of scope). The overlay may then not sit on the drawn lines, and the user sees that.
+  proposal still carries columns only; the offset is not used and not reported to the screen
+  (grid offsets are out of scope). The overlay may then not sit on the drawn lines, and the
+  user sees that. The trace record notes the offset (FR-083).
 - **The trace is started but its stream is never opened**: no model call is made and nothing
   is spent. Starting another trace replaces it, as the contract says.
 - **Cancel arrives while a commit is being sent**: an item is either committed in full, and
@@ -556,6 +571,12 @@ reason given when there is no proposal.
   provider; the map's file name and sizes; the confirmed grid; the committed geometry; the
   phases reached; the ending with its reason; the counts, elapsed time and cost; whether the
   result is partial; and the settings that governed the trace.
+- **FR-083**: The record of each trace MUST hold the toolbox's grid measurement of the map:
+  whether a grid was found, its source, its cell size and its offset from the map's top-left
+  corner. When the offset is not zero, the record MUST say that the measured grid does not
+  start at the corner the confirmed grid starts at, so that a poor result can be traced to a
+  misaligned grid. The command-line run takes the measurement for the record too. A
+  measurement that could not be taken is recorded as such and stops nothing.
 - **FR-070**: A record MUST be self-contained and in a documented, structured form that a
   program can read and that can be shipped to an observability tool without conversion by
   hand. Shipping it anywhere is out of scope.
@@ -596,8 +617,8 @@ reason given when there is no proposal.
 
 The feature description asks that anything contract 1.0.0 cannot do be stated here, not
 solved by changing the contract. Each question has the choice this specification makes so that
-work can proceed with the contract unchanged; the choice stands unless the project owner
-decides otherwise.
+work can proceed with the contract unchanged. All four choices were accepted by the project
+owner on 2026-12-12 (see Clarifications) and are now decisions.
 
 - **OQ-1 Reason kinds of a failed trace.** The contract names four known kinds
   (`provider_error`, `provider_unavailable`, `invalid_model_output`, `internal_error`) and
@@ -621,11 +642,12 @@ decides otherwise.
   export is marked through the contract, and the fact is written in the trace record
   (FR-054); the file itself does not say it. *Alternative*: record it inside the file, as the
   toolbox already does for an unconfirmed grid. That needs an addition to the toolbox's
-  contract (not the workspace contract) and is a decision for the project owner.
+  contract (not the workspace contract) and is not done in this feature.
 - **OQ-3 A grid measured with an offset.** The contract's proposal carries a source and a
   number of columns only. When the toolbox measures a grid that does not start at the map's
-  corner, the backend cannot say so to the screen. *Choice made*: propose the columns and say
-  nothing of the offset, in line with the recorded deviation on grid offsets.
+  corner, the backend cannot say so to the screen. *Choice made*: propose the columns and tell
+  the screen nothing of the offset, in line with the recorded deviation on grid offsets.
+  *Added by the project owner*: the trace record notes the measured offset (FR-083).
 - **OQ-4 Contract tests that depend on the stand-in.** The contract tests are to run
   unchanged. If one of them turns out to rely on something only the stand-in does (a scripted
   scenario, its pacing), that test is reported to the project owner with the reason; it is not
@@ -663,8 +685,8 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **Budget cap**: the most a trace may cost, in the configured currency.
 - **Model call record**: model, tokens in, tokens out, latency, cost and outcome of one call.
 - **Toolbox call record**: tool, request summary, outcome and duration of one call.
-- **Trace record**: the saved account of one trace: its calls, geometry, ending, totals and
-  governing settings.
+- **Trace record**: the saved account of one trace: its calls, geometry, ending, totals,
+  governing settings and the grid measurement of its map, with any offset.
 - **Export**: the Universal VTT file built by the toolbox from the working image, the
   confirmed grid and the committed items; complete or partial.
 - **Light source defaults / portal defaults**: the configured properties every exported light
@@ -743,8 +765,9 @@ and trace records make possible.
 
 ## Assumptions
 
-- **Suggested defaults**, all settings of the shared configuration, to be adjusted after the
-  first real traces:
+- **Suggested defaults**, all settings of the shared configuration. They and the other
+  assumptions of this section were accepted by the project owner on 2026-12-12 as
+  placeholders, to be tuned after the first real traces:
 
   | Setting                                   | Suggested default                                   |
   |-------------------------------------------|-----------------------------------------------------|

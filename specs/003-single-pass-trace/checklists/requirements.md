@@ -59,3 +59,7 @@
   embedded, not the original, when the user consented to a crop), Principle V (no grid
   offset, carried over), and the evaluation gate of Principle VIII, which cannot apply before
   the evaluation feature exists.
+- Re-validated on 2026-12-12 after clarification; all items still pass. The project owner
+  accepted OQ-1 to OQ-4 as proposed and every assumption as a placeholder to tune after the
+  first real traces, and added to OQ-3 that the trace record notes a measured grid offset
+  (FR-083; numbered after FR-082 so that no existing number moves).
