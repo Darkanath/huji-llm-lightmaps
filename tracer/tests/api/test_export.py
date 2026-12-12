@@ -618,14 +618,14 @@ async def test_an_ending_with_nothing_committed_has_no_export(
 ) -> None:
     """The contract's request 8: 409 ``nothing_to_export``."""
     script: Script | None = None
-    changes: dict[str, object] = {}
+    cap = "1.00"
     if ending == "cancelled":
         script = slow_once(RECORDED, 0, 60.0)
     elif ending == "failed":
         script = first_at(RECORDED, 0, [ProviderFailure("rejected", key_not_accepted=True)])
     else:
-        changes["budget_cap"] = "0.01"
-    async with replayed(tmp_path, real_toolbox, RECORDED, script=script, **changes) as served:
+        cap = "0.01"
+    async with replayed(tmp_path, real_toolbox, RECORDED, script=script, budget_cap=cap) as served:
         map_id = await served.map()
         if ending == "cancelled":
             last = await ended_by_a_cancel(served, map_id)
