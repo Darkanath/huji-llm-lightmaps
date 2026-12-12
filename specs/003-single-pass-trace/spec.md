@@ -393,7 +393,7 @@ reason given when there is no proposal.
   the budget cap per trace and its currency; the step limit; the longest a trace may run in total; the most actions in one step; the
   most committed items; the most feed lines a trace may produce; the longest note and the
   longest reasoning line; timeouts for model calls and toolbox calls; retry counts for provider
-  errors and for unusable output; the interval at which a quiet stream is kept open; whether reasoning summaries are
+  errors and for unusable output; the pause before a provider call is retried; the interval at which a quiet stream is kept open; whether reasoning summaries are
   requested from providers; the effort level of each model; prices per
   model; the provider identifier of each model; the name of the environment variable that
   holds each provider's key; light source and portal defaults; phase names and their order;

@@ -34,6 +34,7 @@ name. The store is mounted at `/data` in this service, as in the toolbox (`STORE
 | `model_call_timeout_seconds` | number, above 0 | `120` | FR-044 |
 | `toolbox_call_timeout_seconds` | number, above 0 | `30` | FR-044 |
 | `provider_retries` | whole number, 0 or more | `2` | FR-044 |
+| `provider_retry_pause_seconds` | number, above 0 | `5` | FR-044 |
 | `output_corrections` | whole number, 0 or more | `2` | FR-025 |
 | `quiet_stream_seconds` | number, above 0 | `15` | FR-041 |
 | `max_output_tokens` | whole number, at least 1 | `16000` | plan |

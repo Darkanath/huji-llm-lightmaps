@@ -65,6 +65,7 @@ max_reasoning_chars = 120
 model_call_timeout_seconds = 20.5
 toolbox_call_timeout_seconds = 5
 provider_retries = 1
+provider_retry_pause_seconds = 2.5
 output_corrections = 0
 quiet_stream_seconds = 7
 max_output_tokens = 4000
@@ -240,6 +241,7 @@ def test_a_valid_file_gives_every_setting_as_typed(
     assert settings.model_call_timeout_seconds == 20.5
     assert settings.toolbox_call_timeout_seconds == 5
     assert settings.provider_retries == 1
+    assert settings.provider_retry_pause_seconds == 2.5
     assert settings.output_corrections == 0
     assert settings.quiet_stream_seconds == 7
     assert settings.max_output_tokens == 4000
@@ -393,6 +395,7 @@ def test_the_committed_file_loads_and_agrees_with_the_workspace(
     assert settings.workspace.max_input_image_px == 8192
     assert "long_context" not in document
     assert settings.max_trace_seconds == 600, "ten minutes (FR-086)"
+    assert settings.provider_retry_pause_seconds == 5
     assert len(settings.phases) == 5
 
 
@@ -467,6 +470,7 @@ NUMBER_ABOVE_0 = [
         "max_trace_seconds",
         "model_call_timeout_seconds",
         "toolbox_call_timeout_seconds",
+        "provider_retry_pause_seconds",
         "quiet_stream_seconds",
     ),
     ("[tracer.light]", "range", "[tracer].light.range"),
@@ -485,6 +489,7 @@ TOP_LEVEL = top(
     "model_call_timeout_seconds",
     "toolbox_call_timeout_seconds",
     "provider_retries",
+    "provider_retry_pause_seconds",
     "output_corrections",
     "quiet_stream_seconds",
     "max_output_tokens",

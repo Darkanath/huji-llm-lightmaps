@@ -150,8 +150,10 @@ max_reasoning_chars = 300
 # How long one model call and one toolbox call may take, in seconds.
 model_call_timeout_seconds = 120
 toolbox_call_timeout_seconds = 30
-# How often a failed provider call is retried, and how often unusable output is corrected.
+# How often a provider call that was unavailable is made again, how many seconds are waited
+# before each retry, and how often unusable output is corrected.
 provider_retries = 2
+provider_retry_pause_seconds = 5
 output_corrections = 2
 # After this many seconds without an event the stream sends a comment line to stay open.
 quiet_stream_seconds = 15

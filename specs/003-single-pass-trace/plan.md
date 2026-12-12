@@ -227,7 +227,8 @@ START → enter_phase → call_model → act ─┬─→ call_model          (m
 ```
 
 - `enter_phase` emits `phase_started` and appends the phase's prompt file as a message.
-- `call_model` counts a step, checks the limits, calls the adapter with retries, records
+- `call_model` counts a step, checks the limits, calls the adapter through
+  `call_with_retries` (`adapters/retry.py`), records
   the call and its cost, and checks the cap.
 - `act` checks the answer's shape; if it fails, appends what was wrong and returns to
   `call_model` as a correction, up to the configured number. Otherwise it carries out the
@@ -333,7 +334,11 @@ the result it gets back, both inside the conversation. The backend keeps no list
   headers and is never put in an event, a response or the record.
 - **Retries**: a provider failure is classed by the adapter as *unavailable* (timeout,
   connection, rate limit, server error; retried up to the setting), *rejected* (the key or
-  the request was not accepted; not retried) or *refused* (not retried).
+  the request was not accepted; not retried) or *refused* (not retried). Before each retry
+  the configured pause (`provider_retry_pause_seconds`, 5 by default) is waited on the
+  injected clock; a stop abandons the pause as it abandons a call. The provider's own
+  Retry-After is not carried. This is `call_with_retries` in `adapters/retry.py`, which tells
+  its caller of every failed call so that each is recorded (FR-067).
 
 ### Reasoning and effort
 

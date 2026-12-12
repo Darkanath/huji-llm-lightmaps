@@ -187,6 +187,8 @@ class Settings:
     model_call_timeout_seconds: float
     toolbox_call_timeout_seconds: float
     provider_retries: int
+    provider_retry_pause_seconds: float
+    """The pause before a provider call that was unavailable is made again."""
     output_corrections: int
     quiet_stream_seconds: float
     max_output_tokens: int
@@ -307,6 +309,7 @@ class _TracerTable(BaseModel):
     model_call_timeout_seconds: _Seconds
     toolbox_call_timeout_seconds: _Seconds
     provider_retries: _Whole0
+    provider_retry_pause_seconds: _Seconds
     output_corrections: _Whole0
     quiet_stream_seconds: _Seconds
     max_output_tokens: _Whole1
@@ -431,6 +434,7 @@ def load(
         model_call_timeout_seconds=tracer.model_call_timeout_seconds,
         toolbox_call_timeout_seconds=tracer.toolbox_call_timeout_seconds,
         provider_retries=tracer.provider_retries,
+        provider_retry_pause_seconds=tracer.provider_retry_pause_seconds,
         output_corrections=tracer.output_corrections,
         quiet_stream_seconds=tracer.quiet_stream_seconds,
         max_output_tokens=tracer.max_output_tokens,
