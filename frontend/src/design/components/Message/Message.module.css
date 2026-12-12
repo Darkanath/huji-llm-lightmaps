@@ -1,0 +1,62 @@
+/*
+ * An inline notice. Tokens only (FR-061). The tone sets the surface, the edge, and the
+ * colour of the icon and the title; the icon's shape and a word for readers carry the tone
+ * too, so it is never told by colour alone.
+ */
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--tone-text);
+  border-radius: var(--radius-md);
+  background-color: var(--tone-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+}
+
+.message[data-tone="info"] {
+  --tone-text: var(--color-info-text);
+  --tone-bg: var(--color-info-bg);
+}
+
+.message[data-tone="warning"] {
+  --tone-text: var(--color-warning-text);
+  --tone-bg: var(--color-warning-bg);
+}
+
+.message[data-tone="error"] {
+  --tone-text: var(--color-error-text);
+  --tone-bg: var(--color-error-bg);
+}
+
+.icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  color: var(--tone-text);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  color: var(--tone-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.text {
+  margin-top: var(--space-0-5);
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}

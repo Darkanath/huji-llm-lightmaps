@@ -1,0 +1,13 @@
+# Only package.json, package-lock.json, the build configuration, the two pages and src/ are
+# copied into the image. The contract is generated code under src/, already committed.
+node_modules/
+dist/
+tests/
+e2e/
+scripts/
+playwright-report/
+test-results/
+playwright.config.ts
+.oxlintrc.json
+Dockerfile
+.dockerignore

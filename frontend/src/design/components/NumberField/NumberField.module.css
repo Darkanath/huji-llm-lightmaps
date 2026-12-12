@@ -1,0 +1,73 @@
+/*
+ * NumberField: a label above a 44 px field, then the hint, the reason it is unavailable and
+ * the error, each on its own line. Tokens only (FR-061). The focus ring comes from base.css.
+ */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding-block: 0;
+  padding-inline: var(--size-row-padding-inline);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background-color: var(--color-field-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--motion-duration-fast) var(--motion-easing);
+}
+
+/* Refused: a heavier edge in the error tone, and the message below carries a mark and the
+   reason in words, so the state is never told by colour alone. */
+.input[aria-invalid="true"] {
+  border-width: var(--border-width-strong);
+  border-color: var(--color-error-text);
+}
+
+/* Unavailable: a dashed edge and faint text; the field can still be focused and read. */
+.input[aria-disabled="true"] {
+  border-style: dashed;
+  background-color: transparent;
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+
+.hint {
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+.live:empty {
+  display: none;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-error-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+.errorIcon {
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  margin-block-start: var(--space-0-5);
+}

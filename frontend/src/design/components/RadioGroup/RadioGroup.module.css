@@ -1,0 +1,145 @@
+/*
+ * The single-choice list (R16 "Model row"): rows of the raised colour, a group label in
+ * small capitals above each group. Tokens only.
+ */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The words are styled by .unavailable-reason of base.css. */
+.lockedReason {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lockIcon {
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-row-gap);
+}
+
+.legend {
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--size-row-height);
+  padding: var(--space-1) var(--size-row-padding-inline);
+  border-radius: var(--radius-md);
+  background-color: var(--color-raised);
+  cursor: pointer;
+}
+
+/* The ring is drawn around the whole row; the mark alone would be a small target to find. */
+.row:has(.input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.input {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: var(--size-check);
+  height: var(--size-check);
+  border: var(--border-width-strong) solid var(--color-border-control);
+  border-radius: var(--radius-round);
+  background-color: transparent;
+  cursor: inherit;
+  appearance: none;
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+/* Selected is a shape, the dot, and not the colour alone. */
+.input::before {
+  width: var(--size-check-dot);
+  height: var(--size-check-dot);
+  border-radius: var(--radius-round);
+  background-color: var(--color-accent-text);
+  content: "";
+  transform: scale(0);
+  transition: transform var(--motion-duration-fast) var(--motion-easing);
+}
+
+.input:checked {
+  border-color: var(--color-accent-text);
+}
+
+.input:checked::before {
+  transform: scale(1);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+/* A group that cannot be selected: its reason is in the legend; the rows read as text. */
+.group:disabled .row {
+  color: var(--color-text-faint);
+  cursor: not-allowed;
+}
+
+.group:disabled .label {
+  font-weight: var(--font-weight-regular);
+}
+
+.group:disabled .description {
+  color: inherit;
+}
+
+.group:disabled .input {
+  border-style: dashed;
+}
+
+/* A locked list: the selection stays as it is, the other rows step back. */
+.list[data-locked] .row {
+  cursor: not-allowed;
+}
+
+.list[data-locked] .input {
+  border-style: dashed;
+}
+
+.list[data-locked] .row:not(:has(.input:checked)) {
+  color: var(--color-text-faint);
+}
+
+.list[data-locked] .row:not(:has(.input:checked)) .description {
+  color: inherit;
+}

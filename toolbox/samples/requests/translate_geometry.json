@@ -1,0 +1,18 @@
+{
+  "unit": "grid",
+  "geometry": {
+    "unit": "grid",
+    "walls": [
+      {"id": "w1", "a": {"x": 0, "y": 0}, "b": {"x": 6, "y": 0}},
+      {"id": "w2", "a": {"x": 6, "y": 0}, "b": {"x": 6, "y": 4.5}}
+    ],
+    "doors": [
+      {"id": "d1", "a": {"x": 0, "y": 2}, "b": {"x": 0, "y": 3}, "state": "open"}
+    ],
+    "lights": [
+      {"id": "l1", "position": {"x": 3.1, "y": 2.2}, "range": 6}
+    ]
+  },
+  "area_origin": {"x": 12.7, "y": 8.3},
+  "direction": "area_to_map"
+}

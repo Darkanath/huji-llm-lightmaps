@@ -1,0 +1,11 @@
+{"type":"phase_started","trace_id":"trace-0001","seq":1,"name":"Reading the map","position":1,"total":3}
+{"type":"reasoning","trace_id":"trace-0001","seq":2,"text":"A stone hall with one corridor leading east."}
+{"type":"tool_call","trace_id":"trace-0001","seq":3,"tool":"crop_region","request_summary":"whole map","outcome":"succeeded","outcome_summary":"image returned"}
+{"type":"phase_started","trace_id":"trace-0001","seq":4,"name":"Tracing walls","position":2,"total":3}
+{"type":"wall_placed","trace_id":"trace-0001","seq":5,"id":"w1","a":{"x":1,"y":1},"b":{"x":6,"y":1}}
+{"type":"tool_call","trace_id":"trace-0001","seq":6,"tool":"snap_points","request_summary":"2 points","outcome":"failed","outcome_summary":"one point is outside the map"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":7,"id":"w2","a":{"x":6,"y":1},"b":{"x":6,"y":4}}
+{"type":"phase_started","trace_id":"trace-0001","seq":8,"name":"Placing portals and light sources","position":3,"total":3}
+{"type":"portal_placed","trace_id":"trace-0001","seq":9,"id":"p1","a":{"x":6,"y":2},"b":{"x":6,"y":3}}
+{"type":"light_placed","trace_id":"trace-0001","seq":10,"id":"l1","position":{"x":3.5,"y":2.5}}
+{"type":"completed","trace_id":"trace-0001","seq":11,"counts":{"walls":2,"portals":1,"lights":1},"elapsed_seconds":28.4,"cost":{"amount":0.42,"currency":"USD"},"model":{"id":"example-model","name":"Example Model"}}

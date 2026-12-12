@@ -1,0 +1,40 @@
+/*
+ * The body of the Map step (research R16: text in the step body, a secondary button at its
+ * own width, a faint note beneath). The blocks are spaced by the step body. Tokens only.
+ */
+
+.image {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The whole name, on as many lines as it takes: this is where a name the step's header and
+   the map header shorten is read in full, with the keyboard as with a pointer (FR-067). */
+.name {
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.text,
+.note {
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  color: var(--color-text-muted);
+}
+
+.note {
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+}
+
+/* The button keeps its own width; its reason, when it has one, goes beneath it. */
+.replace {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}

@@ -1,0 +1,75 @@
+{
+  "additionalProperties": false,
+  "description": "Shape of the JSON carried in the text of an MCP tool error (isError: true).",
+  "properties": {
+    "accepted": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What is acceptable.",
+      "title": "Accepted"
+    },
+    "code": {
+      "enum": [
+        "invalid_input",
+        "image_not_found",
+        "document_not_found",
+        "image_unreadable",
+        "image_too_large",
+        "region_out_of_bounds",
+        "output_too_large",
+        "duplicate_id",
+        "cell_size_missing",
+        "grid_unconfirmed",
+        "grid_not_exportable",
+        "geometry_out_of_bounds",
+        "internal_error"
+      ],
+      "title": "Code",
+      "type": "string"
+    },
+    "field": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The input value at fault, as a path.",
+      "title": "Field"
+    },
+    "message": {
+      "description": "What was wrong and why.",
+      "title": "Message",
+      "type": "string"
+    },
+    "remedy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What to do next.",
+      "title": "Remedy"
+    }
+  },
+  "required": [
+    "code",
+    "message"
+  ],
+  "title": "ToolErrorBody",
+  "type": "object"
+}

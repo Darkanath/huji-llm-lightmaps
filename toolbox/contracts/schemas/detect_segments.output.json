@@ -1,0 +1,173 @@
+{
+  "$defs": {
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "b": {
+          "$ref": "#/$defs/GridPoint"
+        },
+        "chain_id": {
+          "anyOf": [
+            {
+              "description": "Identifier of one geometry item. Unique within a request.",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when part of a curve.",
+          "title": "Chain Id"
+        },
+        "chain_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Position within the chain.",
+          "title": "Chain Index"
+        },
+        "id": {
+          "description": "Identifier of one geometry item. Unique within a request.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "strength": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b",
+        "strength"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "Chain": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_ids": {
+          "description": "Members in chain order.",
+          "items": {
+            "description": "Identifier of one geometry item. Unique within a request.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "type": "string"
+          },
+          "title": "Candidate Ids",
+          "type": "array"
+        },
+        "closed": {
+          "description": "True when the last candidate ends where the first begins.",
+          "title": "Closed",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Identifier of one geometry item. Unique within a request.",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "strength": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "strength",
+        "closed",
+        "candidate_ids"
+      ],
+      "title": "Chain",
+      "type": "object"
+    },
+    "GridPoint": {
+      "additionalProperties": false,
+      "description": "A position in grid units (cells) from the top-left of the map.",
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "GridPoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "description": "Strongest first; chain members listed together.",
+      "items": {
+        "$ref": "#/$defs/Candidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+    },
+    "chains": {
+      "items": {
+        "$ref": "#/$defs/Chain"
+      },
+      "title": "Chains",
+      "type": "array"
+    },
+    "total_found": {
+      "title": "Total Found",
+      "type": "integer"
+    },
+    "truncated": {
+      "description": "True when more candidates were found than returned.",
+      "title": "Truncated",
+      "type": "boolean"
+    },
+    "unit": {
+      "const": "grid",
+      "default": "grid",
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidates",
+    "chains",
+    "truncated",
+    "total_found"
+  ],
+  "title": "DetectSegmentsOutput",
+  "type": "object"
+}

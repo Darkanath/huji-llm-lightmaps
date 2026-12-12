@@ -1,0 +1,27 @@
+{
+  "description": "A trace that fails partway: it stops in the second of four phases, after five walls, because the provider stopped answering. The grid proposal is detected.",
+  "providers_without_key": [],
+  "upload": {"reject": null},
+  "proposal": {"available": true, "source": "detected", "cell_px": 70},
+  "trace": {
+    "events": [
+      {"at": 0, "event": {"type": "phase_started", "name": "Reading the map", "position": 1, "total": 4}},
+      {"at": 0.02, "event": {"type": "reasoning", "text": "A stone hall, divided in two, with one corridor leading east."}},
+      {"at": 0.05, "event": {"type": "tool_call", "tool": "crop_region", "request_summary": "whole map", "outcome": "succeeded", "outcome_summary": "image returned"}},
+      {"at": 0.08, "event": {"type": "reasoning", "text": "The outer walls are dark and straight. I will look for them first."}},
+      {"at": 0.12, "event": {"type": "tool_call", "tool": "detect_segments", "request_summary": "whole map", "outcome": "succeeded", "outcome_summary": "14 candidate segments"}},
+      {"at": 0.15, "event": {"type": "reasoning", "text": "Nine of the candidates follow walls. The others are furniture and floor seams."}},
+      {"at": 0.18, "event": {"type": "phase_started", "name": "Tracing walls", "position": 2, "total": 4}},
+      {"at": 0.21, "event": {"type": "wall_placed", "id": "w1", "a": {"u": 0.125, "v": 0.125, "snap": 8}, "b": {"u": 0.875, "v": 0.125, "snap": 8}}},
+      {"at": 0.24, "event": {"type": "wall_placed", "id": "w2", "a": {"u": 0.875, "v": 0.125, "snap": 8}, "b": {"u": 0.875, "v": 0.375, "snap": 8}}},
+      {"at": 0.27, "event": {"type": "wall_placed", "id": "w3", "a": {"u": 0.875, "v": 0.5, "snap": 8}, "b": {"u": 0.875, "v": 0.875, "snap": 8}}},
+      {"at": 0.3, "event": {"type": "tool_call", "tool": "snap_points", "request_summary": "2 points", "outcome": "failed", "outcome_summary": "one point is outside the map"}},
+      {"at": 0.33, "event": {"type": "reasoning", "text": "The south-east corner was placed past the edge. Moving it back onto the map."}},
+      {"at": 0.36, "event": {"type": "tool_call", "tool": "snap_points", "request_summary": "2 points", "outcome": "succeeded", "outcome_summary": "2 points moved to grid lines"}},
+      {"at": 0.39, "event": {"type": "wall_placed", "id": "w4", "a": {"u": 0.875, "v": 0.875, "snap": 8}, "b": {"u": 0.125, "v": 0.875, "snap": 8}}},
+      {"at": 0.42, "event": {"type": "wall_placed", "id": "w5", "a": {"u": 0.125, "v": 0.875, "snap": 8}, "b": {"u": 0.125, "v": 0.125, "snap": 8}}},
+      {"at": 0.45, "event": {"type": "failed", "reason_kind": "provider_error", "reason": "The model provider stopped answering."}}
+    ],
+    "cost": {"amount": 0.17, "currency": "USD"}
+  }
+}

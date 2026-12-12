@@ -1,0 +1,37 @@
+/*
+ * The body of the Export step (research R16: the primary button at the full width of the
+ * step body, then a secondary button of the same width; the sentences the specification
+ * adds stand above them). The blocks are spaced by the step body. Tokens only.
+ */
+
+.text,
+.done {
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  color: var(--color-text-muted);
+}
+
+/* The download, with what is said of it beneath, then the other action. */
+.actions {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.button {
+  width: 100%;
+}
+
+.done {
+  display: block;
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+}
+
+/* There from the start for the announcement; it takes no room until it says something. */
+.done:empty {
+  display: none;
+}

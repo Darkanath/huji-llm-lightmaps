@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "Problem": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable code, e.g. schema.required.",
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "path": {
+          "description": "JSON Pointer to the place in the document, e.g. /portals/3/bounds.",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "title": "Problem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "grid_unconfirmed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "True when the document records that it was built from an unconfirmed grid, false when it records a confirmed one, null when it carries no such record.",
+      "title": "Grid Unconfirmed"
+    },
+    "problems": {
+      "description": "Every problem found. Empty when valid is true.",
+      "items": {
+        "$ref": "#/$defs/Problem"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "valid": {
+      "title": "Valid",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "valid",
+    "problems",
+    "grid_unconfirmed"
+  ],
+  "title": "ValidateUvttOutput",
+  "type": "object"
+}

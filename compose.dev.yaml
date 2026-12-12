@@ -1,0 +1,8 @@
+# Development override: bind the store to ./data so the images tools return can be opened.
+# Use with: docker compose -f compose.yaml -f compose.dev.yaml up
+# Runs as your own user so files in ./data are yours; set TOOLBOX_UID and TOOLBOX_GID if not 1000.
+services:
+  toolbox:
+    user: "${TOOLBOX_UID:-1000}:${TOOLBOX_GID:-1000}"
+    volumes:
+      - ./data:/data

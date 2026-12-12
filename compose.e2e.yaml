@@ -1,0 +1,13 @@
+# For the end-to-end tests only (specs/002-ui-workspace/tasks.md, T116). Used by
+# frontend/scripts/e2e.mjs for the performance test and by nothing else:
+#
+#   COMPOSE_FILE=compose.yaml:compose.e2e.yaml docker compose up -d standin
+#
+# It mounts one test-only scenario, a trace of 2,000 items and 500 feed lines, beside the
+# six scenarios of the stand-in's image. The file is made by
+# frontend/e2e/fixtures/long-feed.mjs into config/.e2e/, which git ignores; it is never put
+# in standin/scenarios/, so the image still holds exactly the six named scenarios.
+services:
+  standin:
+    volumes:
+      - ./config/.e2e/long-feed.json:/app/scenarios/long-feed.json:ro

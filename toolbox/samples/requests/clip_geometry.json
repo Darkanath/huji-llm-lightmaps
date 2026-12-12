@@ -1,0 +1,19 @@
+{
+  "unit": "grid",
+  "geometry": {
+    "unit": "grid",
+    "walls": [
+      {"id": "w1", "a": {"x": 2, "y": 2}, "b": {"x": 6, "y": 2}},
+      {"id": "w2", "a": {"x": 6, "y": 2}, "b": {"x": 11, "y": 2}},
+      {"id": "w3", "a": {"x": 14, "y": 3}, "b": {"x": 14, "y": 7}}
+    ],
+    "doors": [
+      {"id": "d1", "a": {"x": 2, "y": 7.5}, "b": {"x": 2, "y": 8.5}, "state": "closed"}
+    ],
+    "lights": [
+      {"id": "l1", "position": {"x": 4, "y": 4}, "range": 6},
+      {"id": "l2", "position": {"x": 12, "y": 5}, "range": 6}
+    ]
+  },
+  "area": {"x": 0, "y": 0, "width": 8, "height": 8}
+}

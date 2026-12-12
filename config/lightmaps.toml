@@ -1,0 +1,123 @@
+# The shared configuration of LLM Lightmaps. Compose mounts this folder read-only at /config
+# in every service and names this file in $LIGHTMAPS_CONFIG. Each service reads its own table.
+#
+# A setting left commented out keeps its default, the value shown. Uncomment and change a value
+# to change it; the service reads the file once, at startup, so restart it afterwards. An
+# unknown setting, a value of the wrong type or a value that is not positive stops the service
+# with an error, so a typo never passes silently.
+
+[toolbox]
+
+# Tolerance defaults, in grid cells (FR-049, FR-050); the angle is in degrees.
+# snap_tolerance = 0.25
+# join_tolerance = 0.10
+# merge_gap_tolerance = 0.10
+# duplicate_tolerance = 0.10
+# merge_offset_tolerance = 0.05
+# curve_deviation = 0.05
+# min_candidate_length = 0.5
+# merge_angle_tolerance_deg = 2.0
+
+# Bounds on what a caller may pass. They appear in the tool schemas the server advertises.
+# max_tolerance = 2
+# max_merge_angle_tolerance_deg = 15
+# max_candidates = 60
+# largest_max_candidates = 500
+# max_proposals = 5
+# largest_max_proposals = 10
+# max_areas = 256
+# max_points = 10000
+# max_item_id_length = 64
+
+# Image limits, in pixels on the longer side, and the largest enlargement.
+# max_input_image_px is stated, not commented out, because the workspace's backend reads it
+# too and has no defaults of its own (specs/002-ui-workspace/research.md R4).
+max_input_image_px = 8192
+# max_output_image_px = 4096
+# max_scale = 8
+
+# Export checks stated in pixels.
+# export_cell_size_tolerance_px = 0.01
+# export_map_size_tolerance_px = 1.0
+
+# The cell sizes propose_grids looks for, in pixels (research.md R5).
+# min_cell_px = 12.0
+# max_cell_px = 300.0
+# min_cells_across = 3.0
+# max_cell_multiples = 12
+# min_lag_px = 8.0
+
+
+# What the backend of the workspace screen needs (specs/002-ui-workspace/data-model.md,
+# section 5). Read by the stand-in now and by the real backend later. Nothing here has a
+# default in code: every setting must be present, and an unknown one stops the service.
+[workspace]
+
+# The image formats a map may be loaded in. id is the format as the backend's image library
+# names it, and startup fails if the library cannot read it; label is the name shown to the
+# user; extensions are those the file picker offers, each one of that format's.
+accepted_formats = [
+    { id = "png", label = "PNG", extensions = [".png"] },
+    { id = "jpeg", label = "JPG", extensions = [".jpg", ".jpeg"] },
+    { id = "webp", label = "WebP", extensions = [".webp"] },
+]
+
+# The largest map file, in megabytes of 1,048,576 bytes. A file of exactly this size is accepted.
+max_file_size_mb = 25
+
+# The most grid columns a map may have.
+max_columns = 60
+
+# How many exact-fit grid sizes are suggested at most. 0 suggests none.
+exact_fit_suggestions = 6
+
+# How far the map can be zoomed in, as a percentage where 100 shows one pixel of the image
+# on one pixel of the screen. At least 100. A map that is fitted at more than this is not
+# zoomed further.
+max_zoom_percent = 800
+
+# The theme on a first visit: "dark" or "light". The user's own choice is remembered after.
+default_theme = "dark"
+
+# Whether tool calls are shown in the feed on a first visit.
+show_tool_calls = true
+
+# The providers and their models, in the order the screen lists them. A model's id is what a
+# trace is started with; its name is shown; its description is optional, a few words shown
+# at the right of the model's row. The identifiers are display data until the real backend
+# verifies them.
+[[workspace.providers]]
+id = "anthropic"
+name = "Anthropic Claude"
+models = [
+    { id = "claude-haiku", name = "Haiku", description = "Fastest" },
+    { id = "claude-sonnet", name = "Sonnet", description = "Balanced" },
+    { id = "claude-opus", name = "Opus", description = "Most thorough" },
+]
+
+[[workspace.providers]]
+id = "openai"
+name = "OpenAI"
+models = [
+    { id = "openai-luna", name = "Luna", description = "Fastest" },
+    { id = "openai-terra", name = "Terra", description = "Balanced" },
+    { id = "openai-sol", name = "Sol", description = "Most thorough" },
+]
+
+[[workspace.providers]]
+id = "google"
+name = "Google Gemini"
+models = [
+    { id = "gemini-hydrogen", name = "Hydrogen", description = "Fastest" },
+    { id = "gemini-neon", name = "Neon", description = "Most thorough" },
+]
+
+# The stand-in backend only (specs/002-ui-workspace/data-model.md, section 5).
+[standin]
+
+# Which scripted scenario runs: success, failure, capped, no-key, estimated-grid or
+# rejected-upload. It cannot be chosen from the screen.
+scenario = "success"
+
+# How many seconds the scenario's events are spread over.
+duration_seconds = 30

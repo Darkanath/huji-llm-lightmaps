@@ -1,0 +1,20 @@
+{
+  "geometry": {
+    "unit": "grid",
+    "walls": [
+      {"id": "w1", "a": {"x": 2, "y": 3}, "b": {"x": 5.4, "y": 3}},
+      {"id": "w2", "a": {"x": 5.45, "y": 3.02}, "b": {"x": 9, "y": 3}},
+      {"id": "w3", "a": {"x": 8, "y": 3}, "b": {"x": 12, "y": 3}},
+      {"id": "w4", "a": {"x": 12, "y": 3}, "b": {"x": 12, "y": 8}}
+    ],
+    "doors": [
+      {"id": "d1", "a": {"x": 12, "y": 8}, "b": {"x": 12, "y": 9}, "state": "closed"}
+    ],
+    "lights": [
+      {"id": "l1", "position": {"x": 7, "y": 5.5}, "range": 6}
+    ]
+  },
+  "gap_tolerance": 0.1,
+  "offset_tolerance": 0.05,
+  "angle_tolerance_deg": 2
+}

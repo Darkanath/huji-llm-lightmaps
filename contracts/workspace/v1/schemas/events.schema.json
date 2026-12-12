@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightmaps.invalid/contracts/workspace/v1/schemas/events.schema.json",
+  "title": "TraceEvent",
+  "description": "One event of a trace's stream, contract version 1. On the wire each event is one server-sent event: `event:` holds the type, `id:` holds seq, `data:` holds this object as JSON. Objects accept unknown properties (CR-007). The schema uses no keyword that needs a helper at run time (no string lengths, no formats), so the screen's validator can be generated from it as plain code.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/PhaseStarted"
+    },
+    {
+      "$ref": "#/$defs/Reasoning"
+    },
+    {
+      "$ref": "#/$defs/ToolCall"
+    },
+    {
+      "$ref": "#/$defs/WallPlaced"
+    },
+    {
+      "$ref": "#/$defs/PortalPlaced"
+    },
+    {
+      "$ref": "#/$defs/LightPlaced"
+    },
+    {
+      "$ref": "#/$defs/Completed"
+    },
+    {
+      "$ref": "#/$defs/Failed"
+    },
+    {
+      "$ref": "#/$defs/Capped"
+    },
+    {
+      "$ref": "#/$defs/Cancelled"
+    }
+  ],
+  "discriminator": {
+    "propertyName": "type"
+  },
+  "$defs": {
+    "Point": {
+      "title": "Point",
+      "description": "A position in grid cells of the confirmed grid, measured from the top-left corner of the working image. May be fractional (CR-001).",
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "Counts": {
+      "title": "Counts",
+      "description": "How many items the trace has placed.",
+      "type": "object",
+      "required": [
+        "walls",
+        "portals",
+        "lights"
+      ],
+      "properties": {
+        "walls": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Wall segments."
+        },
+        "portals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lights": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Light sources."
+        }
+      }
+    },
+    "Money": {
+      "title": "Money",
+      "description": "An amount with a currency. The contract does not say how it is calculated (CR-006).",
+      "type": "object",
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 code, such as USD."
+        }
+      }
+    },
+    "ModelRef": {
+      "title": "ModelRef",
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "PhaseStarted": {
+      "title": "PhaseStarted",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "name",
+        "position",
+        "total"
+      ],
+      "properties": {
+        "type": {
+          "const": "phase_started"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Shown as received; the screen holds no phase names (FR-042)."
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Reasoning": {
+      "title": "Reasoning",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "reasoning"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "ToolCall": {
+      "title": "ToolCall",
+      "description": "One finished tool call with its outcome.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "tool",
+        "request_summary",
+        "outcome",
+        "outcome_summary"
+      ],
+      "properties": {
+        "type": {
+          "const": "tool_call"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tool": {
+          "type": "string"
+        },
+        "request_summary": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed"
+          ]
+        },
+        "outcome_summary": {
+          "type": "string"
+        }
+      }
+    },
+    "WallPlaced": {
+      "title": "WallPlaced",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "id",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "type": {
+          "const": "wall_placed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "a": {
+          "$ref": "#/$defs/Point"
+        },
+        "b": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "PortalPlaced": {
+      "title": "PortalPlaced",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "id",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "type": {
+          "const": "portal_placed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "a": {
+          "$ref": "#/$defs/Point"
+        },
+        "b": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "LightPlaced": {
+      "title": "LightPlaced",
+      "description": "A light source. The contract carries its position only; range is decided by the backend at export.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "id",
+        "position"
+      ],
+      "properties": {
+        "type": {
+          "const": "light_placed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "Completed": {
+      "title": "Completed",
+      "description": "Ending event: the trace finished.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "counts",
+        "elapsed_seconds",
+        "cost",
+        "model"
+      ],
+      "properties": {
+        "type": {
+          "const": "completed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "elapsed_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cost": {
+          "$ref": "#/$defs/Money"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelRef"
+        }
+      }
+    },
+    "Failed": {
+      "title": "Failed",
+      "description": "Ending event: the trace failed. What was placed before is kept.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "reason_kind",
+        "reason",
+        "counts"
+      ],
+      "properties": {
+        "type": {
+          "const": "failed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason_kind": {
+          "type": "string",
+          "description": "Known kinds: provider_error, provider_unavailable, invalid_model_output, internal_error. Not a closed list: the screen shows reason for any kind."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Plain-language reason."
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "elapsed_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Capped": {
+      "title": "Capped",
+      "description": "Ending event: the trace was stopped at the budget cap.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "reason",
+        "counts",
+        "elapsed_seconds",
+        "cost"
+      ],
+      "properties": {
+        "type": {
+          "const": "capped"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "type": "string",
+          "description": "Plain-language reason."
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "elapsed_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cost": {
+          "$ref": "#/$defs/Money"
+        }
+      }
+    },
+    "Cancelled": {
+      "title": "Cancelled",
+      "description": "Ending event: the trace was cancelled by request.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "counts"
+      ],
+      "properties": {
+        "type": {
+          "const": "cancelled"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "elapsed_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

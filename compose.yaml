@@ -1,0 +1,63 @@
+services:
+  toolbox:
+    build: ./toolbox
+    ports:
+      - "8000:8000"
+    environment:
+      # Host names the MCP server accepts (research.md R3). Loopback names are always accepted.
+      TOOLBOX_ALLOWED_HOSTS: toolbox
+      # The shared configuration: every size, limit and tolerance, read once at startup.
+      LIGHTMAPS_CONFIG: /config/lightmaps.toml
+    volumes:
+      - lightmap-data:/data
+      - ./config:/config:ro
+    healthcheck:
+      # The image has no curl; its own Python asks /health, which answers 200 when serving.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # The stand-in backend of the workspace screen (specs/002-ui-workspace/plan.md). It answers
+  # the workspace contract from scripted scenarios and calls no provider and no other service.
+  # "backend" is the name the frontend sends /api/ to; the real backend takes that alias later.
+  standin:
+    build: ./standin
+    networks:
+      default:
+        aliases:
+          - backend
+    environment:
+      # The shared configuration. LIGHTMAPS_CONFIG_FILE lets the end-to-end tests name a copy
+      # in ./config/.e2e with another scenario; left unset, the committed file is read.
+      LIGHTMAPS_CONFIG: /config/${LIGHTMAPS_CONFIG_FILE:-lightmaps.toml}
+    volumes:
+      - ./config:/config:ro
+    healthcheck:
+      # The image has no curl; its own Python asks for the settings, which answers 200 when serving.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/settings', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # The workspace screen: static files and the /api/ proxy. Open http://localhost:8080.
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      standin:
+        condition: service_healthy
+
+volumes:
+  lightmap-data:

@@ -1,0 +1,958 @@
+{
+  "description": "Hand-calculated cases of the grid rule of contracts/workspace/v1/README.md (\"The grid rule\"), shared by the tests of the backend and of the screen. Every value was worked out by hand from the rule; `how` records the arithmetic. In `cases`, `expected` is either a usable grid (`columns`, `rows`, `cell_size_px`, `crop_right_px`, `crop_bottom_px`, `exact`) or a refusal (`kind`, and with `crop_too_large` also `nearest_columns`). `nearest_columns` is null when no number of columns from 1 to `max_columns` is usable; a Problem body then leaves the field out. The steps of the rule are applied in order, so the first refusal that applies is the one given. Consent to a crop (step 6) is not part of these cases. `suggestion_cases` are for the exact-fit suggestions of specs/002-ui-workspace/data-model.md section 2: pairs with no crop and columns within `max_columns`, nearest `current_columns` first, at most `suggestion_count`, never one column, one row or a one-pixel cell, and never `current_columns` itself. No suggestion case has two fits equally near the current value.",
+  "cases": [
+    {
+      "name": "worked value: 2800x2100 with 40 columns fills the image exactly",
+      "width": 2800,
+      "height": 2100,
+      "columns": 40,
+      "max_columns": 60,
+      "expected": {
+        "columns": 40,
+        "rows": 30,
+        "cell_size_px": 70,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(2800/40)=70; floor(2100/70)=30; 2800-40*70=0; 2100-30*70=0; both crops zero, so exact"
+    },
+    {
+      "name": "worked value: 2000x1500 with 30 columns needs a permitted crop",
+      "width": 2000,
+      "height": 1500,
+      "columns": 30,
+      "max_columns": 60,
+      "expected": {
+        "columns": 30,
+        "rows": 22,
+        "cell_size_px": 66,
+        "crop_right_px": 20,
+        "crop_bottom_px": 48,
+        "exact": false
+      },
+      "how": "floor(2000/30)=66 (30*66=1980, 30*67=2010); floor(1500/66)=22 (22*66=1452, 23*66=1518); 2000-1980=20; 1500-1452=48; 20<66 and 48<66, so usable"
+    },
+    {
+      "name": "worked value: 1000x800 with 60 columns is refused, nearest usable 58",
+      "width": 1000,
+      "height": 800,
+      "columns": 60,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 58
+      },
+      "how": "floor(1000/60)=16 (60*16=960); floor(800/16)=50; 1000-960=40; 40>=16, so crop_too_large. Nearest: 61 is above max_columns; 59: floor(1000/59)=16, 1000-59*16=1000-944=56>=16, refused; 58: floor(1000/58)=17, 1000-58*17=1000-986=14<17, floor(800/17)=47, 800-47*17=800-799=1<17, usable. Nearest is 58"
+    },
+    {
+      "name": "worked value: 1000x800 with 58 columns, the nearest usable of the case above",
+      "width": 1000,
+      "height": 800,
+      "columns": 58,
+      "max_columns": 60,
+      "expected": {
+        "columns": 58,
+        "rows": 47,
+        "cell_size_px": 17,
+        "crop_right_px": 14,
+        "crop_bottom_px": 1,
+        "exact": false
+      },
+      "how": "floor(1000/58)=17 (58*17=986, 58*18=1044); floor(800/17)=47 (47*17=799); 1000-986=14; 800-799=1"
+    },
+    {
+      "name": "worked value: 0 columns is out of range",
+      "width": 2800,
+      "height": 2100,
+      "columns": 0,
+      "max_columns": 60,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: 0 is not from 1 to 60. Nothing else is calculated"
+    },
+    {
+      "name": "worked value: 61 columns with a maximum of 60 is out of range",
+      "width": 2800,
+      "height": 2100,
+      "columns": 61,
+      "max_columns": 60,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: 61 is not from 1 to 60"
+    },
+    {
+      "name": "a negative number of columns is out of range",
+      "width": 2800,
+      "height": 2100,
+      "columns": -5,
+      "max_columns": 60,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: -5 is not from 1 to 60"
+    },
+    {
+      "name": "columns equal to max_columns, exact fit",
+      "width": 6000,
+      "height": 3000,
+      "columns": 60,
+      "max_columns": 60,
+      "expected": {
+        "columns": 60,
+        "rows": 30,
+        "cell_size_px": 100,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "step 1: 60 is from 1 to 60. floor(6000/60)=100; floor(3000/100)=30; 6000-60*100=0; 3000-30*100=0"
+    },
+    {
+      "name": "columns one above max_columns is out of range even though it would fit the width exactly",
+      "width": 6100,
+      "height": 3050,
+      "columns": 61,
+      "max_columns": 60,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: 61 is not from 1 to 60. (Without the limit: floor(6100/61)=100 with no right crop. The limit decides.)"
+    },
+    {
+      "name": "41 columns is usable when max_columns is 60",
+      "width": 2800,
+      "height": 2100,
+      "columns": 41,
+      "max_columns": 60,
+      "expected": {
+        "columns": 41,
+        "rows": 30,
+        "cell_size_px": 68,
+        "crop_right_px": 12,
+        "crop_bottom_px": 60,
+        "exact": false
+      },
+      "how": "floor(2800/41)=68 (41*68=2788, 41*69=2829); floor(2100/68)=30 (30*68=2040, 31*68=2108); 2800-2788=12; 2100-2040=60; 12<68 and 60<68"
+    },
+    {
+      "name": "the same 41 columns is out of range when max_columns is 40",
+      "width": 2800,
+      "height": 2100,
+      "columns": 41,
+      "max_columns": 40,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: 41 is not from 1 to 40"
+    },
+    {
+      "name": "columns equal to a max_columns of 40",
+      "width": 2800,
+      "height": 2100,
+      "columns": 40,
+      "max_columns": 40,
+      "expected": {
+        "columns": 40,
+        "rows": 30,
+        "cell_size_px": 70,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "step 1: 40 is from 1 to 40. floor(2800/40)=70; floor(2100/70)=30; no crop"
+    },
+    {
+      "name": "right crop one pixel less than a cell is usable",
+      "width": 54,
+      "height": 40,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 8,
+        "cell_size_px": 5,
+        "crop_right_px": 4,
+        "crop_bottom_px": 0,
+        "exact": false
+      },
+      "how": "floor(54/10)=5; floor(40/5)=8; 54-10*5=4; 40-8*5=0; 4<5, so usable"
+    },
+    {
+      "name": "right crop exactly equal to one cell is refused; 9 and 11 are equally near and the smaller wins",
+      "width": 55,
+      "height": 40,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 9
+      },
+      "how": "floor(55/10)=5; floor(40/5)=8; 55-10*5=5; 5>=5, so crop_too_large. Nearest: 9: floor(55/9)=6, 55-54=1<6, floor(40/6)=6, 40-36=4<6, usable; 11: floor(55/11)=5, 55-55=0, floor(40/5)=8, 40-40=0, usable. Both at distance 1; the smaller, 9"
+    },
+    {
+      "name": "right crop exactly equal to one cell is refused; the nearest usable is above",
+      "width": 63,
+      "height": 30,
+      "columns": 20,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 21
+      },
+      "how": "floor(63/20)=3; floor(30/3)=10; 63-20*3=3; 3>=3, so crop_too_large. Nearest: 19: floor(63/19)=3, 63-57=6>=3, refused; 21: floor(63/21)=3, 63-63=0, floor(30/3)=10, 30-30=0, usable. Nearest is 21"
+    },
+    {
+      "name": "bottom crop one pixel less than a cell is usable (the largest a bottom crop can be)",
+      "width": 100,
+      "height": 59,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 5,
+        "cell_size_px": 10,
+        "crop_right_px": 0,
+        "crop_bottom_px": 9,
+        "exact": false
+      },
+      "how": "floor(100/10)=10; floor(59/10)=5; 100-10*10=0; 59-5*10=9; 9<10"
+    },
+    {
+      "name": "both crops one pixel less than a cell",
+      "width": 54,
+      "height": 44,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 8,
+        "cell_size_px": 5,
+        "crop_right_px": 4,
+        "crop_bottom_px": 4,
+        "exact": false
+      },
+      "how": "floor(54/10)=5; floor(44/5)=8; 54-50=4; 44-40=4; 4<5 twice"
+    },
+    {
+      "name": "exactly one row, exact fit",
+      "width": 100,
+      "height": 10,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 1,
+        "cell_size_px": 10,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(100/10)=10; floor(10/10)=1; 100-100=0; 10-10=0"
+    },
+    {
+      "name": "exactly one row with a bottom crop",
+      "width": 100,
+      "height": 19,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 1,
+        "cell_size_px": 10,
+        "crop_right_px": 0,
+        "crop_bottom_px": 9,
+        "exact": false
+      },
+      "how": "floor(100/10)=10; floor(19/10)=1; 100-100=0; 19-10=9; 9<10"
+    },
+    {
+      "name": "height one pixel less than a cell: no complete row",
+      "width": 100,
+      "height": 9,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "kind": "no_complete_row"
+      },
+      "how": "floor(100/10)=10; floor(9/10)=0; rows<1, so no_complete_row"
+    },
+    {
+      "name": "one column on a portrait image",
+      "width": 500,
+      "height": 700,
+      "columns": 1,
+      "max_columns": 60,
+      "expected": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size_px": 500,
+        "crop_right_px": 0,
+        "crop_bottom_px": 200,
+        "exact": false
+      },
+      "how": "floor(500/1)=500; floor(700/500)=1; 500-1*500=0; 700-1*500=200; 200<500"
+    },
+    {
+      "name": "one column on a square image: one cell",
+      "width": 300,
+      "height": 300,
+      "columns": 1,
+      "max_columns": 60,
+      "expected": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size_px": 300,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(300/1)=300; floor(300/300)=1; no crop"
+    },
+    {
+      "name": "one column on a landscape image: no complete row",
+      "width": 800,
+      "height": 600,
+      "columns": 1,
+      "max_columns": 60,
+      "expected": {
+        "kind": "no_complete_row"
+      },
+      "how": "floor(800/1)=800; floor(600/800)=0; rows<1, so no_complete_row"
+    },
+    {
+      "name": "a cell of one pixel, columns equal to the width and to max_columns",
+      "width": 60,
+      "height": 40,
+      "columns": 60,
+      "max_columns": 60,
+      "expected": {
+        "columns": 60,
+        "rows": 40,
+        "cell_size_px": 1,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(60/60)=1; floor(40/1)=40; 60-60=0; 40-40=0"
+    },
+    {
+      "name": "a cell of one pixel, columns equal to the width",
+      "width": 50,
+      "height": 30,
+      "columns": 50,
+      "max_columns": 60,
+      "expected": {
+        "columns": 50,
+        "rows": 30,
+        "cell_size_px": 1,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(50/50)=1; floor(30/1)=30; no crop"
+    },
+    {
+      "name": "a one-pixel crop equals a one-pixel cell: refused",
+      "width": 50,
+      "height": 30,
+      "columns": 49,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 50
+      },
+      "how": "floor(50/49)=1; floor(30/1)=30; 50-49*1=1; 1>=1, so crop_too_large. Nearest: 48: floor(50/48)=1, 50-48=2>=1, refused; 50: floor(50/50)=1, crop 0, 30 rows, usable. Nearest is 50"
+    },
+    {
+      "name": "columns greater than the width: the cell would be 0",
+      "width": 50,
+      "height": 50,
+      "columns": 51,
+      "max_columns": 60,
+      "expected": {
+        "kind": "cell_too_small"
+      },
+      "how": "step 1: 51 is from 1 to 60. floor(50/51)=0; cell<1, so cell_too_small"
+    },
+    {
+      "name": "precedence: above max_columns and greater than the width is columns_out_of_range (step 1 before step 2)",
+      "width": 50,
+      "height": 50,
+      "columns": 61,
+      "max_columns": 60,
+      "expected": {
+        "kind": "columns_out_of_range"
+      },
+      "how": "step 1: 61 is not from 1 to 60. The steps are applied in order, so step 2 (floor(50/61)=0, cell_too_small) is never reached"
+    },
+    {
+      "name": "a one-pixel image with one column",
+      "width": 1,
+      "height": 1,
+      "columns": 1,
+      "max_columns": 60,
+      "expected": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size_px": 1,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(1/1)=1; floor(1/1)=1; no crop"
+    },
+    {
+      "name": "a one-pixel image with two columns",
+      "width": 1,
+      "height": 1,
+      "columns": 2,
+      "max_columns": 60,
+      "expected": {
+        "kind": "cell_too_small"
+      },
+      "how": "floor(1/2)=0; cell<1, so cell_too_small"
+    },
+    {
+      "name": "prime width 101, square, 20 columns",
+      "width": 101,
+      "height": 101,
+      "columns": 20,
+      "max_columns": 60,
+      "expected": {
+        "columns": 20,
+        "rows": 20,
+        "cell_size_px": 5,
+        "crop_right_px": 1,
+        "crop_bottom_px": 1,
+        "exact": false
+      },
+      "how": "floor(101/20)=5; floor(101/5)=20; 101-100=1; 101-100=1; 1<5"
+    },
+    {
+      "name": "prime width 101, 2 columns",
+      "width": 101,
+      "height": 101,
+      "columns": 2,
+      "max_columns": 60,
+      "expected": {
+        "columns": 2,
+        "rows": 2,
+        "cell_size_px": 50,
+        "crop_right_px": 1,
+        "crop_bottom_px": 1,
+        "exact": false
+      },
+      "how": "floor(101/2)=50; floor(101/50)=2; 101-100=1; 101-100=1"
+    },
+    {
+      "name": "prime width 101, 28 columns refused: 25 is nearer than 33",
+      "width": 101,
+      "height": 101,
+      "columns": 28,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 25
+      },
+      "how": "floor(101/28)=3; floor(101/3)=33; 101-84=17; 17>=3, so crop_too_large. For 101 wide, columns 26 to 33 give a cell of 3 and need 101-3c<3, so only 33 (crop 2); columns 21 to 25 give a cell of 4 and need 101-4c<4, so only 25 (crop 1). 25: floor(101/4)=25 rows, 101-100=1, usable. 33: floor(101/3)=33 rows, 101-99=2, usable. Distance to 25 is 3, to 33 is 5. Nearest is 25"
+    },
+    {
+      "name": "prime width 101, 29 columns refused: 25 and 33 are equally near and the smaller wins",
+      "width": 101,
+      "height": 101,
+      "columns": 29,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 25
+      },
+      "how": "floor(101/29)=3; floor(101/3)=33; 101-87=14; 14>=3, so crop_too_large. Usable neighbours are 25 and 33 only (26, 27, 28, 30, 31, 32 leave 23, 20, 17, 11, 8, 5 on the right with a cell of 3). Both at distance 4; the smaller, 25"
+    },
+    {
+      "name": "prime width 101, 30 columns refused: 33 is nearer than 25",
+      "width": 101,
+      "height": 101,
+      "columns": 30,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 33
+      },
+      "how": "floor(101/30)=3; floor(101/3)=33; 101-90=11; 11>=3, so crop_too_large. Usable neighbours are 25 (distance 5) and 33 (distance 3). Nearest is 33"
+    },
+    {
+      "name": "prime width 101, 42 columns refused: with max_columns 60 the nearest usable is 50",
+      "width": 101,
+      "height": 101,
+      "columns": 42,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 50
+      },
+      "how": "floor(101/42)=2; floor(101/2)=50; 101-84=17; 17>=2, so crop_too_large. Columns 34 to 50 give a cell of 2 and need 101-2c<2, so only 50 (crop 1, floor(101/2)=50 rows, bottom crop 1). Below, the first usable is 33 (cell 3, crop 2). Distance to 50 is 8, to 33 is 9. Nearest is 50"
+    },
+    {
+      "name": "the same refused 42 columns with max_columns 45: 50 is out of range, so the nearest usable is 33",
+      "width": 101,
+      "height": 101,
+      "columns": 42,
+      "max_columns": 45,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 33
+      },
+      "how": "floor(101/42)=2; 101-84=17>=2, so crop_too_large. 43, 44, 45 leave 15, 13, 11 with a cell of 2, refused; 50 is above max_columns 45. Below, 34 to 41 leave 33, 31, 29, 27, 25, 23, 21, 19 with a cell of 2, refused; 33: floor(101/33)=3, 101-99=2<3, 33 rows, usable. Nearest is 33"
+    },
+    {
+      "name": "12 and 14 are equally near a refused 13 and the smaller wins",
+      "width": 100,
+      "height": 10,
+      "columns": 13,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 12
+      },
+      "how": "floor(100/13)=7; floor(10/7)=1; 100-91=9; 9>=7, so crop_too_large. 12: floor(100/12)=8, 100-96=4<8, floor(10/8)=1, 10-8=2<8, usable. 14: floor(100/14)=7, 100-98=2<7, floor(10/7)=1, 10-7=3<7, usable. Both at distance 1; the smaller, 12"
+    },
+    {
+      "name": "the same refused 13 on a lower image: 12 has no complete row, so the nearest usable is 14",
+      "width": 100,
+      "height": 7,
+      "columns": 13,
+      "max_columns": 60,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": 14
+      },
+      "how": "floor(100/13)=7; floor(7/7)=1; 100-91=9; 9>=7, so crop_too_large. 12: floor(100/12)=8, floor(7/8)=0, no complete row, not usable. 14: floor(100/14)=7, 100-98=2<7, floor(7/7)=1, 7-7=0, usable. Nearest is 14"
+    },
+    {
+      "name": "precedence: no complete row and a right crop of a cell or more is no_complete_row (step 3 before step 5)",
+      "width": 100,
+      "height": 6,
+      "columns": 13,
+      "max_columns": 60,
+      "expected": {
+        "kind": "no_complete_row"
+      },
+      "how": "floor(100/13)=7; floor(6/7)=0; rows<1, so no_complete_row. The steps are applied in order, so step 5 (100-91=9>=7) is never reached"
+    },
+    {
+      "name": "crop too large and no number of columns is usable: nearest_columns is null",
+      "width": 7,
+      "height": 1,
+      "columns": 4,
+      "max_columns": 5,
+      "expected": {
+        "kind": "crop_too_large",
+        "nearest_columns": null
+      },
+      "how": "floor(7/4)=1; floor(1/1)=1; 7-4*1=3; 3>=1, so crop_too_large. Every count from 1 to 5: 1: cell 7, floor(1/7)=0, no row; 2: cell 3, floor(1/3)=0, no row; 3: cell 2, floor(1/2)=0, no row; 4: cell 1, crop 3>=1; 5: cell 1, crop 7-5=2>=1. None is usable, so there is no nearest"
+    },
+    {
+      "name": "the same image with 2 columns: no complete row",
+      "width": 7,
+      "height": 1,
+      "columns": 2,
+      "max_columns": 5,
+      "expected": {
+        "kind": "no_complete_row"
+      },
+      "how": "floor(7/2)=3; floor(1/3)=0; rows<1, so no_complete_row (the right crop, 7-6=1, is below a cell, so only this kind applies)"
+    },
+    {
+      "name": "portrait image, exact fit",
+      "width": 1500,
+      "height": 2000,
+      "columns": 30,
+      "max_columns": 60,
+      "expected": {
+        "columns": 30,
+        "rows": 40,
+        "cell_size_px": 50,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(1500/30)=50; floor(2000/50)=40; 1500-1500=0; 2000-2000=0"
+    },
+    {
+      "name": "portrait image with a permitted crop",
+      "width": 1080,
+      "height": 1920,
+      "columns": 25,
+      "max_columns": 60,
+      "expected": {
+        "columns": 25,
+        "rows": 44,
+        "cell_size_px": 43,
+        "crop_right_px": 5,
+        "crop_bottom_px": 28,
+        "exact": false
+      },
+      "how": "floor(1080/25)=43 (25*43=1075, 25*44=1100); floor(1920/43)=44 (44*43=1892, 45*43=1935); 1080-1075=5; 1920-1892=28; 5<43 and 28<43"
+    },
+    {
+      "name": "square image, exact fit",
+      "width": 1024,
+      "height": 1024,
+      "columns": 32,
+      "max_columns": 60,
+      "expected": {
+        "columns": 32,
+        "rows": 32,
+        "cell_size_px": 32,
+        "crop_right_px": 0,
+        "crop_bottom_px": 0,
+        "exact": true
+      },
+      "how": "floor(1024/32)=32; floor(1024/32)=32; no crop"
+    },
+    {
+      "name": "square image with a permitted crop",
+      "width": 1000,
+      "height": 1000,
+      "columns": 30,
+      "max_columns": 60,
+      "expected": {
+        "columns": 30,
+        "rows": 30,
+        "cell_size_px": 33,
+        "crop_right_px": 10,
+        "crop_bottom_px": 10,
+        "exact": false
+      },
+      "how": "floor(1000/30)=33 (30*33=990, 30*34=1020); floor(1000/33)=30 (30*33=990); 1000-990=10; 1000-990=10; 10<33"
+    },
+    {
+      "name": "large square image at max_columns",
+      "width": 8192,
+      "height": 8192,
+      "columns": 60,
+      "max_columns": 60,
+      "expected": {
+        "columns": 60,
+        "rows": 60,
+        "cell_size_px": 136,
+        "crop_right_px": 32,
+        "crop_bottom_px": 32,
+        "exact": false
+      },
+      "how": "floor(8192/60)=136 (60*136=8160, 60*137=8220); floor(8192/136)=60 (60*136=8160, 61*136=8296); 8192-8160=32 twice; 32<136"
+    },
+    {
+      "name": "prime width 997, landscape",
+      "width": 997,
+      "height": 600,
+      "columns": 10,
+      "max_columns": 60,
+      "expected": {
+        "columns": 10,
+        "rows": 6,
+        "cell_size_px": 99,
+        "crop_right_px": 7,
+        "crop_bottom_px": 6,
+        "exact": false
+      },
+      "how": "floor(997/10)=99; floor(600/99)=6 (6*99=594, 7*99=693); 997-990=7; 600-594=6; 7<99 and 6<99"
+    }
+  ],
+  "suggestion_cases": [
+    {
+      "name": "worked value: 2800x2100, current 40: the six other exact fits, never 40 itself",
+      "width": 2800,
+      "height": 2100,
+      "current_columns": 40,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 28,
+          "rows": 21
+        },
+        {
+          "columns": 56,
+          "rows": 42
+        },
+        {
+          "columns": 20,
+          "rows": 15
+        },
+        {
+          "columns": 16,
+          "rows": 12
+        },
+        {
+          "columns": 8,
+          "rows": 6
+        },
+        {
+          "columns": 4,
+          "rows": 3
+        }
+      ],
+      "how": "An exact fit has a cell that divides both 2800 and 2100, so it divides 700, and 2800/cell<=60, so cell>=47: cells 700, 350, 175, 140, 100, 70, 50 give 4x3, 8x6, 16x12, 20x15, 28x21, 40x30, 56x42. None is trivial. 40 is the value already in the field and is not offered. Distances from 40 of the other six: 28:12, 56:16, 20:20, 16:24, 8:32, 4:36. All six fit the count"
+    },
+    {
+      "name": "2800x2100, current 35 (not an exact fit itself)",
+      "width": 2800,
+      "height": 2100,
+      "current_columns": 35,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 40,
+          "rows": 30
+        },
+        {
+          "columns": 28,
+          "rows": 21
+        },
+        {
+          "columns": 20,
+          "rows": 15
+        },
+        {
+          "columns": 16,
+          "rows": 12
+        },
+        {
+          "columns": 56,
+          "rows": 42
+        },
+        {
+          "columns": 8,
+          "rows": 6
+        }
+      ],
+      "how": "The same seven exact fits. Distances from 35: 40:5, 28:7, 20:15, 16:19, 56:21, 8:27, 4:31. The first six"
+    },
+    {
+      "name": "2800x2100, current 35, capped at a count of 3",
+      "width": 2800,
+      "height": 2100,
+      "current_columns": 35,
+      "max_columns": 60,
+      "suggestion_count": 3,
+      "expected": [
+        {
+          "columns": 40,
+          "rows": 30
+        },
+        {
+          "columns": 28,
+          "rows": 21
+        },
+        {
+          "columns": 20,
+          "rows": 15
+        }
+      ],
+      "how": "Distances from 35: 40:5, 28:7, 20:15, then 16:19 and further. The first three"
+    },
+    {
+      "name": "2800x2100 with max_columns 40: 56x42 is not within the maximum",
+      "width": 2800,
+      "height": 2100,
+      "current_columns": 40,
+      "max_columns": 40,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 28,
+          "rows": 21
+        },
+        {
+          "columns": 20,
+          "rows": 15
+        },
+        {
+          "columns": 16,
+          "rows": 12
+        },
+        {
+          "columns": 8,
+          "rows": 6
+        },
+        {
+          "columns": 4,
+          "rows": 3
+        }
+      ],
+      "how": "Of the seven exact fits, 56 columns is above max_columns 40. Six remain, and 40 is the value already in the field, so five are offered. Distances from 40: 28:12, 20:20, 16:24, 8:32, 4:36"
+    },
+    {
+      "name": "a suggestion count of 0 offers nothing",
+      "width": 2800,
+      "height": 2100,
+      "current_columns": 40,
+      "max_columns": 60,
+      "suggestion_count": 0,
+      "expected": [],
+      "how": "Seven exact fits exist; at most 0 are offered"
+    },
+    {
+      "name": "1000x800, current 60 (a refused value): exactly as many fits as the count",
+      "width": 1000,
+      "height": 800,
+      "current_columns": 60,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 50,
+          "rows": 40
+        },
+        {
+          "columns": 40,
+          "rows": 32
+        },
+        {
+          "columns": 25,
+          "rows": 20
+        },
+        {
+          "columns": 20,
+          "rows": 16
+        },
+        {
+          "columns": 10,
+          "rows": 8
+        },
+        {
+          "columns": 5,
+          "rows": 4
+        }
+      ],
+      "how": "The cell divides 1000 and 800, so it divides 200, and 1000/cell<=60, so cell>=17: cells 20, 25, 40, 50, 100, 200 give 50x40, 40x32, 25x20, 20x16, 10x8, 5x4. None is trivial. Distances from 60: 10, 20, 35, 40, 50, 55"
+    },
+    {
+      "name": "2000x1500, current 33: fewer exact fits than the count",
+      "width": 2000,
+      "height": 1500,
+      "current_columns": 33,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 40,
+          "rows": 30
+        },
+        {
+          "columns": 20,
+          "rows": 15
+        },
+        {
+          "columns": 16,
+          "rows": 12
+        },
+        {
+          "columns": 8,
+          "rows": 6
+        },
+        {
+          "columns": 4,
+          "rows": 3
+        }
+      ],
+      "how": "The cell divides 500, and 2000/cell<=60, so cell>=34: cells 50, 100, 125, 250, 500 give 40x30, 20x15, 16x12, 8x6, 4x3. Five fits, all offered. Distances from 33: 40:7, 20:13, 16:17, 8:25, 4:29"
+    },
+    {
+      "name": "prime width 101: no exact fit other than trivial ones",
+      "width": 101,
+      "height": 101,
+      "current_columns": 20,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [],
+      "how": "The cell divides 101, so it is 101 (1 column: trivial) or 1 (101 columns: above max_columns 60, and a one-pixel cell). Nothing is offered"
+    },
+    {
+      "name": "prime width 97 with max_columns 100: the only exact fit in range has a one-pixel cell",
+      "width": 97,
+      "height": 50,
+      "current_columns": 10,
+      "max_columns": 100,
+      "suggestion_count": 6,
+      "expected": [],
+      "how": "The cell divides 97 and 50, so it is 1: 97 columns by 50 rows, within max_columns 100 but a one-pixel cell, so trivial. Nothing is offered"
+    },
+    {
+      "name": "one row is trivial: 10x1 is not offered",
+      "width": 100,
+      "height": 10,
+      "current_columns": 10,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 20,
+          "rows": 2
+        },
+        {
+          "columns": 50,
+          "rows": 5
+        }
+      ],
+      "how": "The cell divides 10: cell 10 gives 10x1 (one row: trivial); cell 5 gives 20x2; cell 2 gives 50x5; cell 1 gives 100x10 (above max_columns 60, and a one-pixel cell). Distances from 10: 20:10, 50:40"
+    },
+    {
+      "name": "one column is trivial: 1x2 is not offered",
+      "width": 300,
+      "height": 600,
+      "current_columns": 1,
+      "max_columns": 60,
+      "suggestion_count": 4,
+      "expected": [
+        {
+          "columns": 2,
+          "rows": 4
+        },
+        {
+          "columns": 3,
+          "rows": 6
+        },
+        {
+          "columns": 4,
+          "rows": 8
+        },
+        {
+          "columns": 5,
+          "rows": 10
+        }
+      ],
+      "how": "The cell divides 300 and 300/cell<=60: 1x2 (cell 300: one column, trivial), 2x4, 3x6, 4x8, 5x10, 6x12, 10x20, 12x24, 15x30, 20x40, 25x50, 30x60, 50x100, 60x120. Distances from 1: 2:1, 3:2, 4:3, 5:4, then 6:5 and further. The first four"
+    },
+    {
+      "name": "very small image with one non-trivial exact fit",
+      "width": 6,
+      "height": 4,
+      "current_columns": 6,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [
+        {
+          "columns": 3,
+          "rows": 2
+        }
+      ],
+      "how": "The cell divides 2: cell 2 gives 3x2; cell 1 gives 6x4 (a one-pixel cell: trivial). Only 3x2 is offered"
+    },
+    {
+      "name": "very small image with only trivial exact fits",
+      "width": 4,
+      "height": 2,
+      "current_columns": 4,
+      "max_columns": 60,
+      "suggestion_count": 6,
+      "expected": [],
+      "how": "The cell divides 2: cell 2 gives 2x1 (one row: trivial); cell 1 gives 4x2 (a one-pixel cell: trivial). Nothing is offered"
+    }
+  ]
+}
