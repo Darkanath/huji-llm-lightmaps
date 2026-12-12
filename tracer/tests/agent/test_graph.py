@@ -817,3 +817,120 @@ def test_an_ending_is_made_only_as_the_table_allows() -> None:
     ):
         with pytest.raises(ValueError):
             wrong()
+
+
+# --- looking before committing (owner's decision, 2026-12-12) ---------------------------------
+#
+# These tests build the agent with the rule as the service has it (``look_first=True``); the
+# others of this file are given an agent that counts every draft as drawn.
+
+
+def segment(item_id: str, n: int = 0, x: float = 1.0) -> dict[str, Any]:
+    return {"id": item_id, "a": {"x": 0.0, "y": float(n)}, "b": {"x": x, "y": float(n)}}
+
+
+def draw(*, walls: list[dict[str, Any]] | None = None, portals: list[dict[str, Any]] | None = None,
+         include_committed: bool = False) -> ToolRequest:  # fmt: skip
+    return ask(
+        "overlay_geometry",
+        note="Drawing the drafts.",
+        walls=walls or [],
+        portals=portals or [],
+        include_committed=include_committed,
+    )
+
+
+async def test_walls_committed_without_being_drawn_are_refused_and_nothing_is_placed(
+    tmp_path: Path,
+) -> None:
+    kit = build(tmp_path, [turn(walls("w1")), turn(fin())], look_first=True)
+
+    state = await run(kit)
+
+    assert state is not None
+    assert kit.of(WallPlaced) == []
+    answer = results(state)[0]
+    assert answer.failed is True
+    assert "overlay_geometry" in answer.text and "w1" in answer.text
+    commit = kit.agent.calls.commits[0]
+    assert commit.accepted is False and commit.refusal == answer.text
+    assert kit.feed[-1] == ("tool_call", "commit_walls", "failed")
+
+
+async def test_walls_drawn_in_one_answer_and_committed_in_the_next_are_placed(
+    tmp_path: Path,
+) -> None:
+    script = [turn(draw(walls=[segment("w1")])), turn(walls("w1")), turn(fin())]
+    kit = build(tmp_path, script, look_first=True)
+
+    await run(kit)
+
+    assert [placed.id for placed in kit.of(WallPlaced)] == ["w1"]
+
+
+async def test_drawing_and_committing_in_one_answer_is_refused(tmp_path: Path) -> None:
+    script = [turn(draw(walls=[segment("w1")]), walls("w1")), turn(fin())]
+    kit = build(tmp_path, script, look_first=True)
+
+    state = await run(kit)
+
+    assert state is not None
+    assert kit.of(WallPlaced) == []
+    assert "later answer" in results(state)[1].text
+
+
+async def test_portals_are_held_to_the_rule_and_light_sources_are_not(tmp_path: Path) -> None:
+    portal = {"id": "p1", "a": {"x": 0.25, "y": 1.0}, "b": {"x": 0.75, "y": 1.0}}
+    light = {"id": "l1", "position": {"x": 0.5, "y": 0.5}}
+    script = [
+        turn(
+            ask("commit_portals", note="A door.", portals=[portal]),
+            ask("commit_lights", note="A torch.", lights=[light]),
+        ),
+        turn(draw(portals=[portal])),
+        turn(ask("commit_portals", note="A door.", portals=[portal])),
+        turn(fin()),
+    ]
+    kit = build(tmp_path, script, look_first=True)
+
+    await run(kit)
+
+    assert [e.type for e in kit.events if e.type.endswith("_placed")] == [
+        "light_placed",
+        "portal_placed",
+    ]
+    assert [commit.accepted for commit in kit.agent.calls.commits] == [False, True, True]
+
+
+async def test_after_a_commit_the_next_walls_must_be_drawn_again(tmp_path: Path) -> None:
+    script = [
+        turn(draw(walls=[segment("w1"), segment("w2", 1)])),
+        turn(walls("w1")),
+        turn(ask("commit_walls", note="The second.", walls=[segment("w2", 1)])),
+        turn(fin()),
+    ]
+    kit = build(tmp_path, script, look_first=True)
+
+    await run(kit)
+
+    assert [placed.id for placed in kit.of(WallPlaced)] == ["w1"]
+    assert [commit.accepted for commit in kit.agent.calls.commits] == [True, False]
+
+
+async def test_a_drawing_that_failed_showed_nothing(tmp_path: Path) -> None:
+    """A draft named like a committed item, with the committed items drawn too, is refused
+    before the toolbox is called: no picture came back, so nothing was looked at."""
+    script = [
+        turn(draw(walls=[segment("w1")])),
+        turn(walls("w1")),
+        turn(draw(walls=[segment("w1"), segment("w2", 1)], include_committed=True)),
+        turn(ask("commit_walls", note="The second.", walls=[segment("w2", 1)])),
+        turn(fin()),
+    ]
+    kit = build(tmp_path, script, look_first=True)
+
+    await run(kit)
+
+    assert ("tool_call", "overlay_geometry", "failed") in kit.feed
+    assert [placed.id for placed in kit.of(WallPlaced)] == ["w1"]
+    assert [commit.accepted for commit in kit.agent.calls.commits] == [True, False]

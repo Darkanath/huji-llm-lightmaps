@@ -38,6 +38,7 @@ from tests.replay.service import (
 )
 from tests.replay.toolbox import FakeToolbox
 from tracer import fixed
+from tracer.agent.actions import ToolRequest
 from tracer.api.app import create_app, session_of
 from tracer.clock import RealClock
 from tracer.export import content_disposition, export_file_name
@@ -148,6 +149,12 @@ def wall(item_id: str, y: float) -> dict[str, Any]:
     return {"id": item_id, "a": {"x": 0.0, "y": y}, "b": {"x": 1.5, "y": y}}
 
 
+def drawn(*walls: dict[str, Any]) -> ToolRequest:
+    """The walls drawn over the map as drafts: a commit of walls is refused unless they were
+    drawn in an earlier answer (``tracer.agent.commit``)."""
+    return ask("overlay_geometry", note="Drawing the drafts to look at them.", walls=list(walls))
+
+
 # --- the file, by the real toolbox ------------------------------------------------------------
 
 
@@ -237,6 +244,7 @@ async def test_a_trace_that_did_not_complete_exports_what_it_committed_as_partia
 ) -> None:
     """FR-049, FR-054."""
     script = [
+        turn(drawn(wall("w1", 0.0), wall("w2", 1.0))),
         turn(ask("commit_walls", note="Two walls.", walls=[wall("w1", 0.0), wall("w2", 1.0)])),
         turn(text="An answer without an action."),
     ]
@@ -296,6 +304,7 @@ async def test_with_nothing_committed_there_is_nothing_to_export(
 
 async def test_while_a_trace_is_running_the_export_is_refused(tmp_path: Path) -> None:
     script = [
+        turn(drawn(wall("w1", 0.0))),
         turn(ask("commit_walls", note="A wall.", walls=[wall("w1", 0.0)])),
         Timed(10_000.0, turn(ask("finish", note="Done."))),
     ]

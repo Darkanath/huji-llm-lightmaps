@@ -11,6 +11,7 @@ import pytest
 
 from tracer.agent.commit import (
     Accepted,
+    DrawnDrafts,
     Refused,
     commit_lights,
     commit_portals,
@@ -246,3 +247,152 @@ def test_the_adding_method_has_exactly_one_caller_in_src() -> None:
             ):
                 callers.append(path.relative_to(SRC).as_posix())
     assert callers == ["agent/commit.py"]
+
+
+# --- looking before committing (owner's decision, 2026-12-12) ---------------------------------
+#
+# A commit of walls or portals is refused unless, since the last commit, the model has drawn
+# the items being committed over the map as drafts, in an earlier answer than the commit.
+
+
+def portal(item_id: str = "p1", a: tuple[float, float] = (1, 0), b: tuple[float, float] = (2, 0)):
+    return Portal(item_id, a, b)
+
+
+def looked_walls(
+    store: CommittedItems, batch: list[Wall], drawn: DrawnDrafts, step: int
+) -> Accepted | Refused:
+    return commit_walls(store, batch, COLUMNS, ROWS, LIMIT, drawn=drawn, step=step)
+
+
+def test_walls_drawn_in_an_earlier_answer_are_committed() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(2, [wall("draft-a"), wall("draft-b", (3, 0), (3, 2))], [])
+
+    result = looked_walls(store, [wall("w1"), wall("w2", (3, 0), (3, 2))], drawn, step=3)
+
+    assert isinstance(result, Accepted)
+    assert [item.id for item in store.walls] == ["w1", "w2"]
+
+
+def test_walls_never_drawn_are_refused_and_told_to_draw_and_look_first() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(2, [wall("w1")], [])
+
+    result = refused(looked_walls(store, [wall("w1"), wall("w2", (3, 0), (3, 2))], drawn, step=3))
+
+    assert (result.index, result.item_id) == (1, "w2")
+    assert "overlay_geometry" in result.reason
+    assert "look" in result.reason
+    assert "Nothing was committed" in result.reason
+    assert not result.limit_reached
+    assert store.count == 0
+
+
+def test_drafts_drawn_in_the_same_answer_as_the_commit_were_not_looked_at() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(3, [wall("w1")], [])
+
+    result = refused(looked_walls(store, [wall("w1")], drawn, step=3))
+
+    assert result.item_id == "w1"
+    assert "later answer" in result.reason
+    assert store.count == 0
+
+
+def test_a_wall_drawn_from_its_other_end_is_the_same_wall() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("draft", (3, 0), (0, 0))], [])
+
+    assert isinstance(looked_walls(store, [wall("w1", (0, 0), (3, 0))], drawn, step=2), Accepted)
+
+
+def test_a_wall_that_was_moved_after_it_was_drawn_was_not_drawn() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1", (0, 0), (3, 0))], [])
+
+    assert refused(looked_walls(store, [wall("w1", (0, 0), (3.1, 0))], drawn, step=2))
+
+
+def test_a_draft_wall_does_not_stand_for_a_portal_nor_a_draft_portal_for_a_wall() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1", (1, 0), (2, 0))], [portal("p1", (4, 0), (5, 0))])
+
+    as_portal = commit_portals(
+        store, [portal("p2", (1, 0), (2, 0))], COLUMNS, ROWS, LIMIT, drawn=drawn, step=2
+    )
+    as_wall = looked_walls(store, [wall("w2", (4, 0), (5, 0))], drawn, step=2)
+
+    assert refused(as_portal).item_id == "p2"
+    assert refused(as_wall).item_id == "w2"
+
+
+def test_portals_drawn_in_an_earlier_answer_are_committed() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [], [portal("p1")])
+
+    result = commit_portals(store, [portal("p1")], COLUMNS, ROWS, LIMIT, drawn=drawn, step=2)
+
+    assert isinstance(result, Accepted)
+
+
+def test_what_was_drawn_before_the_last_commit_no_longer_counts() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1"), wall("w2", (3, 0), (3, 2))], [])
+    assert isinstance(looked_walls(store, [wall("w1")], drawn, step=2), Accepted)
+
+    result = refused(looked_walls(store, [wall("w2", (3, 0), (3, 2))], drawn, step=3))
+
+    assert result.item_id == "w2"
+    assert [item.id for item in store.walls] == ["w1"]
+
+
+def test_a_commit_of_light_sources_is_a_commit_too_and_needs_no_drawing() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1")], [])
+
+    lights = commit_lights(
+        store, [LightSource("l1", (1, 1))], COLUMNS, ROWS, LIMIT, drawn=drawn, step=2
+    )
+
+    assert isinstance(lights, Accepted)
+    assert refused(looked_walls(store, [wall("w1")], drawn, step=3)).item_id == "w1"
+
+
+def test_a_refused_commit_leaves_what_was_drawn_as_it_was() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1"), wall("w2", (3, 0), (3, 2))], [])
+    refused(looked_walls(store, [wall("w1"), wall("w3", (5, 5), (6, 5))], drawn, step=2))
+
+    result = looked_walls(store, [wall("w1"), wall("w2", (3, 0), (3, 2))], drawn, step=3)
+
+    assert isinstance(result, Accepted)
+
+
+def test_an_empty_batch_is_refused_as_empty_before_anything_else() -> None:
+    result = refused(looked_walls(CommittedItems(), [], DrawnDrafts(), step=2))
+
+    assert "no walls" in result.reason
+
+
+def test_a_wall_not_drawn_is_reported_before_a_fault_of_an_item() -> None:
+    """Drawing shows the faults too, so the model is sent to draw first."""
+    store, drawn = CommittedItems(), DrawnDrafts()
+
+    result = refused(looked_walls(store, [wall("w1", (0, 0), (99, 0))], drawn, step=2))
+
+    assert "overlay_geometry" in result.reason
+
+
+def test_a_drawn_wall_with_a_fault_is_still_refused_for_the_fault() -> None:
+    store, drawn = CommittedItems(), DrawnDrafts()
+    drawn.drew(1, [wall("w1", (0, 0), (99, 0))], [])
+
+    result = refused(looked_walls(store, [wall("w1", (0, 0), (99, 0))], drawn, step=2))
+
+    assert "outside the map" in result.reason
+
+
+def test_without_a_record_of_what_was_drawn_the_rule_is_not_applied() -> None:
+    """The checks of a batch alone, as the earlier tests of this file use them."""
+    assert isinstance(walls(CommittedItems(), [wall("w1")]), Accepted)

@@ -8,7 +8,9 @@ gets the same trace.
 Everything it places lies in the top-left cell, which every map has: a map of one column and
 one row is traced like any other. Its trace holds what the unchanged contract tests look for
 (research R11): phases ended one by one, a toolbox call that succeeds and one that fails (a
-crop far outside any map), walls, portals and light sources, a note on every action, and
+crop far outside any map), drafts drawn over the map before they are committed (a commit of
+walls or portals is refused otherwise), walls, portals and light sources, a note on every
+action, and
 ``finish`` as the last action, which reports the phases not yet reached.
 """
 
@@ -49,6 +51,19 @@ def _plan(step: int) -> Sequence[tuple[str, dict[str, object]]]:
         ),
         (
             (
+                "overlay_geometry",
+                {
+                    "note": "Drawing the drafts of the top-left cell to look at them.",
+                    "walls": [
+                        {"id": "wall-1", "a": _point(0.0, 0.0), "b": _point(1.0, 0.0)},
+                        {"id": "wall-2", "a": _point(1.0, 0.0), "b": _point(1.0, 1.0)},
+                    ],
+                    "portals": [{"id": "portal-1", "a": _point(0.25, 1.0), "b": _point(0.75, 1.0)}],
+                },
+            ),
+        ),
+        (
+            (
                 "commit_walls",
                 {
                     "note": "Placing the walls of the top-left cell.",
@@ -59,6 +74,16 @@ def _plan(step: int) -> Sequence[tuple[str, dict[str, object]]]:
                 },
             ),
             ("end_phase", {"note": "The walls are placed."}),
+        ),
+        (
+            (
+                "overlay_geometry",
+                {
+                    "note": "Drawing the portal again, with the walls that are placed.",
+                    "portals": [{"id": "portal-1", "a": _point(0.25, 1.0), "b": _point(0.75, 1.0)}],
+                    "include_committed": True,
+                },
+            ),
         ),
         (
             (

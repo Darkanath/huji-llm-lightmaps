@@ -276,6 +276,16 @@ model can act on, when any item:
 - has a point outside `0 <= x <= columns`, `0 <= y <= rows`;
 - is a wall or portal whose two ends are the same point.
 
+**Looking before committing** (owner's decision, 2026-12-12, after the first real traces of
+T033 committed walls straight from the first picture). A commit of walls or portals is also
+refused, before its items are checked, unless every item of it was drawn over the map as a
+draft with `overlay_geometry` since the last accepted commit of any kind, in an earlier
+answer than the commit, and the drawing succeeded: only then was the model shown the
+picture. A draft is known by its kind and its two ends, in either order, exactly as given;
+its identifier may differ. The refusal names the first item not drawn and tells the model to
+draw its drafts and look. Light sources are not held to this. The model still decides
+everything; it only has to look first (`DrawnDrafts` in `agent/commit.py`).
+
 Coordinates are kept exactly as the model gave them. An empty batch is refused. The items are
 checked first, and an invalid item outranks the item limit: a batch with a bad item is refused
 as bad even when it would also pass `max_committed_items`. A commit that would take the trace

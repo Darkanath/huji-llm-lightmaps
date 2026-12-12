@@ -98,6 +98,7 @@ def kit_for(
         measurement=measurement,
         record=write,
         wall_clock=lambda: START,
+        look_first=False,
         **changes,
     )
 

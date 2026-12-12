@@ -37,7 +37,7 @@ import asyncio
 import io
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Final, Literal, NoReturn, cast
 
@@ -68,6 +68,7 @@ from tracer.agent.actions import (
     CommitWalls,
     EndPhase,
     Finish,
+    OverlayGeometry,
     RequestedAction,
     Unusable,
     Usable,
@@ -140,6 +141,9 @@ class Agent:
     """One for each configured phase, in order."""
     halt: Callable[[Ending], NoReturn]
     """Decide the trace's ending and leave the graph. It raises ``Halted``."""
+    drawn: commits.DrawnDrafts = field(default_factory=commits.DrawnDrafts)
+    """The drafts drawn over the map since the last commit: a commit of walls or portals is
+    refused unless its items were drawn and looked at first (``tracer.agent.commit``)."""
 
 
 # --- the prompts ------------------------------------------------------------------------------
@@ -463,22 +467,23 @@ class _Nodes:
         and it does so through the committed items' own hook, not from here."""
         agent, settings = self.agent, self.agent.settings
         limits = (agent.columns, agent.rows, settings.max_committed_items)
+        looked: dict[str, Any] = {"drawn": agent.drawn, "step": step}
         kind: CommitKind
         if isinstance(action, CommitWalls):
             kind, singular = "walls", "wall"
             walls = [Wall(w.id, (w.a.x, w.a.y), (w.b.x, w.b.y)) for w in action.walls]
             ids = tuple(item.id for item in walls)
-            result = commits.commit_walls(agent.committed, walls, *limits)
+            result = commits.commit_walls(agent.committed, walls, *limits, **looked)
         elif isinstance(action, CommitPortals):
             kind, singular = "portals", "portal"
             portals = [Portal(p.id, (p.a.x, p.a.y), (p.b.x, p.b.y)) for p in action.portals]
             ids = tuple(item.id for item in portals)
-            result = commits.commit_portals(agent.committed, portals, *limits)
+            result = commits.commit_portals(agent.committed, portals, *limits, **looked)
         else:
             kind, singular = "lights", "light source"
             lights = [LightSource(s.id, (s.position.x, s.position.y)) for s in action.lights]
             ids = tuple(item.id for item in lights)
-            result = commits.commit_lights(agent.committed, lights, *limits)
+            result = commits.commit_lights(agent.committed, lights, *limits, **looked)
 
         if isinstance(result, commits.Accepted):
             agent.calls.add(Commit(step, kind, accepted=True, item_ids=ids))
@@ -545,6 +550,14 @@ class _Nodes:
             data = await asyncio.to_thread(agent.store.read_image, result.image_id)
             max_px = agent.settings.model_image_max_px
             images = (await asyncio.to_thread(_picture, data, max_px),)
+        if isinstance(action, OverlayGeometry) and result.succeeded:
+            # The picture goes back to the model with this answer's results: from its next
+            # answer on, these drafts have been looked at.
+            agent.drawn.drew(
+                step,
+                [Wall(w.id, (w.a.x, w.a.y), (w.b.x, w.b.y)) for w in action.walls],
+                [Portal(p.id, (p.a.x, p.a.y), (p.b.x, p.b.y)) for p in action.portals],
+            )
         said: Literal["succeeded", "failed"] = "succeeded" if result.succeeded else "failed"
         keep(said, result.summary, outcome.code if isinstance(outcome, ToolFailed) else None)
         agent.events.emit_tool_call(action.name, request_summary, said, result.summary)

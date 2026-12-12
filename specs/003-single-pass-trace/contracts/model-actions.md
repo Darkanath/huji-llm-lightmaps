@@ -91,7 +91,10 @@ them comes back as the toolbox's error.
 
 A commit is accepted or refused whole. It is refused when an identifier is malformed,
 repeated or already used in this trace; when a point lies outside the map; or when a wall's
-or portal's two ends are the same point. An accepted item is sent to the screen at once and
+or portal's two ends are the same point. A commit of walls or portals is refused as well
+unless each of its items was drawn over the map as a draft with `overlay_geometry`, since
+the last commit and in an earlier answer, so that the model has seen it drawn (data-model.md
+section 5). An accepted item is sent to the screen at once and
 can never be changed or withdrawn, so all snapping, merging and joining come before it.
 
 ## Limits the model is told

@@ -4,6 +4,13 @@ A commit is accepted whole or refused whole: one bad item refuses the batch and 
 added. Every refusal carries a reason the model can act on, naming the item and what is
 accepted (data-model.md section 5; contracts/model-actions.md "The backend's own actions").
 The only call of ``CommittedItems.add_accepted`` in the service is here.
+
+**Looking before committing** (owner's decision, 2026-12-12, after the first real traces
+committed walls straight from the first picture). A commit of walls or portals is refused
+unless every item of it was drawn over the map as a draft, with ``overlay_geometry``, since
+the last commit and in an earlier answer than the commit: only then has the model been shown
+the picture. The model still decides everything; it only has to look first. ``DrawnDrafts``
+keeps what was drawn; light sources are not held to the rule.
 """
 
 import math
@@ -59,6 +66,57 @@ class Refused:
     index: int | None = None
     item_id: str | None = None
     limit_reached: bool = False
+
+
+type _Ends = tuple[str, frozenset[Point]]
+"""What a drawn draft is known by: its kind and its two ends, in either order."""
+
+
+def _ends(item: Wall | Portal) -> _Ends:
+    return (kind_name(item), frozenset((item.a, item.b)))
+
+
+class DrawnDrafts:
+    """The walls and portals drawn over the map as drafts since the last commit.
+
+    A draft is known by its kind and its two ends, in either order, exactly as given: its
+    identifier may change between the drawing and the commit, its place may not.
+    """
+
+    def __init__(self) -> None:
+        self._drawn: dict[_Ends, int] = {}
+
+    def drew(self, step: int, walls: Sequence[Wall], portals: Sequence[Portal]) -> None:
+        """Note the drafts of a drawing that succeeded, made in the answer of ``step``."""
+        for item in (*walls, *portals):
+            self._drawn.setdefault(_ends(item), step)
+
+    def seen_before(self, step: int, item: Wall | Portal) -> bool:
+        """True when the item was drawn in an earlier answer than that of ``step``."""
+        drawn_at = self._drawn.get(_ends(item))
+        return drawn_at is not None and drawn_at < step
+
+    def committed(self) -> None:
+        """A commit was accepted: what was drawn before it no longer counts."""
+        self._drawn.clear()
+
+
+def _not_looked_at(batch: Sequence[Item], drawn: DrawnDrafts, step: int) -> "Refused | None":
+    """The refusal for the first wall or portal of the batch that was not drawn and looked at."""
+    for index, item in enumerate(batch):
+        if isinstance(item, LightSource) or drawn.seen_before(step, item):
+            continue
+        kind = kind_name(item)
+        return Refused(
+            f"The {_describe(kind, index, item.id)} has not been drawn over the map since "
+            "your last commit. Before committing, draw the items you mean to commit as "
+            "drafts with overlay_geometry and look at the picture you get back: does each "
+            "one lie where the map shows it? Then commit them in a later answer, with the "
+            "same points you drew. Nothing was committed.",
+            index,
+            item.id,
+        )
+    return None
 
 
 def _plural(kind: str) -> str:
@@ -170,16 +228,25 @@ def _commit(
     max_committed_items: int,
     id_pattern: re.Pattern[str],
     kind: str,
+    drawn: DrawnDrafts | None,
+    step: int,
 ) -> Accepted | Refused:
+    if not batch:
+        return Refused(
+            f"The batch has no {_plural(kind)}. Send at least one, with an id and its "
+            "points. Nothing was committed."
+        )
+    if drawn is not None:
+        # Before the checks of the items: drawing a draft shows its faults too.
+        unseen = _not_looked_at(batch, drawn, step)
+        if unseen is not None:
+            return unseen
     refusal = check_batch(store, batch, columns, rows, max_committed_items, id_pattern)
     if refusal is not None:
-        if not batch:
-            return Refused(
-                f"The batch has no {_plural(kind)}. Send at least one, with an id and its "
-                "points. Nothing was committed."
-            )
         return refusal
     store.add_accepted(batch)
+    if drawn is not None:
+        drawn.committed()
     return Accepted(
         len(batch),
         Totals(len(store.walls), len(store.portals), len(store.lights)),
@@ -193,9 +260,18 @@ def commit_walls(
     rows: int,
     max_committed_items: int,
     id_pattern: re.Pattern[str] = ITEM_ID_PATTERN,
+    *,
+    drawn: DrawnDrafts | None = None,
+    step: int = 0,
 ) -> Accepted | Refused:
-    """Commit a batch of walls whole, or refuse it whole."""
-    return _commit(store, batch, columns, rows, max_committed_items, id_pattern, "wall")
+    """Commit a batch of walls whole, or refuse it whole.
+
+    ``drawn`` is what the model has drawn since its last commit and ``step`` the number of
+    the answer that asks for this commit (module docstring); without ``drawn`` only the
+    batch itself is checked."""
+    return _commit(
+        store, batch, columns, rows, max_committed_items, id_pattern, "wall", drawn, step
+    )
 
 
 def commit_portals(
@@ -205,9 +281,18 @@ def commit_portals(
     rows: int,
     max_committed_items: int,
     id_pattern: re.Pattern[str] = ITEM_ID_PATTERN,
+    *,
+    drawn: DrawnDrafts | None = None,
+    step: int = 0,
 ) -> Accepted | Refused:
-    """Commit a batch of portals whole, or refuse it whole."""
-    return _commit(store, batch, columns, rows, max_committed_items, id_pattern, "portal")
+    """Commit a batch of portals whole, or refuse it whole.
+
+    ``drawn`` is what the model has drawn since its last commit and ``step`` the number of
+    the answer that asks for this commit (module docstring); without ``drawn`` only the
+    batch itself is checked."""
+    return _commit(
+        store, batch, columns, rows, max_committed_items, id_pattern, "portal", drawn, step
+    )
 
 
 def commit_lights(
@@ -217,6 +302,15 @@ def commit_lights(
     rows: int,
     max_committed_items: int,
     id_pattern: re.Pattern[str] = ITEM_ID_PATTERN,
+    *,
+    drawn: DrawnDrafts | None = None,
+    step: int = 0,
 ) -> Accepted | Refused:
-    """Commit a batch of light sources whole, or refuse it whole."""
-    return _commit(store, batch, columns, rows, max_committed_items, id_pattern, "light source")
+    """Commit a batch of light sources whole, or refuse it whole.
+
+    ``drawn`` is what the model has drawn since its last commit and ``step`` the number of
+    the answer that asks for this commit (module docstring); without ``drawn`` only the
+    batch itself is checked."""
+    return _commit(
+        store, batch, columns, rows, max_committed_items, id_pattern, "light source", drawn, step
+    )

@@ -177,14 +177,15 @@ async def test_only_what_was_committed_is_in_the_file_when_drafts_were_drawn_too
     tmp_path: Path, real_toolbox: RealToolbox
 ) -> None:
     """Against the real toolbox: two draft walls, a draft portal and a draft light source are
-    drawn, one wall is committed, and the file holds that wall alone."""
+    drawn, with the tidied wall that is then committed (a wall must be drawn before it is
+    committed), and the file holds that wall alone."""
     committed = segment("wall-1", 0.0, 0.0, 2.0, 0.0)
     script = [
         turn(
             ask(
                 "overlay_geometry",
                 note="Drawing the drafts.",
-                walls=DRAFT_WALLS,
+                walls=[*DRAFT_WALLS, committed],
                 portals=DRAFT_PORTALS,
                 lights=DRAFT_LIGHTS,
             )

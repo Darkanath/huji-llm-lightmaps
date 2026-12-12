@@ -39,6 +39,7 @@ from typing import Literal, NoReturn
 from PIL import Image
 
 from tracer.adapters.base import ModelAdapter, Picture, UserEntry
+from tracer.agent.commit import DrawnDrafts
 from tracer.agent.graph import Agent, Halted, run_graph
 from tracer.agent.toolbox_actions import Supplied
 from tracer.clock import Clock
@@ -104,13 +105,17 @@ class TraceRun:
         record: Callable[["TraceRun"], None],
         on_measured: Callable[[GridMeasurement], None] | None = None,
         wall_clock: Callable[[], datetime] = _utc_now,
+        drawn: DrawnDrafts | None = None,
     ) -> None:
         """``prompts`` is the system prompt and each phase's, as ``read_prompts`` gives them.
         ``measurement`` is the grid measurement made for the proposal, if one was.
         ``record`` writes the trace record; it is called once, after the ending event.
         ``on_measured`` is told of a measurement made here. ``wall_clock`` gives the date
-        of the start, which the injected clock does not know."""
+        of the start, which the injected clock does not know. ``drawn`` keeps what the model
+        has drawn since its last commit (``tracer.agent.commit``); left out, nothing is drawn
+        yet, as in every trace of the service."""
         self.trace_id = trace_id
+        self._drawn = DrawnDrafts() if drawn is None else drawn
         self.source: Source = source
         self.settings = settings
         self.model = model
@@ -312,6 +317,7 @@ class TraceRun:
             system_prompt=system_prompt,
             phase_prompts=phase_prompts,
             halt=self._halt,
+            drawn=self._drawn,
         )
         await run_graph(agent, first_view)
 

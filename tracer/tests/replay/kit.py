@@ -20,6 +20,7 @@ from tests.replay.clock import HandClock
 from tests.replay.service import image_bytes, replay_entries, settings_for
 from tests.replay.toolbox import FakeToolbox
 from tracer.adapters.base import Picture, UserEntry
+from tracer.agent.commit import DrawnDrafts
 from tracer.agent.graph import Agent, Halted, read_prompts
 from tracer.agent.toolbox_actions import Supplied
 from tracer.config import Settings
@@ -29,7 +30,7 @@ from tracer.maps.proposal import GridMeasurement
 from tracer.session import HeldGrid, HeldMap
 from tracer.store import Store
 from tracer.trace.calls import Calls, Ending
-from tracer.trace.committed import CommittedItems
+from tracer.trace.committed import CommittedItems, Portal, Wall
 from tracer.trace.cost import CostMeter
 from tracer.trace.events import Event, EventQueue
 from tracer.trace.run import TraceRun
@@ -79,10 +80,28 @@ class Kit:
         return lines
 
 
+class EveryDraftSeen(DrawnDrafts):
+    """In place of the record of drawn drafts, for tests that are not about looking before
+    committing: every wall and portal counts as drawn and looked at, so a script may commit
+    without drawing first. The rule itself is tested with the real record
+    (``look_first=True``), and the scripted model and the tests through the service's
+    requests always run under it."""
+
+    def seen_before(self, step: int, item: Wall | Portal) -> bool:
+        return True
+
+
 def build(
-    tmp_path: Path, script: Script, *, prompts_dir: Path | None = None, **changes: object
+    tmp_path: Path,
+    script: Script,
+    *,
+    prompts_dir: Path | None = None,
+    look_first: bool = False,
+    **changes: object,
 ) -> Kit:
-    """The agent for ``script``, with ``changes`` to the committed ``[tracer]`` settings."""
+    """The agent for ``script``, with ``changes`` to the committed ``[tracer]`` settings.
+    With ``look_first`` the agent holds commits to the rule of ``tracer.agent.commit`` as the
+    service does; without it every draft counts as seen (``EveryDraftSeen``)."""
     clock = HandClock()
     entries, adapter = replay_entries(script, clock)
     settings = settings_for(tmp_path, entries, prompts_dir=prompts_dir, **changes)
@@ -113,6 +132,7 @@ def build(
         system_prompt=system_prompt,
         phase_prompts=phase_prompts,
         halt=halt,
+        drawn=DrawnDrafts() if look_first else EveryDraftSeen(),
     )
     toolbox = agent.toolbox
     assert isinstance(toolbox, FakeToolbox)
@@ -187,9 +207,11 @@ def build_run(
     measurement: GridMeasurement | None = FOUND,
     record: Callable[[TraceRun], None] | None = None,
     wall_clock: Callable[[], datetime] | None = None,
+    look_first: bool = False,
     **changes: object,
 ) -> RunKit:
-    """A trace run for ``script`` over the map of these tests, not yet opened."""
+    """A trace run for ``script`` over the map of these tests, not yet opened. ``look_first``
+    is as for ``build``."""
     clock = HandClock()
     entries, adapter = replay_entries(script, clock)
     settings = settings_for(tmp_path, entries, prompts_dir=None, **changes)
@@ -216,6 +238,7 @@ def build_run(
         record=records.append if record is None else record,
         on_measured=measured.append,
         wall_clock=(lambda: datetime.now(UTC)) if wall_clock is None else wall_clock,
+        drawn=DrawnDrafts() if look_first else EveryDraftSeen(),
     )
     return RunKit(run, adapter, toolbox, clock, store, settings, records, measured)
 
