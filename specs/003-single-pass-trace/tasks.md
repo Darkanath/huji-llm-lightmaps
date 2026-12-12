@@ -38,7 +38,7 @@ purpose: a task names its files and the documents that define it, not every case
 
 **Purpose**: The project, its container and its place in the stack
 
-- [ ] T001 Create `tracer/` as a uv project shaped like `standin/`: `tracer/pyproject.toml` with the pinned dependencies of research R1 and the stand-in's ruff, pyright (strict) and pytest settings, the `live` marker excluded by default, `tracer/uv.lock`, the `src/tracer/` and `tests/` folders of plan.md
+- [X] T001 Create `tracer/` as a uv project shaped like `standin/`: `tracer/pyproject.toml` with the pinned dependencies of research R1 and the stand-in's ruff, pyright (strict) and pytest settings, the `live` marker excluded by default, `tracer/uv.lock`, the `src/tracer/` and `tests/` folders of plan.md
 - [ ] T002 [P] Add the `[tracer]` table to `config/lightmaps.toml` with every setting of DM section 1 at its placeholder value: the limits and timing table, `light.*`, `portal.state`, `phases`, `providers.<id>` and `models.<id>` with the identifiers and prices of research R4
 - [ ] T003 [P] Create `tracer/Dockerfile` after `standin/Dockerfile` (uid 10001, owning `/data` and `/records`), `.env.example` with the three key variables empty, and the `.env` entry in `.gitignore`
 - [ ] T004 Change `compose.yaml` and `compose.dev.yaml`: the `tracer` service with alias `backend`, its health check on `GET /api/v1/settings`, volumes `lightmap-data` and `lightmap-records`, optional `env_file`; profile `standin` on the stand-in; `frontend` no longer depending on it (research R10); records under `./data/records` in the development override
