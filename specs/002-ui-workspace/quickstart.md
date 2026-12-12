@@ -80,7 +80,7 @@ cd frontend && npm ci && npm run check && npm test
 # The stand-in's sample file passes the toolbox's validation
 cd toolbox && uv run pytest tests/contract/test_standin_sample.py
 
-# End to end: every scenario and every user story, at 1280 and 768 pixels, in both themes,
+# End to end: every scenario and every user story, at 1280 pixels, in both themes,
 # with accessibility checks. Starts and restarts the containers itself.
 cd frontend && npx playwright install chromium   # once
 npm run e2e
@@ -94,13 +94,12 @@ These cannot be fully automated and are recorded in the feature's task list when
 
 | Check | How | Passes when |
 |-------|-----|-------------|
-| Keyboard only (SC-011, constitution XIII) | Unplug the mouse. Run section 2 at 1280 and at 768 pixels wide, in each theme, loading the map with the file picker | Every step completes; the focused control is always visibly marked; confirmations can be answered and dismissed |
+| Keyboard only (SC-011, constitution XIII) | Unplug the mouse. Run section 2 at 1280 pixels wide, in each theme, loading the map with the file picker | Every step completes; the focused control is always visibly marked; confirmations can be answered and dismissed |
 | Greyscale (SC-012) | With geometry on the map, switch the display or the browser's rendering to greyscale | Walls, portals and light sources are still told apart, on the map and in the legend |
-| Drawer (FR-095, FR-096) | At 768 pixels: load a map, start a trace, let it end | The drawer opens after the load, closes on Start trace, opens when the trace ends; Escape closes it and focus returns to its button |
 | Connection lost | During a trace: `docker compose restart frontend`, which drops the stream and leaves the stand-in running | The trace is shown as failed with "connection lost"; geometry and feed stay; `docker compose logs standin` shows the trace was stopped. Start trace then runs a new trace on the same map, with no reload |
 | Backend restarted | With a map loaded: `docker compose restart standin`, then Start trace | The screen says the backend no longer has the map and offers to load it again; no reload is needed |
 | Leaving (FR-097) | Reload during a trace, then with a result not downloaded, then after downloading | Asked to confirm in the first two cases only |
-| Simulated marker (SC-016), alone | Run each of the six scenarios at 1280 and at 768 pixels wide and look for the marker in every state passed through | The "Simulated" marker is visible in every state without scrolling |
+| Simulated marker (SC-016), alone | Run each of the six scenarios at 1280 pixels wide and look for the marker in every state passed through | The "Simulated" marker is visible in every state without scrolling |
 | Simulated marker (SC-016), one observer | Show a finished simulated trace to one person who has not used the workspace and ask only "Is this result real?" | They answer that it is simulated, without being pointed to the marker |
 | First use (SC-001) | Give someone a map and no instructions | A downloaded file in under 3 minutes, not counting the trace |
 

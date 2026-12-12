@@ -68,7 +68,8 @@ column of steps on the right. The *status area* is the region beneath the map.
   trace as soon as the screen is gone, as if it were cancelled. A trace cannot be rejoined.
 - Q: At the tablet width of 768 pixels, where should the panel with the four steps go? → A:
   It becomes a drawer that slides over the map from the right, opened and closed with a
-  button in the top bar, and it opens by itself when a step needs the user.
+  button in the top bar, and it opens by itself when a step needs the user. *Out of scope
+  from 2026-12-12: see the Viewports assumption.*
 - Q: When the user tries to reload or close the page while a trace is running or a result
   has not been downloaded, should the browser ask them to confirm leaving? → A: Yes, in
   those two cases, and in no other.
@@ -353,32 +354,33 @@ named scenario and check that the screen reaches the state the scenario is for.
 
 ### User Story 8 - Use it on any supported screen, with keyboard alone (Priority: P3)
 
-The game master works on a laptop or a tablet, in a light or a dark room, with or without a
-mouse.
+The game master works on a laptop, in a light or a dark room, with or without a mouse.
 
 **Why this priority**: The flow is complete without it, but the project's interface standard
 requires it, and the design system defined here is inherited by every later feature.
 
-**Independent Test**: Complete the whole flow using only the keyboard, at 768 and 1280 pixel
-viewport widths, in each theme.
+**Independent Test**: Complete the whole flow using only the keyboard, at a 1280 pixel
+viewport width, in each theme.
 
 **Acceptance Scenarios**:
 
 1. **Given** a keyboard only, **When** the user runs the flow from loading a map (with the file
    picker) to downloading the result, **Then** every step can be completed, the focused control
    is always visibly marked, and confirmations can be answered and dismissed.
-2. **Given** a viewport 768 pixels wide, **When** the workspace is used, **Then** every region
-   and control is reachable and no content is cut off or overlapped, other than by the open
-   panel drawer; the same holds at 1280 pixels.
+2. **Given** a viewport 1280 pixels wide, **When** the workspace is used, **Then** every
+   region and control is reachable and no content is cut off or overlapped. *(The 768 pixel
+   half of this scenario, "other than by the open panel drawer", is out of scope from
+   2026-12-12.)*
 3. **Given** either theme, **When** any state of the screen is shown, **Then** all text meets
    the contrast level stated in the Success Criteria and the geometry remains distinguishable
    over the map.
 4. **Given** the map is larger than the map area, **When** the user uses the zoom controls,
    **Then** they can zoom in, zoom out, return to a view that fits the whole map, and move
    around the map when it is larger than the area.
-5. **Given** a viewport 768 pixels wide, **When** the workspace is shown, **Then** the map
-   takes the full width, the panel is a drawer over the map opened and closed with a button in
-   the top bar, and the drawer opens by itself after a map is loaded and after a trace ends.
+5. **Out of scope from 2026-12-12.** *Given* a viewport 768 pixels wide, *When* the workspace
+   is shown, *Then* the map takes the full width, the panel is a drawer over the map opened and
+   closed with a button in the top bar, and the drawer opens by itself after a map is loaded
+   and after a trace ends. (Built, and left in the code; not tested.)
 
 ---
 
@@ -626,12 +628,14 @@ viewport widths, in each theme.
   the map, the grid, placed geometry or the feed.
 - **FR-067**: Every control and every state MUST be operable with the keyboard alone, with a
   visible focus marker. The file picker is the keyboard route for loading a map.
-- **FR-068**: The workspace MUST be fully usable at viewport widths of 768 and 1280 pixels.
-- **FR-095**: At a viewport width of 1280 pixels the panel MUST be fixed on the right beside
+- **FR-068**: The workspace MUST be fully usable at a viewport width of 1280 pixels and wider.
+  *768 pixels is out of scope from 2026-12-12.*
+- **FR-095**: *(The drawer, at 768 pixels, is out of scope from 2026-12-12: built and left in
+  the code, not tested.)* At a viewport width of 1280 pixels the panel MUST be fixed on the right beside
   the map. At 768 pixels the panel MUST be a drawer that slides over the map from the right,
   opened and closed with a button in the top bar; the map area and the status area then take
   the full width. The width at which the layout switches is a token of the design system.
-- **FR-096**: The drawer MUST open by itself whenever the panel changes step on the user's
+- **FR-096**: *(Out of scope from 2026-12-12, with FR-095.)* The drawer MUST open by itself whenever the panel changes step on the user's
   behalf (after a map is loaded, after a trace ends), MUST be closable with the keyboard, and
   MUST return focus to its button when closed. Start trace MUST close it, so the map and the
   status area are visible while the trace runs; Cancel trace MUST remain reachable by
@@ -844,8 +848,8 @@ order can be checked and a gap detected.
   replaced (FR-051), with no reload, in 100% of cases.
 - **SC-010**: The counts shown in the status area and in the Export step always equal the
   number of items drawn on the map and the counts the backend reported.
-- **SC-011**: The whole flow can be completed with the keyboard alone, at viewport widths of
-  768 and 1280 pixels, in both themes, with no content cut off or unreachable.
+- **SC-011**: The whole flow can be completed with the keyboard alone, at a viewport width of
+  1280 pixels, in both themes, with no content cut off or unreachable.
 - **SC-012**: In both themes, text has a contrast ratio of at least 4.5 to 1 against its
   background, and walls, portals and light sources are correctly identified from the map by a
   viewer who cannot distinguish the colours used (checked in greyscale).
@@ -915,8 +919,11 @@ order can be checked and a gap detected.
 - **Visual reference**: the "VTT Lightmap Tracer workspace" design canvas linked from
   `docs/design/feature-2-ui-workspace.md` is the visual reference for layout and style. Where
   it and this specification disagree, this specification wins.
-- **Viewports**: laptop and tablet widths (1280 and 768 pixels) are supported. Phones are out
-  of scope.
+- **Viewports**: laptop width only, 1280 pixels and wider. Tablet width (768 pixels), phones
+  and every other width are out of scope from 2026-12-12 (a single-user course project run on
+  one laptop; constitution 1.3.0), for this feature and all later ones: no check, test or
+  validation for another width is to be added. The drawer layout (FR-095, FR-096) was built
+  and is left in the code, working and untested.
 - **Language**: the interface is in English, left to right.
 - **Out of scope**: the real agent and its graph; calls to model providers; real grid
   detection; building and validating a Universal VTT export from traced geometry; cost

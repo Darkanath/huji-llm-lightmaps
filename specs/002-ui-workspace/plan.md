@@ -39,7 +39,8 @@ three preferences in its own storage.
 with axe 4.14.1 against the running containers.
 
 **Target Platform**: Linux containers under Docker Compose, CPU only. The screen runs in
-current desktop and tablet browsers at 768 and 1280 pixels wide.
+current desktop browsers at 1280 pixels wide and more (laptop width only; tablet and other
+widths are out of scope from 2026-12-12).
 
 **Project Type**: web application: one frontend container, one backend container.
 
@@ -59,7 +60,7 @@ one user at a time, a single developer.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Checked against constitution v1.2.0 before research and again after the design below.
+Checked against constitution v1.2.0 before research and again after the design below; the re-check of T122 is against v1.3.0 (Principle XIII narrowed to laptop width, 2026-12-12).
 Result both times: **pass, with one recorded deviation** (Principle V, grid origin; see
 Complexity Tracking).
 
@@ -77,7 +78,7 @@ Complexity Tracking).
 | X. Secrets and Data | Pass | The contract carries only whether a key is present (CR-008). The screen has no field for a key. The stand-in reads no key. Maps stay in the stand-in's memory and the browser; fonts are served locally; the page makes no request to any other origin, enforced by a content security policy and checked by a test. |
 | XI. Testing Discipline | Pass | The grid module, the state machine, the preference module and the stand-in's grid and scenario player are written test-first. Contract tests cover the one inter-container interface from both sides. The suite runs offline with no key. |
 | XII. Simplicity | Pass | Two containers, both required by the specification. No router, no state library, no component library, no CSS framework, no database. Every dependency beyond the owner's list is justified below. |
-| XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and both widths are requirements here and are tested. No style exists outside the tokens. |
+| XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and laptop width (1280 px and wider; constitution 1.3.0) are requirements here and are tested. No style exists outside the tokens. |
 
 ### Re-check against what was built (T122, 2026-12-12)
 
@@ -100,7 +101,7 @@ status.
 | X | The contract carries only whether a key is present; no field for a key; no key in either container; the content security policy of `frontend/nginx.conf` and the end-to-end test that blocks every other address (T110) | Pass, see difference 3 |
 | XI | Tests were written first for the grid module, the machine, preferences, the stand-in's configuration, grid and player; after the Phase 6 checkpoint also for every error branch. The suite runs offline with no key | Pass |
 | XII | Two containers. Dependencies compared with `package.json` and `pyproject.toml` | Pass, see difference 1 |
-| XIII | The design system is documented and its documentation is tested against the code (`design-system-doc.test.ts`); no style outside the tokens (`no-fixed-values.test.ts`); every value without a unit is named in `data-model.md` section 5 (`fixed-values-listed.test.ts`); the keyboard-only run, the axe checks and both widths are end-to-end tests. The by-hand checks are T121 | Pass; T121 is the owner's |
+| XIII | The design system is documented and its documentation is tested against the code (`design-system-doc.test.ts`); no style outside the tokens (`no-fixed-values.test.ts`); every value without a unit is named in `data-model.md` section 5 (`fixed-values-listed.test.ts`); the keyboard-only run and the axe checks are end-to-end tests at 1280 px. The by-hand checks are T121 | Pass; T121 is the owner's |
 
 **Differences between this plan's text and what was built.**
 
@@ -418,7 +419,9 @@ validator before dispatching it, and applies events once per animation frame.
 | The backend no longer has the map (`map_not_found`) | Where the request was made: in the Grid step in place of the proposal (instead of the generic "could not be fetched"), under the columns field, beside the Start trace button, in the Export step | "Load the map again", one button: it sends the file the screen still holds. It does not ask first, even with a result that was not downloaded: the backend can no longer give that result |
 | The backend no longer has the trace (`trace_not_found`) | Where the request was made. A cancel refused this way also ends the trace on the screen as "connection lost" | Start trace. The map reload is offered only if that then reports `map_not_found` |
 
-**Layout.** At or above the switch width the panel is fixed on the right. Below it the panel
+**Layout.** At or above the switch width the panel is fixed on the right. *Tablet width is out of
+scope from 2026-12-12: the drawer described next is built and left in the code, working and
+untested; `Workspace.tsx` says so where the layout switches.* Below the switch width the panel
 is a drawer over the map, opened from a button in the top bar; it opens by itself when a
 step changes on the user's behalf, closes on Start trace and on Escape, and returns focus to
 its button (FR-095, FR-096). The status area is a live region for phase, outcome and reason;
@@ -458,7 +461,7 @@ reducer, the preference module, the stand-in's configuration checks and scenario
 | Unit, stand-in | pytest | Grid rule against `grid-cases.json`. Every startup refusal names its setting (FR-087). Every scenario file loads. The player's order, pacing and prompt stop. Image limits at, below and above each boundary (inclusive) |
 | Contract, stand-in | pytest, through HTTP on a loopback port | Every response and event validates against the schemas. The routes equal those of `openapi.json`. Each rule CR-001 to CR-010, including: a dropped stream stops the trace; a second opening is refused. Each scenario ends as intended, 20 runs each (SC-003) |
 | Toolbox | pytest | The stand-in's fixture passes the toolbox's validation (SC-017) |
-| End to end | Playwright with axe | One test per scenario and one per user story, each at 1280 and 768 pixels and in both themes. An axe check on every state reached and on the gallery. A keyboard-only run of the whole flow. Download bytes equal the fixture. A changed limit appears in the drop zone and the rejection without a rebuild. No request leaves the local address. Timing gates for SC-006, SC-007 and SC-008 |
+| End to end | Playwright with axe | One test per scenario and one per user story, each at 1280 pixels and in both themes. An axe check on every state reached and on the gallery. A keyboard-only run of the whole flow. Download bytes equal the fixture. A changed limit appears in the drop zone and the rejection without a rebuild. No request leaves the local address. Timing gates for SC-006, SC-007 and SC-008 |
 | By hand | [quickstart.md](quickstart.md), section 6 | The keyboard-only pass the constitution requires, greyscale, the two checks of the Simulated marker (the owner alone, then one observer), first use |
 
 Everything except the end-to-end tests runs with no Docker and no network. The end-to-end
@@ -509,7 +512,7 @@ later decision must take up. Read with the two above; none is to be added to thi
 | Grid offsets | Fixed at the top-left corner (Complexity Tracking) | The contract's version rules let an origin be added as a minor version; the grid rule, the crop rule and every coordinate rule change with it |
 | A pinch on Safari | Chromium turns a pinch into a wheel event with Control, which the map handles; Safari sends its own gesture events, which are not handled. The suite is Chromium only | Handle `gesturechange` if Safari matters; test in Firefox and Safari by hand (tasks.md T121) |
 | What the tests do not see | `fixed-values-listed.test.ts` finds named constants, odd percentages and opacities, nginx values and the starting theme; not a bare number inside an expression, nor `vh` in a style file. The layout tests have not been seen to fail (see "Deferred to project end") | Extend the scan if the screen grows; run the mutation check of the layout tests at the end of the project |
-| The tablet width | Laptop use only for now (see "Deferred to project end") | The three matters there are to be looked at again at the end of the project |
+| The tablet width | Out of scope from 2026-12-12, for this feature and all later ones (spec "Viewports"; constitution 1.3.0). The drawer code stays, untested | Nothing: no check, test or validation for another width is to be added |
 
 **What the screen was measured to take (tasks.md T116; 2026-12-11, headless Chromium).**
 The real backend need not pace or batch its events for the screen's sake within these
@@ -522,7 +525,7 @@ numbers; beyond them nothing is known.
   which SC-007's one second fails for a trace of this size. The limit is the size: drawing
   all of this trace at once takes about 0.7 seconds, so a trace several times larger,
   sent in one burst, would pass one second. SC-007 claims the second up to this size only.
-- *With that trace on the screen* (medians of five runs, at 1280 px / 768 px, two sets):
+- *With that trace on the screen* (medians of five runs, at 1280 px / 768 px, two sets; 768 px is out of scope and no longer measured):
   a typed number of columns is followed in 35 to 43 ms / 32 to 41 ms and a layer switched
   in 34 to 62 ms / 39 to 61 ms, against 200 ms; the longest frame of a scroll through the
   whole feed is 67 to 83 ms / 67 to 83 ms, against 100 ms, with single runs of 100 ms and
@@ -532,16 +535,15 @@ numbers; beyond them nothing is known.
 
 ## Deferred to project end
 
-Decided by the project owner at the Phase 10 checkpoint (2026-12-12). The workspace is
-used on a laptop only for now; the tablet width is looked at again at the end of the
-project. None of these is to be changed before then, and none is a defect to fix in
-Phase 11.
+Decided by the project owner at the Phase 10 checkpoint (2026-12-12). **Tablet width is out of
+scope** (2026-12-12, constitution 1.3.0): the matters that concerned it, the open drawer
+covering the map header's controls and the feed's one-line estimate at 768 px, are dropped,
+and the drawer is built, left in the code, and not tested. One matter remains, and is not a
+defect to fix in Phase 11.
 
 | Deferred | State now | To look at then |
 |----------|-----------|-----------------|
-| The open drawer covers the map header's controls | At 768 px the drawer, when open, lies over the right part of the map column, and with it the Grid and Traced geometry switches and the zoom buttons of the map header. The user closes the drawer to reach them (its button, Escape, or a press on the map column). Accepted as built. Setting the columns while switching the grid overlay therefore takes closing and opening the drawer | Whether those controls should move, or the drawer be narrower, at the tablet width |
 | The layout tests have not been seen to fail | `frontend/e2e/stories/us8-layout.spec.ts` (T114) passed when first run against the built screen, so its measurement (boxes inside the window and every clipping ancestor, no text cut, no sibling boxes crossing, each control hit at its centre) is unproven as a detector. Accepted as it is; no mutation check was made | Break the layout on purpose (a control pushed off the edge, two regions overlapped) and see the tests fail |
-| The feed's one-line estimate where lines wrap | A feed line out of view is sized as one line (`FeedLine.module.css`). On the long trace the feed grows under the scroll by about 40% at 1280 px and 62% at 768 px. No threshold of SC-007 was missed (tasks.md T116), so it is left | An estimate that depends on the width, if the scroll at the tablet width is judged uneven by eye or a threshold is missed |
 
 ## Risks
 

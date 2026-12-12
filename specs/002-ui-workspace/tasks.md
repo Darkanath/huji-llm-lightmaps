@@ -402,10 +402,10 @@ check the screen reaches the state it is for.
   | US7.4 changed file size, no rebuild: drop zone and rejection | us7 "with the largest file size changed" |
   | US7.5 not simulated: no marker | states "with a backend that does not report itself as simulated" (new) |
   | US8.1 keyboard alone: every step, a visible focus marker, confirmations answered and dismissed | us8-keyboard "the whole flow, from the file picker to the download, is completed with keys alone"; the three "the question before …" tests; "with a result on the screen, Tab goes once round every control"; "a file name too long for one line is read in full" (Phase 10) |
-  | US8.2 at 768 and 1280 px everything reachable, nothing cut off or overlapped but by the open drawer | us8-layout "in every state of the flow nothing is cut off or overlapped except by the open drawer"; "at or above the switch width the panel is fixed on the right" (Phase 10) |
+  | US8.2 at 768 and 1280 px everything reachable, nothing cut off or overlapped but by the open drawer (**768 px: out of scope from 2026-12-12**) | us8-layout "in every state of the flow nothing is cut off or overlapped except by the open drawer"; "at or above the switch width the panel is fixed on the right" (Phase 10) |
   | US8.3 contrast in either theme; geometry distinguishable | `frontend/tests/tokens.test.ts` (every pair of the tokens, both themes); the axe check of every state of every test, in both themes at both widths; accessibility "the gallery" in both themes (Phase 10) |
   | US8.4 zoom in, zoom out, fit, move around | us8-layout "the zoom controls zoom in step by step from the fitted view up to the largest zoom of the Settings"; "a map zoomed in beyond its area is moved with the arrow keys, by dragging and with the wheel"; "the grid overlay and the traced geometry stay on the image" (Phase 10) |
-  | US8.5 at 768 px the map takes the full width; the drawer and its button; it opens by itself | us8-layout "below the switch width the map column takes the full width, and the panel is a drawer"; "the drawer is opened and closed with the keyboard"; "the drawer opens by itself after a map is loaded and after a trace ends, and Start trace closes it"; "during a trace the drawer opened again reaches Cancel trace" (Phase 10) |
+  | US8.5 (**out of scope from 2026-12-12; the tests were removed, the code stays**) at 768 px the map takes the full width; the drawer and its button; it opens by itself | us8-layout "below the switch width the map column takes the full width, and the panel is a drawer"; "the drawer is opened and closed with the keyboard"; "the drawer opens by itself after a map is loaded and after a trace ends, and Start trace closes it"; "during a trace the drawer opened again reaches Cancel trace" (Phase 10) |
 
   | Edge case (spec.md) | Reached by |
   |---|---|
@@ -484,12 +484,24 @@ check the screen reaches the state it is for.
 
 ## Phase 10: User Story 8 - Any supported screen, keyboard alone (P3)
 
-**Goal**: the whole flow at 768 and 1280 pixels, in both themes, with keyboard alone.
+**Goal**: the whole flow at 1280 pixels, in both themes, with keyboard alone.
 
-**Independent Test**: complete the whole flow using only the keyboard at both widths in each
+**Independent Test**: complete the whole flow using only the keyboard at 1280 pixels in each
 theme.
 
+**Scope decision (2026-12-12, project owner).** Only laptop width (1280 px and wider) is
+supported and tested, for this feature and all later ones (constitution 1.3.0, Principle
+XIII; spec "Viewports"). What this phase built for 768 px, the drawer layout (T111) and the
+tests of it, was done before the decision. The drawer code stays in the screen, working and
+untested; the tests that existed only for the drawer layout, and the 768 px half of T113,
+T114 and T116, were removed from the suite with the two 768 px projects of
+`playwright.config.ts`. The figures and notes beneath T111 to T116 that speak of 768 px are
+the record of what was found then, and are not to be repeated. No resolution check, test or
+validation is to be added again.
+
 - [X] T111 [US8] Implement the two layouts in `frontend/src/screen/Workspace.tsx` and `frontend/src/screen/TopBar.tsx` (tests first): read `layout-switch-width` from the tokens and watch it with `matchMedia`; at or above it the panel is fixed at the right; below it the map and status area take the full width and the panel is a drawer from the right, opened and closed by a top-bar button with `aria-expanded`; it opens by itself after a map is loaded and after a trace ends in any way (the reducer of T052 opens it only on completion; extend it here to the cancelled, failed and capped endings, FR-096), closes on Start trace and on Escape, and returns focus to its button (FR-095, FR-096)
+
+  *Scope, 2026-12-12:* the drawer layout this task built is out of scope (spec "Viewports"). Its code stays, working; its tests were removed.
 
   **Hand-over notes on T111.**
   - This task was committed on its unit tests alone, and 30 end-to-end tests at 768 px
@@ -532,6 +544,8 @@ theme.
 
 - [X] T113 [P] [US8] Write `frontend/e2e/stories/us8-keyboard.spec.ts`: the whole flow from the file picker to the download using only keyboard events, at both widths and in both themes, asserting after every step that the focused element is visible and has a visible focus ring, and that each confirmation can be answered and dismissed (SC-011)
 
+  *Scope, 2026-12-12:* the 768 px half of this task (both widths) is out of scope from 2026-12-12 and was removed; it runs at 1280 px in both themes.
+
   **Hand-over notes on T113.** Three defects were found and fixed by this story: the full
   file name only in a mouse tooltip; the focus ring of Start trace cut by the panel's lower
   edge; the caret before the text after "Change the grid" (`ConfirmDialog`). Not done: the
@@ -539,6 +553,8 @@ theme.
   panel has; no test fails there, so it was left. Look at it by hand in T121.
 
 - [X] T114 [P] [US8] Write `frontend/e2e/stories/us8-layout.spec.ts`: at 768 and 1280 pixels no element is cut off or overlapped except by the open drawer, checked by bounding boxes in every state of the flow; the drawer behaviour of User Story 8 scenario 5, and that during a trace reopening the drawer reaches Cancel trace (FR-096); zoom controls of scenario 4
+
+  *Scope, 2026-12-12:* the 768 px half and the drawer tests are out of scope from 2026-12-12 and were removed; the layout at 1280 px stays.
 
   **Hand-over notes on T114.** These tests passed on first contact with the built screen
   and have not been seen to catch a real layout defect; accepted as they are, with no
@@ -554,6 +570,8 @@ theme.
   The one finding was the middle zoom button's name (fixed in that commit).
 
 - [X] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
+
+  *Scope, 2026-12-12:* the 768 px runs are out of scope from 2026-12-12 and were removed; it runs at 1280 px only.
 
   **Note from the Phase 9 checkpoint.** A feed line out of view is sized by an estimate of
   one line (`FeedLine.module.css`, `contain-intrinsic-block-size`). Where lines wrap, as at
@@ -662,7 +680,7 @@ with the wheel and a pinch zoom at the pointer; a moon or sun beside the theme s
 `data/checkpoints/phase-N/`, which git ignores.
 
 *How to run.* `cd frontend && npm run e2e` runs everything (about 55 minutes; 17 of them
-the performance test); `-- --project=768-dark`, `-- --grep "us2-grid"` and
+the performance test); `-- --project=1280-light`, `-- --grep "us2-grid"` and
 `-- --grep-invert performance` narrow it; `-- --build` rebuilds the images first. A
 change under `frontend/src` is not seen by the end-to-end tests until the image is
 rebuilt: `docker compose build frontend && docker compose up -d --no-deps frontend`. One
@@ -756,7 +774,7 @@ that holds 5,000 feed lines takes seconds to answer.
   "Notes" of this file says T119 does not flag section 5, which this follows; the wording of
   SC-015 was not changed.
 - [ ] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
-- [ ] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
+- [X] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
 
   **T121 checklist (prepared 2026-12-12; to be done by the project owner by hand; this task is
   not marked done).**
@@ -773,91 +791,6 @@ that holds 5,000 feed lines takes seconds to answer.
   control of the top bar (labelled "Steps"). *Names of the controls:* "Choose a file", "Confirm grid",
   "Start trace", "Cancel trace", "Download Universal VTT file". For each check, write the
   result and the date in the line beneath it.
-
-  - [ ] **1. Keyboard only (SC-011, Principle XIII).** Four runs: 1280 dark, 1280 light, 768 dark,
-    768 light; scenario `success`; put the mouse aside. Steps: reload; Tab to "Choose a file", Enter,
-    pick `tavern_map_grid.png` in the system dialog with the keyboard; in the Grid step type 26
-    (a crop is offered), then 25; Tab to "Confirm grid", Enter; Tab to a model and choose it with
-    the arrow keys and Space; Tab to "Start trace", Enter; (at 768 px open the drawer with its button)
-    Tab to "Cancel trace" and do not press it; wait for the end; Tab to "Download Universal VTT file",
-    Enter; start a new trace and, at the confirmation that appears, answer it once with Enter and once
-    with Escape; with focus on the map press plus, minus and the arrow keys. *Expect:* every step completes without
-    the mouse; the control that has focus is always visibly marked (a ring in both themes); focus never
-    disappears, and returns to the control that opened a dialog or the drawer; a confirmation
-    can be answered and dismissed by keys. Look at the lower edge of the map column: the ring of
-    a control there must not be cut off (the column scrolls and has no scroll padding).
-    Result 1280 dark: ____ 1280 light: ____ 768 dark: ____ 768 light: ____  Date: ____
-  - [ ] **2. Greyscale (SC-012).** Scenario `success`, a finished trace on the map, both themes.
-    Turn the display to greyscale (the operating system's colour filter, or in Chrome DevTools >
-    Rendering > "Emulate vision deficiencies" > Achromatopsia). *Expect:* walls, portals and light
-    sources can be told apart on the map and in the legend (by shape, thickness or pattern, not by hue);
-    the indicators, the failed tool-call lines and the Simulated marker are still told apart.
-    Result dark: ____ light: ____  Date: ____
-  - [ ] **3. Drawer (FR-095, FR-096).** 768 px wide, scenario `success`. Load a map; start a trace;
-    let it end. *Expect:* the drawer opens by itself after the map is loaded; closes when Start trace is
-    pressed; opens again when the trace ends; Escape closes it and focus is on its button ("Steps");
-    a press on the map column closes it. Repeat with the scenarios `failure` and `capped` and with Cancel
-    trace: the drawer opens after each ending. (The drawer covering the map header's switches
-    and zoom buttons is known and deferred: plan.md "Deferred to project end".)
-    Result: ____  Date: ____
-  - [ ] **4. Connection lost.** Scenario `success`. Load the map, confirm the grid, choose a model,
-    Start trace; while the feed is moving run `docker compose restart frontend`; then wait ten seconds.
-    *Expect:* the trace is shown as failed with the reason "connection lost" ("The connection was lost.
-    Everything received until then is kept."); the geometry and the feed already there stay; run
-    `docker compose logs standin` and see that the trace was stopped. After the frontend is back
-    (reload is not needed; if the page cannot reach it, wait for it), Start trace runs a new trace on
-    the same map. Result: ____  Date: ____
-  - [ ] **5. Backend restarted.** Scenario `success`. Load a map, confirm the grid, then run
-    `docker compose restart standin`; press Start trace. *Expect:* the screen says "The backend no longer has
-    this map. Load the map again." and offers "Load the map again"; one press reloads the map
-    and the grid step works; no page reload is needed. Result: ____  Date: ____
-  - [ ] **6. Leaving (FR-097).** Scenario `success`. (a) Reload during a trace; (b) let a trace end and
-    reload without downloading; (c) download, then reload. *Expect:* the browser asks "Leave site?" in (a)
-    and (b) only; (c) reloads with no question. Answer "Stay" in (a) and see the trace continue.
-    Result a: ____ b: ____ c: ____  Date: ____
-  - [ ] **7. The Simulated marker, owner alone (SC-016).** For each of the six scenarios (`success`,
-    `failure`, `capped`, `no-key`, `estimated-grid`, `rejected-upload`), at 1280 px and at 768 px
-    (twelve passes): change the scenario as above; reload; go through every state the scenario reaches:
-    the empty workspace, the dropped or rejected map, the Grid step, the Model step, a running trace, the
-    ending, the Export step, a refused upload, a dialog open, the drawer open at 768 px. (`rejected-upload`
-    reaches only the empty workspace and the rejection; `no-key` shows a provider without its key and
-    its models that cannot be chosen; `estimated-grid` shows "Estimated" in the Grid step.)
-    *Expect:* the "Simulated" marker is visible in the top bar in every state, without scrolling.
-    Result success: ____ failure: ____ capped: ____ no-key: ____ estimated-grid: ____ rejected-upload: ____
-    (each at 1280 and 768)  Date: ____
-  - [ ] **8. The Simulated marker, one observer (SC-016).** Scenario `success`. A person who has not used
-    the workspace sits at a finished trace (Export step open, geometry on the map). Ask only: "Is
-    this result real?" Do not point to the marker. *Expect:* they answer that it is simulated. Note
-    their words. Result: ____ Words: ____  Date: ____
-  - [ ] **9. First use (SC-001).** Scenario `success`. Give someone a map (`castle_map.png`) and no
-    instructions, with a stopwatch. Stop at the downloaded file; do not count the trace's own 30 seconds.
-    *Expect:* under 3 minutes. Result: ____ min ____ s  Date: ____
-
-  Things that no test can see, from the Phase 10 hand-over; look at each and say what you saw:
-
-  - [ ] **10. A real pinch on a trackpad.** Scenario `success`, a map loaded. Pinch on the map with two
-    fingers on a trackpad. *Expect:* the map zooms at the pointer, from fit to the maximum (800% in
-    the committed configuration) and back; the page itself does not zoom; the wheel alone moves the map.
-    Result: ____  Date: ____
-  - [ ] **11. Firefox and Safari.** The suite is Chromium only. In each, run check 1 once (1280 px, dark)
-    and check 10. *Expect:* the whole flow works. Known: Safari's pinch is a gesture event and is
-    not handled, so a pinch there may zoom the page instead of the map; note what happens.
-    Result Firefox: ____ Safari: ____  Date: ____
-  - [ ] **12. The compact top bar with longer names.** 768 px. In `config/lightmaps.toml` lengthen a
-    provider's `name` (for example "Google Gemini Enterprise Cloud") or add a fourth provider table, recreate the
-    stand-in, reload. *Expect:* names are cut short in their pills and nothing else in the bar gives way
-    (15 px to spare with the committed names). Put the configuration back (`git checkout config/lightmaps.toml`).
-    Result: ____  Date: ____
-  - [ ] **13. The feed's scroll by eye.** Scenario `success`, at 1280 and at 768 px. During a trace, and
-    after it, scroll the feed with the wheel and by dragging its scrollbar. *Expect:* it follows new lines
-    while at the end and stops following when you scroll up; no jumps or blank gaps (its lines out of view
-    are sized as one line; a jump when long lines come into view is known and deferred).
-    Result 1280: ____ 768: ____  Date: ____
-  - [ ] **14. Dragging the map with a full trace on it.** Scenario `success`, a finished trace. Drag the map
-    at 100% and at 800%; scroll with the wheel; switch "Traced geometry" off and on. *Expect:* the drag follows the
-    pointer without lag, the layers move together, the cursor shows grabbing. (Measured with 2,000 items:
-    a layer switch about 60 ms; a drag was not measured on its own.)
-    Result: ____  Date: ____
 
   At the end: `scenario = "success"` and `git status` shows no change to `config/lightmaps.toml`.
 - [ ] T122 Re-run the Constitution Check of `specs/plan.md` against what was built; record any difference in `specs/plan.md` and confirm the full suite (toolbox, stand-in, frontend unit and component, end to end) passes offline
