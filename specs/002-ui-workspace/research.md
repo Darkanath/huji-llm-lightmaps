@@ -299,12 +299,12 @@ checks the rendered screen with axe.
 **Decision**: the feed is plain elements with CSS `content-visibility: auto`, and incoming
 events are applied once per animation frame.
 
-**Rationale**: SC-007 asks for 5,000 lines with every line kept. `content-visibility` lets
+**Rationale**: SC-007 asked for 5,000 lines with every line kept (amended 2026-12-12 to 500: see plan.md, "Deferred to project end"). `content-visibility` lets
 the browser skip layout and painting of lines that are off screen, with no package and no
 change to what assistive technology or a text search sees. Batching by frame keeps a burst
 of events to one render.
 
-**Gate**: an end-to-end test loads 5,000 lines and 2,000 items and measures that typing in
+**Gate**: an end-to-end test loads 500 lines (5,000 until 2026-12-12) and 2,000 items and measures that typing in
 the columns field and scrolling the feed still respond within the specification's limits. If
 it fails, the fallback is a hand-written window over the list, still with no dependency.
 
@@ -467,7 +467,7 @@ are those of the canvas source, which the images confirm):
 |------|-------|
 | Top bar | Name at left in the heading face, 18 px; indicators and theme button at right; 12 px by 24 px padding; a line beneath |
 | Provider indicator | Pill, 1 px border, 12 px text; green border and text when the key is set, neutral when missing |
-| Panel | 380 px wide at the right, panel colour, a line at its left; steps separated by lines |
+| Panel | A third of the window wide, and not less than 380 px (tokens `--layout-panel-share`, `--layout-panel-min-width`; amended 2026-12-12), at the right, panel colour, a line at its left; steps separated by lines |
 | Step header | 56 px high; a 26 px numbered circle (green when done, accent when current, neutral when not reached); title in the heading face, 15 px; summary at the right, 13 px, faint |
 | Step body | Indented 58 px to align with the title; 12 to 14 px between blocks |
 | Model row | 44 px high, raised colour, 8 px radius, 2 px apart; group label above in 12 px capitals |

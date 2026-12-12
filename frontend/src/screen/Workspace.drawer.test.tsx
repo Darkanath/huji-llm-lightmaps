@@ -1,4 +1,4 @@
-// Skipped from 2026-12-12: only laptop width is supported and tested (constitution 1.3.0), so the
+// Skipped from 2026-12-12: only laptop width is supported and tested (constitution 2.0.0), so the
 // drawer layout is left in the code, working and untested. Remove `.skip` to run these again.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

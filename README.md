@@ -155,8 +155,8 @@ rebuild first. The images are not rebuilt otherwise.
   `docker compose up -d --force-recreate standin` does it.
 - Tags in a test's title choose where it runs. `@scenario:<name>` names the scenario it needs;
   with no tag a test runs under `success`. `@one-project` runs it in `1280-dark` only;
-  `@one-theme` runs it in the dark theme at both widths.
-- `long-feed` is a scenario for the performance test only: 2,000 items and 5,000 feed
+  `@one-theme` runs it in the dark theme.
+- `long-feed` is a scenario for the performance test only: 2,000 items and 500 feed
   lines. It is made into `config/.e2e/long-feed.json` and mounted by
   [`compose.e2e.yaml`](compose.e2e.yaml), which nothing else uses. It is never in
   `standin/scenarios/`, so the stand-in's image holds exactly the six scenarios above.

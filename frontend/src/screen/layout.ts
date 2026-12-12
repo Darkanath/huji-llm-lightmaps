@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from "react";
  * use a custom property, so the token is read from the page once and the window is watched
  * through `matchMedia` (specs/002-ui-workspace/plan.md, "Other tokens").
  *
- * Only laptop width, 1280 px and wider, is supported and tested (constitution 1.3.0; spec
+ * Only laptop width, 1280 px and wider, is supported and tested (constitution 2.0.0; spec
  * "Viewports"). The drawer below the switch width was built before that was decided and is
  * left here, working and untested: no test reaches it, and none is to be added.
  */

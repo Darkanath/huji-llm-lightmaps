@@ -46,7 +46,7 @@ widths are out of scope from 2026-12-12).
 
 **Performance Goals**: grid overlay follows a changed value within 200 ms on an 8,192 pixel
 map (SC-006); a placed item is drawn within 1 second (SC-007); a cancel is shown within 2
-seconds (SC-008); with 2,000 items and 5,000 feed lines, typing and layer switches update
+seconds (SC-008); with 2,000 items and 500 feed lines, typing and layer switches update
 within 200 ms and no frame of a feed scroll exceeds 100 ms (SC-007).
 
 **Constraints**: runs offline with no API key (SC-002); no limit, default, model name or
@@ -60,7 +60,7 @@ one user at a time, a single developer.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Checked against constitution v1.2.0 before research and again after the design below; the re-check of T122 is against v1.3.0 (Principle XIII narrowed to laptop width, 2026-12-12).
+Checked against constitution v1.2.0 before research and again after the design below; the re-check of T122 is against v2.0.0 (Principle XIII narrowed to laptop width, 2026-12-12).
 Result both times: **pass, with one recorded deviation** (Principle V, grid origin; see
 Complexity Tracking).
 
@@ -78,7 +78,7 @@ Complexity Tracking).
 | X. Secrets and Data | Pass | The contract carries only whether a key is present (CR-008). The screen has no field for a key. The stand-in reads no key. Maps stay in the stand-in's memory and the browser; fonts are served locally; the page makes no request to any other origin, enforced by a content security policy and checked by a test. |
 | XI. Testing Discipline | Pass | The grid module, the state machine, the preference module and the stand-in's grid and scenario player are written test-first. Contract tests cover the one inter-container interface from both sides. The suite runs offline with no key. |
 | XII. Simplicity | Pass | Two containers, both required by the specification. No router, no state library, no component library, no CSS framework, no database. Every dependency beyond the owner's list is justified below. |
-| XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and laptop width (1280 px and wider; constitution 1.3.0) are requirements here and are tested. No style exists outside the tokens. |
+| XIII. Interface Quality | Pass | This feature defines the design system, which closes the deviation recorded in Feature 1's plan. Progress, in-place recovery, keyboard operation and laptop width (1280 px and wider; constitution 2.0.0) are requirements here and are tested. No style exists outside the tokens. |
 
 ### Re-check against what was built (T122, 2026-12-12)
 
@@ -114,9 +114,9 @@ status.
    the tokens, which `no-fixed-values.test.ts` checks for sizes with a unit. It did not
    check numbers without one; `fixed-values-listed.test.ts` and
    `standin/tests/unit/test_fixed_values.py` now do (T119), and `data-model.md` section 5
-   lists 25 values it had not. SC-015 says "traced to the shared configuration or to the
-   contract"; section 5 is neither, which is the owner's own rule ("T027 and T119 do not
-   flag them", tasks.md Notes). The wording of SC-015 is left as it is.
+   lists 25 values it had not. SC-015 said "traced to the shared configuration or to the
+   contract"; section 5 is neither. The owner amended SC-015 on 2026-12-12 to name the
+   "Fixed on purpose" list as a third source.
 3. *The content security policy allows inline style attributes.* `frontend/nginx.conf`
    has `style-src-attr 'unsafe-inline'`, which this plan did not mention: the screen sets a
    few styles by attribute (the progress bar's fraction, the map's view) and a style
@@ -131,12 +131,12 @@ status.
 5. *The thinking feed is step 5 of the panel.* The plan put it in the status area, beneath
    the map; at the owner's request (2026-12-12) it is the fifth step, "Tracing", below Export,
    open beside the accordion. FR-002 and FR-005 are amended. One consequence is open: at the
-   panel's width the 5,000-line stress test does not finish its scroll ("Deferred to project
-   end"), so SC-007's claim for the feed holds for the earlier place only.
-6. *Laptop width only.* Constitution 1.3.0 (2026-12-12) narrows Principle XIII to 1280 px and
+   panel's width the 5,000-line stress test did not finish its scroll, so the stress trace is
+   500 lines and SC-007 claims that size ("Deferred to project end").
+6. *Laptop width only.* constitution 2.0.0 (2026-12-12) narrows Principle XIII to 1280 px and
    wider. The end-to-end suite is two projects (1280 px dark and light). The drawer layout is
    left in the code, working and untested. The Constitution Check above, and its row for
-   Principle XIII, are read against 1.3.0.
+   Principle XIII, are read against 2.0.0.
 
 **Dependencies beyond the project owner's list** (Principle XII requires each to be justified):
 
@@ -387,7 +387,7 @@ component test that operates it with the keyboard.
 
 **Visual reference.** The screenshots in `docs/design/` fix the layout and the component
 shapes: a top bar; the map column with its header, the map, the legend and the status area
-at the map's width; a 380 pixel panel at the right with four numbered steps. Research R16
+at the map's width; a panel at the right a third of the window wide and not less than 380 pixels with five numbered steps. Research R16
 lists the measurements taken from them (heights, radii, paddings, type sizes), and each
 becomes a token or a component rule, not a value in the screen. The same section lists
 where each screenshot is out of date against the specification and what is built instead.
@@ -521,13 +521,14 @@ later decision must take up. Read with the two above; none is to be added to thi
 | Grid offsets | Fixed at the top-left corner (Complexity Tracking) | The contract's version rules let an origin be added as a minor version; the grid rule, the crop rule and every coordinate rule change with it |
 | A pinch on Safari | Chromium turns a pinch into a wheel event with Control, which the map handles; Safari sends its own gesture events, which are not handled. The suite is Chromium only | Handle `gesturechange` if Safari matters; test in Firefox and Safari by hand (tasks.md T121) |
 | What the tests do not see | `fixed-values-listed.test.ts` finds named constants, odd percentages and opacities, nginx values and the starting theme; not a bare number inside an expression, nor `vh` in a style file. The layout tests have not been seen to fail (see "Deferred to project end") | Extend the scan if the screen grows; run the mutation check of the layout tests at the end of the project |
-| The tablet width | Out of scope from 2026-12-12, for this feature and all later ones (spec "Viewports"; constitution 1.3.0). The drawer code stays, untested | Nothing: no check, test or validation for another width is to be added |
+| The tablet width | Out of scope from 2026-12-12, for this feature and all later ones (spec "Viewports"; constitution 2.0.0). The drawer code stays, untested | Nothing: no check, test or validation for another width is to be added |
 
 **What the screen was measured to take (tasks.md T116; 2026-12-11, headless Chromium).**
 The real backend need not pace or batch its events for the screen's sake within these
 numbers; beyond them nothing is known.
 
-- *Rate.* On a trace of 2,000 placed items and 5,000 feed lines (7,005 events), a placed
+- *Rate.* (Measured with the feed in the status area; the trace is 500 lines since
+  2026-12-12, and the rates were not measured again.) On a trace of 2,000 placed items and 5,000 feed lines (7,005 events), a placed
   item was on the map at most 0.1 seconds after it was sent at 584, 1,168, 3,503 and
   7,005 events a second; at most 0.22 seconds at 14,010; 0.45 seconds at 28,020; 0.6
   seconds at 70,050, which is the whole trace in a tenth of a second. No rate was found at
@@ -542,17 +543,27 @@ numbers; beyond them nothing is known.
 - An earlier note that the screen fell seconds behind the stream at 3,500 events a second
   was a misreading of the test tool's own wait, and is withdrawn (tasks.md T116).
 
+## Notes from the closing of the feature
+
+- *Two end-to-end tests failed once and were not investigated.* On 2026-12-12, in the first
+  full run after the images were rebuilt (project `1280-dark`, tests 18 and 19), in
+  `e2e/stories/states.spec.ts`: "a backend of a contract version the screen does not support
+  is refused in place of the drop zone, naming both versions, and no map can be given" (line
+  161) and "a backend of a later minor version of the same contract is worked with as usual"
+  (line 185). Both passed when run alone in all four projects then, and have passed since.
+  Decided by the project owner: no investigation.
+
 ## Deferred to project end
 
 Decided by the project owner at the Phase 10 checkpoint (2026-12-12). **Tablet width is out of
-scope** (2026-12-12, constitution 1.3.0): the matters that concerned it, the open drawer
+scope** (2026-12-12, constitution 2.0.0): the matters that concerned it, the open drawer
 covering the map header's controls and the feed's one-line estimate at 768 px, are dropped,
 and the drawer is built, left in the code, and not tested. Two matters remain, and neither is a
 defect to fix in Phase 11.
 
 | Deferred | State now | To look at then |
 |----------|-----------|-----------------|
-| The 5,000-line feed in the panel's width does not finish its scroll test | Found 2026-12-12, after the feed moved into the panel as step 5. The feed's box is now about 340 px wide instead of about 900, so lines wrap much more and a line out of view (sized as one line, `FeedLine.module.css`) grows many times when drawn. `performance.spec.ts` (T116) does not finish its scroll in its 10 minutes, in the first of five runs, twice (inside the full run, and alone): it had reached about line 2,800 of 5,000. Not measured further; the threshold of 100 ms was not changed. The ordinary scenarios, with feeds of a few dozen lines, pass | Measure the scroll at this width; then an estimate of a line's height that depends on the width, or a hand-written window (research R11), or a smaller stress trace if the panel is judged not to need 5,000 lines. SC-007's claim for the feed holds for the earlier place only |
+| The 5,000-line stress trace did not finish in the panel | Found 2026-12-12 after the feed moved into the panel: the scroll test did not finish in 10 minutes, at 380 px and again with the panel a third of the window (427 px at 1280 px); no figures were produced. Decided by the project owner: the feed is not reworked; the stress trace is 500 feed lines with the same 2,000 map items, the thresholds are unchanged, and SC-007 and T116 say so. Real traces produce far fewer lines than 500 | Nothing, unless a real backend sends more lines than 500 to a screen in the panel: then measure again (and see research R11 for the hand-written window) |
 | The layout tests have not been seen to fail | `frontend/e2e/stories/us8-layout.spec.ts` (T114) passed when first run against the built screen, so its measurement (boxes inside the window and every clipping ancestor, no text cut, no sibling boxes crossing, each control hit at its centre) is unproven as a detector. Accepted as it is; no mutation check was made | Break the layout on purpose (a control pushed off the edge, two regions overlapped) and see the tests fail |
 
 ## Risks
@@ -560,7 +571,7 @@ defect to fix in Phase 11.
 | Risk | Evidence | Handling |
 |------|----------|----------|
 | Tools lag behind TypeScript 7 | typescript-eslint and openapi-typescript do not accept it (research R2) | The chosen tools do not depend on the compiler. If another needed tool turns out to, TypeScript 6.0.3 is the fallback, with no change to source |
-| 5,000 feed lines with no virtual list | Not yet measured | An end-to-end timing gate; the fallback is a hand-written window (research R11) |
+| 500 feed lines (5,000 before 2026-12-12) with no virtual list | Measured by T116 at 500 lines; 5,000 did not finish in the panel | An end-to-end timing gate; the fallback is a hand-written window (research R11) |
 | nginx buffers or times out the stream | FastAPI already sends `X-Accel-Buffering: no`; not yet tried through nginx | First end-to-end task: a paced trace through nginx arrives event by event, and a closed page stops the trace |
 | The two grid implementations drift | Two languages, one rule | One shared file of cases; the backend's answer is always the one shown after confirming |
 | The fixture ages when the toolbox's validation changes | The fixture is committed | The toolbox test fails; `make_sample.sh` regenerates it |

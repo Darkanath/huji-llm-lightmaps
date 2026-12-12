@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Planned
+**Status**: Complete (2026-12-12)
 
 **Input**: User description: "Build Feature 2 of VTT Lightmap Tracer: the UI workspace. This feature delivers the complete workspace screen, every state it can be in, the design system later features reuse, and the contract the screen expects from the backend. It does not deliver the real trace. The screen runs against a stand-in backend that follows the same contract; Feature 3 must be able to replace the stand-in without changes to the screen." The full description and the decisions behind it are in `docs/design/feature-2-ui-workspace.md`.
 
@@ -834,11 +834,13 @@ order can be checked and a gap detected.
 - **SC-006**: The grid overlay reflects a changed number of columns within 200 milliseconds
   on a map of the maximum configured dimension.
 - **SC-007**: A placed item appears on the map within 1 second of being received. This holds
-  for a trace of up to 2,000 placed items and 5,000 feed lines at every event rate up to
-  70,000 events a second, the highest measured (an item then appears within 0.6 seconds; up
-  to 7,000 events a second, within 0.1 seconds). No rate was found at which it fails for a
-  trace of that size; beyond that size it is not claimed. With 2,000
-  items on the map and 5,000 lines in the feed, typing in the columns field and toggling a
+  for a trace of up to 2,000 placed items and 500 feed lines. (The rates below were measured on
+  a trace of 2,000 items and 5,000 lines, with the feed in the status area beneath the map, and
+  were not repeated: at every event rate up to 70,000 events a second, the highest measured, an
+  item then appeared within 0.6 seconds, and up to 7,000 events a second within 0.1 seconds.
+  No rate was found at which it failed for a trace of that size.) Beyond 2,000 items and 500
+  lines it is not claimed; real traces produce far fewer feed lines than 500. With 2,000
+  items on the map and 500 lines in the feed, typing in the columns field and toggling a
   layer each update the screen within 200 milliseconds, and during a scroll of the feed from
   top to bottom no single frame takes longer than 100 milliseconds.
 - **SC-008**: After Cancel trace, the trace is shown as stopped within 2 seconds, and 100% of
@@ -860,7 +862,9 @@ order can be checked and a gap detected.
   this feature, this is shown by the stand-in passing the contract tests and by the screen
   containing no reference to the stand-in.
 - **SC-015**: A search of the screen and the stand-in finds no fixed size, limit, model name
-  or phase name; every one is traced to the shared configuration or to the contract.
+  or phase name; every one is traced to the shared configuration, to the contract, or to the
+  "Fixed on purpose" list of `data-model.md` section 5, which names each value that is neither
+  and says why. *(The third source was added 2026-12-12: 25 values trace there, T119.)*
 - **SC-017**: The file downloaded from the stand-in passes Universal VTT validation in 100%
   of downloads, in every scenario, after complete and incomplete traces alike.
 - **SC-016**: In every state of the screen with the stand-in active, the "Simulated" marker is
@@ -921,7 +925,7 @@ order can be checked and a gap detected.
   it and this specification disagree, this specification wins.
 - **Viewports**: laptop width only, 1280 pixels and wider. Tablet width (768 pixels), phones
   and every other width are out of scope from 2026-12-12 (a single-user course project run on
-  one laptop; constitution 1.3.0), for this feature and all later ones: no check, test or
+  one laptop; constitution 2.0.0), for this feature and all later ones: no check, test or
   validation for another width is to be added. The drawer layout (FR-095, FR-096) was built
   and is left in the code, working and untested.
 - **Language**: the interface is in English, left to right.

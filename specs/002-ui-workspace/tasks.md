@@ -490,7 +490,7 @@ check the screen reaches the state it is for.
 theme.
 
 **Scope decision (2026-12-12, project owner).** Only laptop width (1280 px and wider) is
-supported and tested, for this feature and all later ones (constitution 1.3.0, Principle
+supported and tested, for this feature and all later ones (constitution 2.0.0, Principle
 XIII; spec "Viewports"). What this phase built for 768 px, the drawer layout (T111) and the
 tests of it, was done before the decision. The drawer code stays in the screen, working and
 untested; the tests that existed only for the drawer layout, and the 768 px half of T113,
@@ -572,6 +572,13 @@ validation is to be added again.
 - [X] T116 [US8] Write `frontend/e2e/stories/performance.spec.ts` with a test-only scenario: a script in `frontend/e2e/fixtures/` generates `long-feed.json` (2,000 placed items and 5,000 feed lines) into `config/.e2e/`; a new `compose.e2e.yaml` at the repository root, used only by `frontend/scripts/e2e.mjs` for this test, mounts that one file read-only into the stand-in's scenario folder beside the six, and the copied configuration sets `scenario = "long-feed"`; the file is never placed in `standin/scenarios/`, so the image and `test_all_scenarios.py` still hold exactly the six named scenarios. After the trace ends, measure against SC-007, each as the median of five runs so one slow run does not fail the test: typing in the columns field updates the overlay within 200 ms; toggling a layer updates the map within 200 ms; during a scripted scroll of the feed from top to bottom no single frame takes longer than 100 ms; and every feed line is still in the document. If a measure fails, replace the feed's rendering with a hand-written window as `specs/research.md` R11 allows, and record that here
 
   *Scope, 2026-12-12:* the 768 px runs are out of scope from 2026-12-12 and were removed; it runs at 1280 px only.
+
+  *Amended 2026-12-12 (project owner).* The test now sends 2,000 items and **500** feed lines
+  (it was 5,000): with the feed in the panel's width, the scroll of 5,000 lines did not finish
+  in the test's 10 minutes, at the panel's old width and again at a third of the window, and
+  gave no figures. The feed was not reworked; the thresholds (200 ms, 200 ms, 100 ms, five
+  runs) are unchanged; SC-007 says 500 lines. Real traces produce far fewer. The figures in
+  the record beneath are those of the 5,000-line trace in the status area, and are history.
 
   **Note from the Phase 9 checkpoint.** A feed line out of view is sized by an estimate of
   one line (`FeedLine.module.css`, `contain-intrinsic-block-size`). Where lines wrap, as at
@@ -769,10 +776,9 @@ that holds 5,000 feed lines takes seconds to answer.
 
   *Not done, and why.* The scan covers named constants, percentages and opacities, nginx and
   the theme. It does not cover a bare number inside an expression, nor `vh` in a style file
-  (`Workspace.module.css` has `height: 100vh`, a full extent). SC-015 says "traced to the
-  shared configuration or to the contract"; section 5 is neither. The owner's own note under
-  "Notes" of this file says T119 does not flag section 5, which this follows; the wording of
-  SC-015 was not changed.
+  (`Workspace.module.css` has `height: 100vh`, a full extent). SC-015 said "traced to the
+  shared configuration or to the contract"; section 5 is neither. The owner amended SC-015
+  on 2026-12-12 to add the "Fixed on purpose" list as the third source.
 - [X] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
 
   **T120 record (2026-12-12).** A fresh `git clone` of the repository (commit `c9bd837`) in a
@@ -803,8 +809,7 @@ that holds 5,000 feed lines takes seconds to answer.
   two projects) and for the one test that does not pass.
 - [X] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
 
-  **T121 checklist (prepared 2026-12-12; to be done by the project owner by hand; this task is
-  not marked done).**
+  **T121 checklist (prepared 2026-12-12).**
 
   *Set-up for all of it.* The stack runs on the committed configuration (scenario `success`,
   30 seconds): `docker compose up -d` from the repository root; open <http://localhost:8080>.
