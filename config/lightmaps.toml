@@ -245,7 +245,7 @@ output = "10.00"
 
 [tracer.models.claude-opus]
 provider_model = "claude-opus-5-5"
-effort = "low"
+effort = "medium"
 [tracer.models.claude-opus.prices]
 input = "4.00"
 cached_input = "0.20"
