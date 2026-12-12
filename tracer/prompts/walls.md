@@ -6,8 +6,7 @@ steps below before starting the next. A part may be several adjoining rooms, a w
 building, or a quarter of a small map: as large as is still clear in one enlarged picture.
 Do not work room by room when several rooms are clear together.
 
-The walls of a normal map should take well under half of your steps. To keep to that, ask
-for several actions in one answer whenever they do not depend on each other: the candidate
+Ask for several actions in one answer whenever they do not depend on each other: the candidate
 lines and the enlarged picture of one part, or the pictures of two parts. Actions that need
 the result of an earlier one, such as drawing drafts you have not yet joined, wait for the
 next answer.

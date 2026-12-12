@@ -12,10 +12,8 @@ Before placing anything, understand what the map shows. Commit nothing in this p
    not depend on each other belong in one answer: ask for several at once.
 4. Choose the parts you will trace the map in, and their order: for example from the
    top-left, wing by wing. A part may be several adjoining rooms, a wing of a building, or a
-   quarter of a small map, as long as it is clear in one enlarged picture. Choose them
-   large enough, and few enough, that the walls of the whole map take well under half of
-   your steps: a part costs about three or four steps, so count the parts against the steps
-   you have.
+   quarter of a small map, as long as it is clear in one enlarged picture.
 
-Keep this phase short: a few looks are enough. When you know how the map is drawn and in
-what order you will work, use `end_phase`.
+Look at every part of the map enlarged at least once in this phase: the first picture alone
+is too small to trace from. When you know how the map is drawn and in what order you will
+work, use `end_phase`.
