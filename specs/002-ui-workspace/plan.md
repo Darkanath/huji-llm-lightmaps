@@ -538,11 +538,12 @@ numbers; beyond them nothing is known.
 Decided by the project owner at the Phase 10 checkpoint (2026-12-12). **Tablet width is out of
 scope** (2026-12-12, constitution 1.3.0): the matters that concerned it, the open drawer
 covering the map header's controls and the feed's one-line estimate at 768 px, are dropped,
-and the drawer is built, left in the code, and not tested. One matter remains, and is not a
+and the drawer is built, left in the code, and not tested. Two matters remain, and neither is a
 defect to fix in Phase 11.
 
 | Deferred | State now | To look at then |
 |----------|-----------|-----------------|
+| The 5,000-line feed in the panel's width does not finish its scroll test | Found 2026-12-12, after the feed moved into the panel as step 5. The feed's box is now about 340 px wide instead of about 900, so lines wrap much more and a line out of view (sized as one line, `FeedLine.module.css`) grows many times when drawn. `performance.spec.ts` (T116) does not finish its scroll in its 10 minutes, in the first of five runs, twice (inside the full run, and alone): it had reached about line 2,800 of 5,000. Not measured further; the threshold of 100 ms was not changed. The ordinary scenarios, with feeds of a few dozen lines, pass | Measure the scroll at this width; then an estimate of a line's height that depends on the width, or a hand-written window (research R11), or a smaller stress trace if the panel is judged not to need 5,000 lines. SC-007's claim for the feed holds for the earlier place only |
 | The layout tests have not been seen to fail | `frontend/e2e/stories/us8-layout.spec.ts` (T114) passed when first run against the built screen, so its measurement (boxes inside the window and every clipping ancestor, no text cut, no sibling boxes crossing, each control hit at its centre) is unproven as a detector. Accepted as it is; no mutation check was made | Break the layout on purpose (a control pushed off the edge, two regions overlapped) and see the tests fail |
 
 ## Risks
