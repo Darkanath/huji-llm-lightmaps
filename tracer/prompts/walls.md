@@ -7,9 +7,10 @@ enlarged picture.
 
 For each part:
 
-1. **Ask for candidate lines.** Use `detect_segments` on the region of this part. It
-   returns straight lines found in the picture, strongest first, with their ends in grid
-   cells. They are hints only. If you have not yet looked at this part closely, ask for
+1. **Ask for candidate lines.** Use `detect_segments` on the region of this part, with
+   the shortest line worth having (half a cell is a good start). It returns straight lines
+   found in the picture, strongest first, with their ends in grid cells. They are hints
+   only. If you have not yet looked at this part closely, ask for
    `crop_region` of the same region in the same answer, so that you can compare the lines
    with the picture.
 2. **Choose.** Go through the candidates against the picture and keep only those that lie
