@@ -4,7 +4,16 @@
 
 **Created**: 2026-12-12
 
-**Status**: Draft
+**Status**: Complete (closed by the project owner on 2026-12-13), with these parts not built:
+
+- **Dropped**: User Story 5, the command line, with FR-072 to FR-075 and SC-020. Of User
+  Story 4, the schema test of the record and the broad search for keys and image data
+  (tasks T045 and T046). The search of the code for bare limits (T052, SC-019) and the
+  walk through the quickstart (T055).
+- **Deferred, not dropped**: User Story 6's check of proposal quality on the sample maps
+  (tasks T049 and T050, SC-021).
+
+User Stories 1, 2 and 3 are met as written.
 
 **Input**: User description: "Build Feature 3 of VTT Lightmap Tracer: the single-pass trace. This is the real backend for the workspace screen of Feature 2. It replaces the stand-in behind the same contract (contracts/workspace/v1/, version 1.0.0). A model from Anthropic, OpenAI or Google looks at the user's map and, using the agent toolbox of Feature 1, places walls, portals and light sources. The user watches it happen in the existing screen and downloads a Universal VTT file built from their own map and the traced geometry, for import into Roll20. The screen and the contract do not change in this feature." The full description is reproduced at the end of this file.
 
@@ -229,6 +238,15 @@ that it is offered and can be started, with no other change.
 
 ### User Story 4 - Know what a trace cost and keep its record (Priority: P2)
 
+> **As closed, 2026-12-13**: met by the record as built. Every ended trace has one record on
+> disk with its model calls, the toolbox calls of the model, its commits and its summary,
+> beside the settings and the grid measurement. Not built: the test that validates each
+> record against its schema for every ending and compares it with the stream (T045), and
+> the broad search of logs, records, responses and events for a key or image data (T046).
+> Acceptance scenario 4 is therefore covered only as far as the tests of the failures go
+> (nothing a provider says, and no key, through each of the three real adapters) and the
+> scan of the committed recordings.
+
 After a trace the user sees its cost. The project owner finds a record of the trace on disk:
 every model call with model, tokens in and out, latency and cost, and every toolbox call with
 its outcome, grouped under that trace. Records of different traces can be compared.
@@ -257,6 +275,9 @@ that its calls, totals and ending match the events the screen received.
 ---
 
 ### User Story 5 - Run a trace from the command line (Priority: P2)
+
+> **Out of scope**: dropped by the project owner on 2026-12-13. No `tracer trace` command
+> exists. The text below is kept as it was written.
 
 The project owner runs one command with a map file, a number of columns and a model. The same
 trace runs without the screen, and produces the Universal VTT file and the trace record. The
@@ -625,6 +646,9 @@ reason given when there is no proposal.
 
 #### Running without the screen
 
+> **Out of scope**: FR-072 to FR-075 were dropped by the project owner on 2026-12-13, with
+> User Story 5.
+
 - **FR-072**: The same trace MUST be runnable from a command line, given a map file, a number
   of columns and a model, and MUST produce the Universal VTT file and the trace record.
 - **FR-073**: The command-line run MUST use the same agent, the same checks on the map and the
@@ -794,7 +818,7 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **SC-019**: A search of the backend finds no fixed limit, default, price, model name or
   phase name; each is traced to the shared configuration, to the contract, or to the list of
   values fixed on purpose.
-- **SC-020**: The command-line run and the screen, given the same map, columns, model and
+- **SC-020** (**out of scope**, dropped by the project owner on 2026-12-13, with User Story 5): The command-line run and the screen, given the same map, columns, model and
   recorded responses, produce identical committed geometry and files with identical geometry.
 - **SC-021**: For the sample maps with drawn grid lines, the proposal is "Detected" and its
   columns equal the number that follows from the maps' recorded cell size. For the sample maps without grid lines,

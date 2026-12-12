@@ -1,5 +1,10 @@
 # The command line
 
+> **Not built.** `tracer trace` was dropped by the project owner on 2026-12-13 (tasks T047
+> and T048; User Story 5). Of the commands below, `tracer serve` and `tracer contract`
+> exist; `tracer trace`, its options, what it writes and its exit statuses do not. This
+> file is kept as the description of what was planned.
+
 **Version**: 1.0.0
 
 The entry point is `tracer`, installed with the service. In the stack it is run inside the

@@ -97,6 +97,9 @@ In each case, start a trace again without restarting anything (US2-13).
 
 ## 6. From the command line
 
+> **Not built**: the command was dropped by the project owner on 2026-12-13. This section
+> describes what was planned.
+
     docker compose run --rm -v "$PWD/toolbox/samples/maps:/maps:ro" -v "$PWD/out:/out" tracer \
         tracer trace --map /maps/tavern_map_grid.png --columns 25 --model claude-haiku --out /out
 

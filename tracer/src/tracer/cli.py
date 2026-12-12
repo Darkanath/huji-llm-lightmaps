@@ -1,4 +1,6 @@
-"""The command line of the tracer: ``tracer serve`` and ``tracer contract``; ``trace`` follows.
+"""The command line of the tracer: ``tracer serve`` and ``tracer contract``.
+
+A ``trace`` command was planned and dropped by the project owner on 2026-12-13.
 
 ``serve`` runs the service on port 8000 until stopped; it is what the container runs. It reads
 the configuration ``$LIGHTMAPS_CONFIG`` names and each provider's key from the environment,

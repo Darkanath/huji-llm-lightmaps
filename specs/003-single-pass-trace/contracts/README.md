@@ -17,12 +17,31 @@ The service reports `contract_version: "1.0.0"` and `simulated: false`.
 
 | What | Where | For whom |
 |------|-------|----------|
-| The command-line entry | [cli.md](cli.md) | The project owner and the evaluation feature |
+| The command-line entry | [cli.md](cli.md) | **Not built** (dropped on 2026-12-13): `tracer trace` does not exist; `tracer serve` and `tracer contract` do |
 | The trace record | [trace-record.schema.json](trace-record.schema.json) | The evaluation feature; any tool that reads structured logs |
 | The actions offered to the model | [model-actions.md](model-actions.md) | The prompts and the recorded traces; not another container |
 
-The first two are covered by tests in `tracer/tests/contract/`. The third is internal: it is
-written down because the prompts, the recordings and the tool contract all depend on it.
+The third is internal: it is written down because the prompts, the recordings and the tool
+contract all depend on it.
+
+### The trace record, as built
+
+[trace-record.schema.json](trace-record.schema.json) is the description of what a full record
+holds. What is written today (`tracer/src/tracer/trace/record.py`):
+
+| Line | Written today |
+|------|---------------|
+| `trace` | Yes: the model, the map, the confirmed grid, the grid measurement with its offset, the settings that governed the trace. `source` is always the service: there is no command line |
+| `model_call` | Yes, one for every try of every step, whatever its outcome |
+| `toolbox_call` | For every toolbox action of the model. **Not** for the service's own calls outside a step (the grid measurement, the export): the run does not keep them |
+| `commit` | Yes, accepted and refused |
+| `summary` | Yes, for every ending of a trace that started |
+
+No test validates a record against the schema file: that test was task T045, dropped by the
+project owner on 2026-12-13. The records of the eight real traces of 2026-12-12 that were
+kept (traces 6 to 13 of `docs/results/single-pass-baseline/`) were checked against it by
+hand on 2026-12-13, and every line was valid. The tests of the record are those of
+`tracer/tests/agent/test_record.py`, which compare its lines with what the trace did.
 
 ## Versioning
 

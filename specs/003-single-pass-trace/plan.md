@@ -15,6 +15,10 @@ stream and every limit stop the trace through one mechanism. The export is built
 validated by the toolbox. Every trace leaves a record on disk, and the same graph runs from
 a command line.
 
+**As closed on 2026-12-13**: the command line was not built, and four other tasks were
+dropped or deferred by the project owner. What differs from this plan is in
+[The Constitution Check again, on what was built](#the-constitution-check-again-on-what-was-built).
+
 The spec and its clarifications define the behaviour. This plan adds the technical choices
 of the planning prompt and of [research.md](research.md). Where the three disagree, see
 [Differences from the planning prompt and the spec](#differences-from-the-planning-prompt-and-the-spec).
@@ -73,6 +77,29 @@ result was the same both times.
 | XIII. Interface Quality | Pass | The screen is unchanged. Live progress and recoverable failures are the contract's, which this service implements. No check for any width is added |
 
 **Gate result**: pass, with the four entries of Complexity Tracking.
+
+### The Constitution Check again, on what was built
+
+Run on 2026-12-13, when the feature was closed, against constitution 2.0.0 and the code as it
+is. Only the principles whose result or grounds differ from the table above are listed; the
+others stand as written.
+
+| Principle | Result now | What differs from the check above |
+|-----------|------------|-----------------------------------|
+| III. Provider-Agnostic Models | Pass, now shown | All three adapters exist and each has traced real maps. A test holds that no file outside the provider adapters imports an SDK or names a provider or a model, and that a model added to the configuration alone is offered and traces (`tests/unit/test_provider_isolation.py`) |
+| IV. Agents Propose, Code Decides | Pass | Two rules were added in code after the first real traces, neither planned here: a commit of walls or portals is refused unless its items were drawn and looked at first, and `finish` is accepted only in the last phase |
+| VIII. Evaluation Is a Feature | Not yet applicable, as before; **less is handed on** | The check above says this feature provides the command-line run and the trace record. The command-line run was dropped (tasks T047, T048): the evaluation feature gets the record only, and will need its own way to run a trace without the screen. The prompts and the graph were changed during this feature (the look-first rule, five edits of the prompts on 2026-12-12, the `finish` rule) on the evidence of a few real traces read by a person (`docs/results/single-pass-baseline/`), not of an evaluation run: the deviation of Complexity Tracking, used more than once |
+| IX. Observability and Cost Control | Pass, **with two gaps in the record** | Every model call is recorded with model, tokens, latency and cost, grouped by trace, and the cap stops a trace cleanly: as planned. Not as planned: no test validates a record against its schema (T045 dropped; the eight kept real records were checked by hand and are valid), and the service's own toolbox calls outside a step (the grid measurement, the export) have no line. The cost is an estimate from list prices, by the owner's decision of 2026-12-12 (T044 dropped) |
+| X. Secrets and Data | Pass by construction, **tested more narrowly than planned** | Keys come from the environment and are held by the adapters only; a provider's failure carries none of its words. Tested: nothing a provider says and no key reaches an event, a response, a log or the record, through each of the three real adapters and for an unexpected error (`tests/agent/test_failures.py`); no committed recording holds anything shaped like a key. Not tested: the broad search of every log, record, response and event for a key, and of every record for image data (T046 dropped). The Google provider says that what is sent on its free tier is used to improve its products; no map was sent on that tier (`tracer/MODELS.md`) |
+| XI. Testing Discipline | Pass | As planned, and for all three providers: one recorded real trace each, replayed from map to a valid export. The OpenAI and Google recordings were made from traces run in the screen, by a launcher that keeps each adapter turn, not by the recorder's own command; the Anthropic one was recorded again on 2026-12-13 after the `finish` rule. The suite runs with no key; access to the providers was not otherwise blocked when it was last run |
+| XII. Simplicity | Pass | Less was built than planned: no command line |
+
+Also not done, outside the principles: the search of the code for bare limits (T052, SC-019),
+the walk through the quickstart on the real stack (T055), and the check of proposal quality
+on the sample maps (T049 and T050, deferred, SC-021).
+
+**Gate result, as built**: pass, with the four entries of Complexity Tracking, of which the
+fourth now covers less (no command-line run for the evaluation feature).
 
 ## Project Structure
 
@@ -403,7 +430,8 @@ between trace and download costs nothing.
   JSON Lines, written once when the trace ends, however it ends, to
   `<records>/<UTC time>-<trace id>.jsonl` by a temporary file and a rename. A failure to
   write is logged and changes nothing else.
-- `tracer trace` ([contracts/cli.md](contracts/cli.md)) runs the same `TraceRun` with no
+- **Not built** (dropped by the project owner on 2026-12-13): `tracer trace`
+  ([contracts/cli.md](contracts/cli.md)) runs the same `TraceRun` with no
   HTTP layer: the same checks, grid rule, graph, limits, export and record. It prints each
   step's duration as it goes, which is how the numbers asked for in step 2 are read.
 
