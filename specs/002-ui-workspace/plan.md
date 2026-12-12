@@ -128,6 +128,15 @@ status.
    stand-in on an isolated network and the browser held to the local address by a guard in
    the tests, not with the machine's link down (tasks.md T110; accepted at the Phase 9
    checkpoint).
+5. *The thinking feed is step 5 of the panel.* The plan put it in the status area, beneath
+   the map; at the owner's request (2026-12-12) it is the fifth step, "Tracing", below Export,
+   open beside the accordion. FR-002 and FR-005 are amended. One consequence is open: at the
+   panel's width the 5,000-line stress test does not finish its scroll ("Deferred to project
+   end"), so SC-007's claim for the feed holds for the earlier place only.
+6. *Laptop width only.* Constitution 1.3.0 (2026-12-12) narrows Principle XIII to 1280 px and
+   wider. The end-to-end suite is two projects (1280 px dark and light). The drawer layout is
+   left in the code, working and untested. The Constitution Check above, and its row for
+   Principle XIII, are read against 1.3.0.
 
 **Dependencies beyond the project owner's list** (Principle XII requires each to be justified):
 
