@@ -359,6 +359,20 @@ the result it gets back, both inside the conversation. The backend keeps no list
   it: on current Claude models that route is documented to produce tool calls written as
   text.
 
+**The numbers of step 2 (T034, 2026-12-12).** Nine real traces, 2.61 USD in all; the table is
+in `docs/results/single-pass-baseline/`.
+
+- Effort, set from them: `claude-sonnet` is `high` and `claude-opus` is `medium`.
+  `claude-haiku` has not been traced and its effort is not changed.
+- Sonnet at medium shortcut the tavern sample map in four traces out of four: the whole map
+  drafted in one answer from the first picture, no portal placed, walls drawn through the
+  doors. It traced the castle map properly once. Sonnet at high and Opus at medium traced
+  the tavern part by part and placed its portals.
+- No trace used `detect_segments`, `snap_points`, `merge_segments`, `join_endpoints`,
+  `overlay_grid` or `convert_points`: only `crop_region` and `overlay_geometry` were called.
+- The limits stay as they are (80 steps, 600 seconds, 1.00 USD): the longest trace took 200
+  seconds, the most steps were 16 and the dearest trace cost 0.64 USD.
+
 ### Cost
 
 After each model call the adapter's usage, as four counts (input, cached input, cache write,
