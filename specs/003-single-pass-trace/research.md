@@ -490,4 +490,4 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 | Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Step 2 and step 4, by asking for the cell of a known feature |
 | Whether `EventSourceResponse` sends keep-alive comments by itself | Settled at T024: yes, every 15 s of real time, for a route that yields; this service's route returns the response itself, so only its own comment lines are sent (R9) |
 | How long a real step takes, how many steps a real map needs, and what it costs | Step 2, reported before anything else is built |
-| Which of the stand-in's contract tests run, which are skipped, and whether any depends on the stand-in | Step 1 |
+| Which of the stand-in's contract tests run, which are skipped, and whether any depends on the stand-in | Settled at T027: of 404 tests, 197 run and pass, 204 are skipped by the suite itself, and 3 depend on the stand-in's own data (its `success.json` cost, its sample file's bytes, its scenario's grid proposal) and are not applicable; `tracer/tests/contract/test_workspace_contract.py` holds the sorting |
