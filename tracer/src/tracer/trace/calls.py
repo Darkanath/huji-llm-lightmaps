@@ -1,0 +1,128 @@
+"""What a trace keeps of its calls and how it ended (tasks T022, T023; data-model.md
+sections 6 and 8).
+
+The agent's nodes add a ``ModelCall`` for every call to the model (a retry and an abandoned
+call included), a ``ToolboxAction`` for every toolbox action, and a ``Commit`` for every commit
+action. Times are seconds of the injected clock; the record's writer turns them into dates.
+An ``Ending`` is how a trace ended and why.
+
+Nothing here holds a key, image data, a provider's words or the model's own values beyond the
+identifiers of committed items.
+"""
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Literal
+
+from tracer.trace.cost import Usage
+from tracer.trace.reasons import Cause
+
+type EndingKind = Literal["completed", "cancelled", "failed", "capped"]
+type ModelCallOutcome = Literal[
+    "answered", "unusable", "unavailable", "rejected", "refused", "abandoned"
+]
+type ToolboxOutcome = Literal["succeeded", "failed", "unreachable", "abandoned"]
+type CommitKind = Literal["walls", "portals", "lights"]
+
+
+@dataclass(frozen=True, slots=True)
+class Ending:
+    """How a trace ended. ``cause`` is set for failed and capped, and only for them."""
+
+    kind: EndingKind
+    cause: Cause | None = None
+    reader_went_away: bool = False
+    """The reader of the stream went away, which stops a trace as a cancel does."""
+
+    def __post_init__(self) -> None:
+        needs_cause = self.kind in ("failed", "capped")
+        if needs_cause != (self.cause is not None):
+            raise ValueError(f"an ending of kind {self.kind} with cause {self.cause}")
+        if self.kind == "capped" and self.cause is not Cause.CAP:
+            raise ValueError("a capped ending has the cap as its cause")
+        if self.kind == "failed" and self.cause is Cause.CAP:
+            raise ValueError("the cap is not a failure")
+        if self.reader_went_away and self.kind != "cancelled":
+            raise ValueError("a reader going away cancels")
+
+
+COMPLETED = Ending("completed")
+CANCELLED = Ending("cancelled")
+READER_WENT_AWAY = Ending("cancelled", reader_went_away=True)
+CAPPED = Ending("capped", Cause.CAP)
+
+
+def failed(cause: Cause) -> Ending:
+    """The failed ending of this cause."""
+    return Ending("failed", cause)
+
+
+@dataclass(frozen=True, slots=True)
+class ModelCall:
+    """One call to the model."""
+
+    step: int
+    """From 1."""
+    phase: int
+    """The phase's position, from 1."""
+    attempt: int
+    """From 1; above 1 for a retry of the same step."""
+    started: float
+    duration_seconds: float
+    outcome: ModelCallOutcome
+    usage: Usage
+    """All zero for a call that gave no answer."""
+    cost: Decimal
+    """What this call cost, exact."""
+
+
+@dataclass(frozen=True, slots=True)
+class ToolboxAction:
+    """One toolbox action of the model and what came of it."""
+
+    step: int
+    tool: str
+    """The action's name, as the model and the feed know it."""
+    request_summary: str
+    outcome: ToolboxOutcome
+    outcome_summary: str
+    started: float
+    duration_seconds: float
+    error_code: str | None = None
+    """The tool's own error code when it failed with one."""
+
+
+@dataclass(frozen=True, slots=True)
+class Commit:
+    """One commit action: accepted with its items' identifiers, or refused with the reason."""
+
+    step: int
+    kind: CommitKind
+    accepted: bool
+    item_ids: tuple[str, ...] = ()
+    refusal: str | None = None
+
+
+@dataclass(slots=True)
+class Calls:
+    """Every call of one trace, in order."""
+
+    model: list[ModelCall] = field(default_factory=list[ModelCall])
+    toolbox: list[ToolboxAction] = field(default_factory=list[ToolboxAction])
+    commits: list[Commit] = field(default_factory=list[Commit])
+
+    def last_answer_was_unusable(self) -> None:
+        """The last model call answered, and its answer failed the check of its shape."""
+        last = self.model[-1]
+        if last.outcome != "answered":
+            raise ValueError(f"the last model call was {last.outcome}, not answered")
+        self.model[-1] = ModelCall(
+            step=last.step,
+            phase=last.phase,
+            attempt=last.attempt,
+            started=last.started,
+            duration_seconds=last.duration_seconds,
+            outcome="unusable",
+            usage=last.usage,
+            cost=last.cost,
+        )

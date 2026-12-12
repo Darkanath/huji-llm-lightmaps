@@ -124,6 +124,7 @@ tracer/                          # new; beside toolbox/ and standin/
 │   ├── session.py               # the one map, grid and trace in memory
 │   ├── trace/
 │   │   ├── run.py               # TraceRun: the task, the one stop mechanism, endings
+│   │   ├── calls.py             # the calls kept for the record; an ending and its cause
 │   │   ├── events.py            # the queue; seq assigned here and nowhere else
 │   │   ├── committed.py         # the committed items; the only way in is commit
 │   │   ├── cost.py              # usage and prices to Decimal
@@ -222,14 +223,20 @@ has declared the pass finished. What is not state for routing lives in the trace
 ```text
 START → enter_phase → call_model → act ─┬─→ call_model          (more to do in this phase)
                           ▲             ├─→ enter_phase         (the model ended the phase)
-                          └─ correction ├─→ END                 (finished, in the last phase)
-                                        └─→ stop                (a limit was reached)
+                          └─ correction └─→ END                 (the model said it is finished)
 ```
+
+As built (T022): a node that finds the trace must end (a limit, the cap, a failure) calls
+`Agent.halt(ending)`, which decides the trace's ending and leaves the graph by an exception;
+there is no `stop` node. A stop from outside cancels the task that runs the graph. Both go
+through the one decision of `TraceRun`, where the first wins. A correction is the edge from
+`act` back to `call_model` and counts as a step, so the step limit bounds every model call.
 
 - `enter_phase` emits `phase_started` and appends the phase's prompt file as a message.
 - `call_model` counts a step, checks the limits, calls the adapter through
   `call_with_retries` (`adapters/retry.py`), records
-  the call and its cost, and checks the cap.
+  the call and its cost, and checks the cap. When the cap is reached the answer of that call is
+  not acted on.
 - `act` checks the answer's shape; if it fails, appends what was wrong and returns to
   `call_model` as a correction, up to the configured number. Otherwise it carries out the
   actions in order, appends each result, and emits the feed lines and placed items.

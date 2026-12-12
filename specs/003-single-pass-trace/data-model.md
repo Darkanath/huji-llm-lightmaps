@@ -179,13 +179,13 @@ The graph's state, a `TypedDict`. Everything the graph routes on is here.
 
 | Field | Type | Changes |
 |-------|------|---------|
-| `phase_index` | whole number | `enter_phase` |
+| `phase_index` | whole number, from 0; -1 before the first phase is entered | `enter_phase` |
 | `phases_reported` | whole number | `enter_phase`, `finish` |
-| `step_count` | whole number | `call_model` |
+| `step_count` | whole number; every call to the model is a step, a correction included (a retry of a failed call is not) | `call_model` |
 | `corrections_used` | whole number | `act`; back to 0 after a usable answer |
 | `conversation` | list of entries, append-only | every node |
 | `pending` | the last `ModelTurn`, or none | `call_model` sets, `act` clears |
-| `phase_ended` | true or false | `act` |
+| `phase_ended` | true or false | `act` sets, `enter_phase` clears |
 | `finished` | true or false | `act` |
 
 **Conversation entries**
