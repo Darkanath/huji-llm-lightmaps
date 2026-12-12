@@ -6,6 +6,7 @@ build a valid file as text, change one thing, and read the message.
 """
 
 import dataclasses
+import json
 import os
 import re
 import tomllib
@@ -893,3 +894,37 @@ def test_prices_above_a_threshold_are_no_setting(tmp_path: Path, prompts: Path, 
     message = refusal(tmp_path, prompts, text + "\n" + table)
 
     assert "[tracer].models.first-small.long_context is unknown" in message
+
+
+# --- the toolbox's snap tolerance (T021: the grid measurement's offset_from_corner) ------------
+
+
+def test_the_snap_tolerance_left_out_is_the_toolboxs_default(
+    tmp_path: Path, prompts: Path, text: str
+) -> None:
+    """The toolbox's own setting, read from its table. Left out it is the default the toolbox
+    states in its contract, so the two cannot differ without this test failing."""
+    schema = json.loads(
+        (REPOSITORY / "toolbox/contracts/schemas/snap_points.input.json").read_text("utf-8")
+    )
+
+    settings = attempt(tmp_path, prompts, text)
+
+    assert settings.snap_tolerance_cells == schema["properties"]["tolerance"]["default"] == 0.25
+
+
+def test_the_snap_tolerance_is_read_from_the_toolboxs_table(
+    tmp_path: Path, prompts: Path, text: str
+) -> None:
+    changed = add_line(text, "[toolbox]", "snap_tolerance = 0.4")
+
+    assert attempt(tmp_path, prompts, changed).snap_tolerance_cells == 0.4
+
+
+@pytest.mark.parametrize("value", ["0", "-0.25", '"0.25"', "true", "inf", "nan"])
+def test_a_snap_tolerance_that_is_no_positive_number_is_refused(
+    tmp_path: Path, prompts: Path, text: str, value: str
+) -> None:
+    changed = add_line(text, "[toolbox]", f"snap_tolerance = {value}")
+
+    assert "[toolbox].snap_tolerance" in refusal(tmp_path, prompts, changed)

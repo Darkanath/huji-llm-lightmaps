@@ -40,7 +40,7 @@ from pydantic import (
     ValidationError,
 )
 
-from tracer.fixed import BYTES_PER_MEGABYTE, SYSTEM_PROMPT_FILE
+from tracer.fixed import BYTES_PER_MEGABYTE, SYSTEM_PROMPT_FILE, TOOLBOX_SNAP_TOLERANCE_CELLS
 
 CONFIG_VARIABLE: Final[str] = "LIGHTMAPS_CONFIG"
 """Names the shared configuration file. It must be set: there are no defaults to fall back on."""
@@ -195,6 +195,10 @@ class Settings:
     model_image_max_px: int
     provider_reasoning: bool
     toolbox_url: str
+    snap_tolerance_cells: float
+    """``[toolbox].snap_tolerance``: how far from a grid line, in cells, the toolbox still
+    snaps a point to it. A measured grid further than this from the corner is recorded as
+    not starting there."""
     records_dir: Path
     light: LightDefaults
     portal: PortalDefaults
@@ -367,6 +371,9 @@ class _ToolboxTable(BaseModel):
     model_config = _LENIENT
 
     max_input_image_px: Annotated[int, Field(gt=0)]
+    # The toolbox's own setting, which its table may leave out; then it is the toolbox's
+    # default. The one setting read here that has a default, because it is not the tracer's.
+    snap_tolerance: _Seconds = TOOLBOX_SNAP_TOLERANCE_CELLS
 
 
 class _File(BaseModel):
@@ -426,6 +433,7 @@ def load(
         currency=tracer.currency,
         step_limit=tracer.step_limit,
         max_trace_seconds=tracer.max_trace_seconds,
+        snap_tolerance_cells=file.toolbox.snap_tolerance,
         max_actions_per_step=tracer.max_actions_per_step,
         max_committed_items=tracer.max_committed_items,
         max_feed_lines=tracer.max_feed_lines,

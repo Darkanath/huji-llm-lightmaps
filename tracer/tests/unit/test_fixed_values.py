@@ -61,6 +61,8 @@ EXPECTED: dict[str, object] = {
     # Names and units the settings and the store refer to
     "SYSTEM_PROMPT_FILE": "system.md",
     "BYTES_PER_MEGABYTE": 1_048_576,
+    # The toolbox's default for its own setting, when the shared file leaves it out (T021)
+    "TOOLBOX_SNAP_TOLERANCE_CELLS": 0.25,
 }
 
 

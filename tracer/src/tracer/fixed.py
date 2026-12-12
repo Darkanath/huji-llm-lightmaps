@@ -24,6 +24,11 @@ COST_DECIMAL_PLACES: Final[int] = 6
 BYTES_PER_MEGABYTE: Final[int] = 1_048_576
 """The megabyte of ``[workspace].max_file_size_mb``: the workspace contract's own unit."""
 
+TOOLBOX_SNAP_TOLERANCE_CELLS: Final[float] = 0.25
+"""``[toolbox].snap_tolerance`` when the shared file leaves it out: the toolbox's own default,
+as its contract states it (a test compares the two). The setting is the toolbox's, so the
+tracer has no setting of its own for it (data-model.md, "Grid measurement")."""
+
 SYSTEM_PROMPT_FILE: Final[str] = "system.md"
 """The system prompt's file in the prompts folder, which every trace needs (data-model.md)."""
 

@@ -12,6 +12,8 @@ from `contracts/workspace/v1/`.
 A new table `[tracer]` in `config/lightmaps.toml`. Every setting is required. The values
 shown are the placeholders the spec's Assumptions give, to be tuned after the first real
 traces. `[workspace]` and `[toolbox] max_input_image_px` are read unchanged.
+So is `[toolbox] snap_tolerance`, which the toolbox's table may leave out: it is then the
+toolbox's default, 0.25 of a cell (see "Grid measurement").
 
 The contract's largest image dimension (`Limit` name `max_image_dimension_px`) is the value of
 `[toolbox] max_input_image_px`, applied to the longer side; `[workspace]` has no setting of that
@@ -117,6 +119,7 @@ scans the source for other bare limits (SC-019).
 | The stop deadline of 2 seconds in tests | The spec's own number (FR-043) |
 | Exit statuses of the command | The command's contract (contracts/cli.md) |
 | The numbered view's drawing: number size (12 px, least 9 px), margin, line weights, the steps 1, 2, 5, 10 | A matter of drawing, found legible in research R8; the picture's size is the setting |
+| The toolbox's snap tolerance when the shared file leaves it out (0.25 of a cell) | The setting is the toolbox's, with the toolbox's default; a test compares the value with the toolbox's contract |
 
 ## 2. What is held in memory
 
@@ -144,7 +147,7 @@ against the dimension limit. An image Pillow flags as a decompression bomb is re
 | `cell_size_px` | as measured, may be fractional |
 | `origin_px` | `x`, `y` as measured |
 | `offset_px` | the origin modulo the cell size, each in `[0, cell)`, taken to the nearer side |
-| `offset_from_corner` | true when either offset, in cells, is above the toolbox's snap tolerance |
+| `offset_from_corner` | true when either offset, in cells, is above the toolbox's snap tolerance (`[toolbox] snap_tolerance`); an offset of exactly the tolerance is not above it |
 | `confidence` | recorded only; no code branches on it |
 
 **Confirmed grid**
