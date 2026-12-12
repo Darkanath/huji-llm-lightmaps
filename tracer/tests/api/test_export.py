@@ -13,6 +13,7 @@ import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,16 @@ from tests.conftest import RealToolbox
 from tests.replay.adapter import ReplayAdapter, Script, Timed, ask, turn
 from tests.replay.clock import HandClock
 from tests.replay.kit import until
+from tests.replay.recorded import (
+    ANTHROPIC,
+    Replayed,
+    Stream,
+    first_at,
+    first_step_calling,
+    replayed,
+    slow_once,
+)
+from tests.replay.recorder import load
 from tests.replay.scripted import ScriptedModel
 from tests.replay.service import (
     API,
@@ -38,6 +49,7 @@ from tests.replay.service import (
 )
 from tests.replay.toolbox import FakeToolbox
 from tracer import fixed
+from tracer.adapters.base import ProviderFailure
 from tracer.agent.actions import ToolRequest
 from tracer.api.app import create_app, session_of
 from tracer.clock import RealClock
@@ -492,3 +504,137 @@ async def test_a_name_that_is_not_ascii_is_given_whole_in_the_header(tmp_path: P
         response = await served.http.get(export_of(map_id))
 
         assert response.headers["content-disposition"] == content_disposition("טירה ישנה.dd2vtt")
+
+
+# --- the partial export after each ending, from the recorded trace (task T039) ----------------
+#
+# The recorded Anthropic trace of T035 is replayed against the real toolbox and stopped,
+# failed or capped once its walls are committed and before its portals are: the file then
+# holds the walls alone and is marked partial (FR-049, FR-054). Ended before anything was
+# committed, the export is refused as the contract says.
+
+RECORDED = load(ANTHROPIC)
+AFTER_THE_WALLS = first_step_calling(RECORDED, "commit_portals")
+"""The step (from 0) whose answer would commit the portals; the walls are committed by then."""
+WALLS = RECORDED.counts["walls"]
+
+
+def cost_through(step: int) -> Decimal:
+    """What the recorded trace has cost once the call of ``step`` (from 0) is answered, at
+    the committed prices of its model."""
+    prices = raw_configuration()["tracer"]["models"][RECORDED.model_id]["prices"]
+    total = Decimal(0)
+    for answered in RECORDED.turns[: step + 1]:
+        used = answered.usage
+        total += (
+            used.input_tokens * Decimal(prices["input"])
+            + used.cached_input_tokens * Decimal(prices["cached_input"])
+            + used.cache_write_tokens * Decimal(prices["cache_write"])
+            + used.output_tokens * Decimal(prices["output"])
+        ) / 1_000_000
+    return total
+
+
+async def ended_by_a_cancel(served: Replayed, map_id: str) -> dict[str, Any]:
+    """Trace until the one slow model call is in flight, cancel, and give the ending event."""
+    started = await served.start(map_id)
+    async with Stream(served.http, started["events_url"]) as stream:
+        await until(lambda: served.adapter.in_flight == 1)
+        cancelled = await served.http.post(f"{API}/traces/{started['trace_id']}/cancel")
+        assert cancelled.status_code == 202
+        events = await stream.rest()
+    return events[-1]
+
+
+def walls_alone(response: httpx.Response) -> None:
+    """The file holds the recorded walls and nothing else, and says it is partial."""
+    assert response.status_code == 200, response.text
+    assert response.headers[HEADER] == "partial"
+    document = json.loads(response.content)
+    assert len(document["line_of_sight"]) == WALLS
+    assert document["portals"] == [] and document["lights"] == []
+    assert document["resolution"]["map_size"] == {"x": 25, "y": 25}
+
+
+async def test_after_a_cancel_the_export_holds_what_was_committed_as_partial(
+    tmp_path: Path, real_toolbox: RealToolbox
+) -> None:
+    script = slow_once(RECORDED, AFTER_THE_WALLS, 60.0)
+    async with replayed(tmp_path, real_toolbox, RECORDED, script=script) as served:
+        map_id = await served.map()
+        ending = await ended_by_a_cancel(served, map_id)
+        assert ending["type"] == "cancelled"
+        assert ending["counts"] == {"walls": WALLS, "portals": 0, "lights": 0}
+
+        walls_alone(await served.http.get(export_of(map_id)))
+
+
+async def test_after_a_failure_the_export_holds_what_was_committed_as_partial(
+    tmp_path: Path, real_toolbox: RealToolbox
+) -> None:
+    script = first_at(RECORDED, AFTER_THE_WALLS, [ProviderFailure("rejected")])
+    async with replayed(tmp_path, real_toolbox, RECORDED, script=script) as served:
+        map_id = await served.map()
+        events = await served.trace(map_id)
+        assert events[-1]["type"] == "failed"
+        assert events[-1]["counts"] == {"walls": WALLS, "portals": 0, "lights": 0}
+
+        walls_alone(await served.http.get(export_of(map_id)))
+
+
+async def test_after_the_cap_the_export_holds_what_was_committed_as_partial(
+    tmp_path: Path, real_toolbox: RealToolbox
+) -> None:
+    """The cap is what the trace has cost when the call that would commit the portals is
+    answered: that call reaches it, and its answer is not acted on."""
+    cap = str(cost_through(AFTER_THE_WALLS))
+    async with replayed(tmp_path, real_toolbox, RECORDED, budget_cap=cap) as served:
+        map_id = await served.map()
+        events = await served.trace(map_id)
+        assert events[-1]["type"] == "capped"
+        assert events[-1]["counts"] == {"walls": WALLS, "portals": 0, "lights": 0}
+
+        walls_alone(await served.http.get(export_of(map_id)))
+
+
+async def test_the_partial_file_is_the_same_whenever_it_is_asked_for(
+    tmp_path: Path, real_toolbox: RealToolbox
+) -> None:
+    script = first_at(RECORDED, AFTER_THE_WALLS, [ProviderFailure("rejected")])
+    async with replayed(tmp_path, real_toolbox, RECORDED, script=script) as served:
+        map_id = await served.map()
+        await served.trace(map_id)
+
+        first = await served.http.get(export_of(map_id))
+        second = await served.http.get(export_of(map_id))
+
+        walls_alone(second)
+        assert json.loads(first.content) == json.loads(second.content)
+
+
+@pytest.mark.parametrize("ending", ["cancelled", "failed", "capped"])
+async def test_an_ending_with_nothing_committed_has_no_export(
+    tmp_path: Path, real_toolbox: RealToolbox, ending: str
+) -> None:
+    """The contract's request 8: 409 ``nothing_to_export``."""
+    script: Script | None = None
+    changes: dict[str, object] = {}
+    if ending == "cancelled":
+        script = slow_once(RECORDED, 0, 60.0)
+    elif ending == "failed":
+        script = first_at(RECORDED, 0, [ProviderFailure("rejected", key_not_accepted=True)])
+    else:
+        changes["budget_cap"] = "0.01"
+    async with replayed(tmp_path, real_toolbox, RECORDED, script=script, **changes) as served:
+        map_id = await served.map()
+        if ending == "cancelled":
+            last = await ended_by_a_cancel(served, map_id)
+        else:
+            last = (await served.trace(map_id))[-1]
+        assert last["type"] == ending
+        assert last["counts"] == {"walls": 0, "portals": 0, "lights": 0}
+
+        body = problem(await served.http.get(export_of(map_id)), 409, "nothing_to_export")
+
+        assert set(body) >= {"kind", "message"}
+        assert HEADER not in (await served.http.get(export_of(map_id))).headers
