@@ -1,4 +1,9 @@
-"""The command line of the tracer: ``tracer contract`` now; ``serve`` and ``trace`` follow.
+"""The command line of the tracer: ``tracer serve`` and ``tracer contract``; ``trace`` follows.
+
+``serve`` runs the service on port 8000 until stopped; it is what the container runs. It reads
+the configuration ``$LIGHTMAPS_CONFIG`` names and each provider's key from the environment,
+and stops with status 1, naming what is wrong, when the configuration or a prompt cannot be
+used (contracts/cli.md).
 
 ``contract`` writes the workspace contract's models from ``contracts/workspace/v1/``, or with
 ``--check`` says whether the committed ones are current (contracts/cli.md, "Commands").
@@ -6,18 +11,37 @@
 
 import argparse
 import json
+import logging
+import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tracer import __version__
+import uvicorn
+from fastapi import FastAPI
+
+from tracer import __version__, config
+from tracer.adapters.registry import ADAPTERS, effort_levels
+from tracer.api.app import create_app
+from tracer.clock import RealClock
+from tracer.fixed import SERVE_PORT
+from tracer.toolbox import ToolboxClient
 
 type Command = Callable[[argparse.Namespace], int]
 """Runs one sub-command and returns the exit status."""
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 """The tracer's project folder, which holds ``pyproject.toml``."""
+
+PROMPTS_DIR = PROJECT_DIR / "prompts"
+"""The prompt files: beside ``src`` in a checkout and in the image alike."""
+
+SERVE_HOST = "0.0.0.0"
+"""Every address of the container; the port is ``SERVE_PORT``. Fixed on purpose: Compose and
+the screen's proxy name them."""
+
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 SCHEMAS_DIR = PROJECT_DIR.parent / "contracts" / "workspace" / "v1" / "schemas"
 """The contract's two schema files."""
@@ -115,10 +139,38 @@ def contract(args: argparse.Namespace) -> int:
     return 1
 
 
+def service(environ: Mapping[str, str]) -> FastAPI:
+    """The application as it is served: the settings of the file ``environ`` names, the
+    registry's adapters for the providers whose key ``environ`` holds, and the toolbox client.
+
+    Raises ``ConfigError`` when the configuration cannot be used and ``ValueError`` when a
+    prompt cannot. Nothing is connected to yet: the toolbox is reached at its first call.
+    """
+    settings = config.load(environ, PROMPTS_DIR, effort_levels())
+    clock = RealClock()
+    toolbox = ToolboxClient(settings.toolbox_url, settings.toolbox_call_timeout_seconds, clock)
+    return create_app(settings, environ, ADAPTERS, toolbox, clock)
+
+
+def serve(args: argparse.Namespace) -> int:
+    """Run the service on port 8000 until stopped, after every check at startup."""
+    try:
+        app = service(os.environ)
+    except (config.ConfigError, ValueError) as error:
+        print(f"tracer: cannot start\n{error}", file=sys.stderr)
+        return 1
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    # One worker: the session is in memory. The application logs its own line per request.
+    uvicorn.run(app, host=SERVE_HOST, port=SERVE_PORT, workers=1, access_log=False)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tracer", description=__doc__)
     parser.add_argument("--version", action="version", version=f"tracer {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("serve", help=serve.__doc__)
+    command.set_defaults(run=serve)
     command = commands.add_parser("contract", help=contract.__doc__)
     command.set_defaults(run=contract)
     command.add_argument(
