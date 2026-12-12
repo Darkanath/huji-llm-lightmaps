@@ -51,6 +51,13 @@ EXPECTED: dict[str, object] = {
     "VIEW_MARGIN_PX": 32,
     "GRID_LINE_WIDTH_PX": 1,
     "GRID_NUMBERED_LINE_WIDTH_PX": 2,
+    # Colours, gap and orientation threshold of the numbered view (added with T010)
+    "VIEW_BACKGROUND": (255, 255, 255),
+    "VIEW_NUMBER_COLOUR": (20, 40, 160),
+    "VIEW_LINE_DARK": (20, 40, 160, 255),
+    "VIEW_LINE_LIGHT": (20, 40, 160, 90),
+    "VIEW_LABEL_GAP_PX": 3,
+    "VIEW_ORIENTATION_CELL_PX": 8,
     # Names and units the settings and the store refer to
     "SYSTEM_PROMPT_FILE": "system.md",
     "BYTES_PER_MEGABYTE": 1_048_576,
