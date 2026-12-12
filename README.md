@@ -133,7 +133,7 @@ uv run pytest      # the stand-in's tests; offline
 The end-to-end tests drive Chromium against the running containers, in two projects:
 `1280-dark` and `1280-light` (width in pixels, theme). Only laptop width is supported and
 tested; the drawer layout below 1024 px stays in the code, untested. One run
-takes about 55 minutes, 17 of them the performance test. Narrow it by passing arguments after
+takes about 28 minutes, 10 of them the performance test's timeout (that test does not finish at present: plan.md, "Deferred to project end"). Narrow it by passing arguments after
 `--`:
 
 ```bash

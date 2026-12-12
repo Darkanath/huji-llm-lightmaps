@@ -773,7 +773,34 @@ that holds 5,000 feed lines takes seconds to answer.
   shared configuration or to the contract"; section 5 is neither. The owner's own note under
   "Notes" of this file says T119 does not flag section 5, which this follows; the wording of
   SC-015 was not changed.
-- [ ] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
+- [X] T120 Run `specs/quickstart.md` sections 1 to 5 from a clean clone exactly as written; correct the guide wherever it differs from what was built
+
+  **T120 record (2026-12-12).** A fresh `git clone` of the repository (commit `c9bd837`) in a
+  temporary folder; `quickstart.md` sections 1 to 5 followed as written, the screen driven by a
+  script that does what each step says. Compose names its project after the folder, which was
+  also `llm-lightmaps`, so the clone's `docker compose up --build` replaced this tree's
+  containers (the layers were cached; the sources were the clone's).
+  *Section 1:* as written, except that the drop zone says "PNG, JPG, or WebP" (the configured
+  labels), not "PNG, JPEG or WebP": **guide corrected**.
+  *Section 2:* steps 1 to 5 and 7 to 9 as written (25 columns: 70 px, "fills the image exactly";
+  26: 67 px, 8 px cut at the right and bottom, with a box to tick; the download is
+  `tavern_map_grid.dd2vtt`; after a reload the workspace is empty, dark). Step 6: the feed
+  arrives in step 5, Tracing, of the panel, not under the map: **guide corrected**. The
+  "last used" mark and the reloaded tool-call setting of step 9 were not looked at here
+  (the end-to-end tests cover them).
+  *Section 3:* all six scenarios and `scenario = "nope"` behave as the table says
+  (failure: "The model provider stopped answering", Export "Incomplete trace"; capped:
+  "The budget for one trace was reached."; no-key: Google Gemini "no key", its two models not
+  selectable; estimated-grid: "Estimated"; rejected-upload: "could not be read as an image";
+  the log names the file, the setting and the scenarios there are). `docker compose restart
+  standin` is enough; no change to the guide.
+  *Section 4:* as written (drop zone "1 MB"; a 2.4 MB image: "The largest file accepted is 1 MB").
+  *Section 5:* `uv sync --frozen && uv run pytest` in `standin`, 1,017 passed; `npm ci`,
+  `npm run check`, `npm test`, 2,085 passed and 34 skipped (the drawer's, out of scope);
+  the toolbox's sample test, 4 passed; `npx playwright install chromium`; end to end, only
+  `-- --grep "shell|us1-load"` was run in the clone, 44 passed in 1.4 minutes: the whole suite
+  was run in the working tree (T122). **Guide corrected** for the time (about 28 minutes in
+  two projects) and for the one test that does not pass.
 - [X] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
 
   **T121 checklist (prepared 2026-12-12; to be done by the project owner by hand; this task is

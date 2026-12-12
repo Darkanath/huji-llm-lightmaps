@@ -18,7 +18,7 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080>. Expected: the workspace in the dark theme, a drop zone that
-states "PNG, JPEG or WebP", "8,192 px" and "25 MB", a "Simulated" marker in the top bar, and
+states "PNG, JPG, or WebP", "8,192 px" and "25 MB", a "Simulated" marker in the top bar, and
 three provider indicators.
 
 ## 2. The whole flow by hand
@@ -30,9 +30,9 @@ Use any map in `toolbox/samples/maps/` (1750 by 1750 pixels).
 | 1 | Drop `tavern_map_grid.png` on the drop zone | The map appears; the header shows its name and 1750 × 1750 px; step 2 opens |
 | 2 | Read the Grid step | "Detected", columns filled in, the overlay drawn |
 | 3 | Type 25 | 25 rows, 70 px cells, "fills the image exactly" |
-| 4 | Type 26 | Cell 67 px, 26 rows, a crop of 8 px on the right and 8 px at the bottom, offered for consent |
+| 4 | Type 26 | Cell 67 px, 26 rows, a crop of 8 px on the right and 8 px at the bottom, offered for consent with a box to tick ("Crop the image to fit this grid") |
 | 5 | Type 25 again and choose Confirm grid | The grid is confirmed; Start trace becomes available once a model is chosen |
-| 6 | Choose a model, then Start trace | The button becomes Cancel trace; phase, position and model appear under the map; feed lines and geometry arrive over about 30 seconds |
+| 6 | Choose a model, then Start trace | The button becomes Cancel trace; phase, position and model appear under the map; geometry arrives on the map and feed lines in step 5, Tracing, at the bottom of the panel, over about 30 seconds |
 | 7 | Wait for the end | Counts, elapsed time and cost under the map; the Export step opens and says the file is a fixed sample |
 | 8 | Choose the download | A `.dd2vtt` file named after the map is saved |
 | 9 | Reload | No leave confirmation; the workspace opens empty, with the same theme, the tool-call setting and the model marked "last used" |
@@ -86,7 +86,12 @@ cd frontend && npx playwright install chromium   # once
 npm run e2e
 ```
 
-Expected: everything passes with the network unplugged and no key set.
+Expected: everything passes with the network unplugged and no key set, but one test: the
+performance test of `e2e/stories/performance.spec.ts` (5,000 feed lines) does not finish its
+scroll in the panel's width; see plan.md, "Deferred to project end". The whole run is two
+projects, 1280 px dark and light, and takes about 28 minutes, 10 of them that test's timeout;
+about 18 without it (`npm run e2e -- --grep-invert performance`). A narrow run:
+`npm run e2e -- --grep shell`.
 
 ## 6. Checks done by hand
 
