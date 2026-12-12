@@ -63,3 +63,7 @@
   accepted OQ-1 to OQ-4 as proposed and every assumption as a placeholder to tune after the
   first real traces, and added to OQ-3 that the trace record notes a measured grid offset
   (FR-083; numbered after FR-082 so that no existing number moves).
+- Re-validated on 2026-12-12 after `/speckit-clarify` (four questions); all items still pass.
+  Added: FR-084 (recorded responses are played back only from the test suite), FR-085 (one
+  setting for provider reasoning, off by default), FR-086 (a limit on a trace's total time,
+  placeholder 4 minutes). Confirmed: keys of all three providers for the recordings of FR-079.

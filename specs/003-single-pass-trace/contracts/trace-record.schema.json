@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightmaps.invalid/specs/003-single-pass-trace/contracts/trace-record.schema.json",
+  "title": "TraceRecordLine",
+  "description": "One line of a trace record, version 1. A record is a JSON Lines file: one `trace` line first, then `model_call`, `toolbox_call` and `commit` lines in the order they happened, then one `summary` line. Every line carries `trace_id`, so lines of several records can be mixed and grouped again. Attribute names beginning `gen_ai.` are those of OpenTelemetry's conventions for generative AI. A record never holds an API key, image data, a provider's error text or the conversation. Objects accept unknown properties, so a minor version can add a field.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/Trace" },
+    { "$ref": "#/$defs/ModelCall" },
+    { "$ref": "#/$defs/ToolboxCall" },
+    { "$ref": "#/$defs/Commit" },
+    { "$ref": "#/$defs/Summary" }
+  ],
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "Money": {
+      "type": "object",
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{6}$", "description": "A decimal with six places, as text, so nothing is lost to rounding." },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      }
+    },
+    "Counts": {
+      "type": "object",
+      "required": ["walls", "portals", "lights"],
+      "properties": {
+        "walls": { "type": "integer", "minimum": 0 },
+        "portals": { "type": "integer", "minimum": 0 },
+        "lights": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Geometry": {
+      "type": "object",
+      "required": ["walls", "portals", "lights"],
+      "properties": {
+        "walls": { "type": "array", "items": { "type": "object", "required": ["id", "a", "b"], "properties": { "id": { "type": "string" }, "a": { "$ref": "#/$defs/Point" }, "b": { "$ref": "#/$defs/Point" } } } },
+        "portals": { "type": "array", "items": { "type": "object", "required": ["id", "a", "b"], "properties": { "id": { "type": "string" }, "a": { "$ref": "#/$defs/Point" }, "b": { "$ref": "#/$defs/Point" } } } },
+        "lights": { "type": "array", "items": { "type": "object", "required": ["id", "position"], "properties": { "id": { "type": "string" }, "position": { "$ref": "#/$defs/Point" } } } }
+      }
+    },
+    "GridMeasurement": {
+      "description": "What the toolbox measured on the original image (FR-083).",
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["found", "not_found", "unavailable"] },
+        "source": { "enum": ["detected", "estimated"] },
+        "cell_size_px": { "type": "number", "exclusiveMinimum": 0 },
+        "origin_px": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
+        "offset_px": { "type": "object", "required": ["x", "y"], "description": "The origin modulo the cell size, taken to the nearer side: how far the measured grid is from the corner the confirmed grid starts at.", "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
+        "offset_from_corner": { "type": "boolean", "description": "True when the measured grid does not start at the corner. A poor result may then come from a misaligned grid." },
+        "confidence": { "type": ["number", "null"] }
+      }
+    },
+    "Trace": {
+      "type": "object",
+      "required": ["type", "record_version", "trace_id", "started_at", "source", "model", "map", "grid", "grid_measurement", "settings"],
+      "properties": {
+        "type": { "const": "trace" },
+        "record_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "trace_id": { "type": "string", "minLength": 1 },
+        "started_at": { "type": "string", "description": "UTC, ISO 8601." },
+        "source": { "enum": ["screen", "command_line"] },
+        "model": {
+          "type": "object",
+          "required": ["id", "name", "provider", "gen_ai.request.model"],
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "provider": { "type": "string" },
+            "gen_ai.request.model": { "type": "string", "description": "The provider's identifier." }
+          }
+        },
+        "map": {
+          "type": "object",
+          "required": ["file_name", "width_px", "height_px", "working_width_px", "working_height_px"],
+          "properties": {
+            "file_name": { "type": "string" },
+            "width_px": { "type": "integer", "minimum": 1 },
+            "height_px": { "type": "integer", "minimum": 1 },
+            "working_width_px": { "type": "integer", "minimum": 1 },
+            "working_height_px": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "grid": {
+          "type": "object",
+          "required": ["columns", "rows", "cell_size_px", "crop_right_px", "crop_bottom_px"],
+          "properties": {
+            "columns": { "type": "integer", "minimum": 1 },
+            "rows": { "type": "integer", "minimum": 1 },
+            "cell_size_px": { "type": "integer", "minimum": 1 },
+            "crop_right_px": { "type": "integer", "minimum": 0 },
+            "crop_bottom_px": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "grid_measurement": { "$ref": "#/$defs/GridMeasurement" },
+        "settings": {
+          "type": "object",
+          "description": "The settings of [tracer] that governed this trace, as read at startup, with the model's effort and prices and whether provider reasoning was on. No key and no variable's value.",
+          "required": ["budget_cap", "step_limit", "max_trace_seconds", "provider_reasoning", "effort", "prices"]
+        }
+      }
+    },
+    "ModelCall": {
+      "type": "object",
+      "required": ["type", "trace_id", "step", "phase", "started_at", "duration_ms", "outcome", "gen_ai.request.model", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "cached_input_tokens", "cache_write_tokens", "cost"],
+      "properties": {
+        "type": { "const": "model_call" },
+        "trace_id": { "type": "string" },
+        "step": { "type": "integer", "minimum": 1 },
+        "attempt": { "type": "integer", "minimum": 1, "description": "Above 1 for a retry after a provider failure." },
+        "phase": { "type": "integer", "minimum": 1 },
+        "started_at": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "outcome": { "enum": ["answered", "unusable", "unavailable", "rejected", "refused", "abandoned"] },
+        "gen_ai.request.model": { "type": "string" },
+        "gen_ai.usage.input_tokens": { "type": "integer", "minimum": 0, "description": "Input tokens not read from a cache." },
+        "gen_ai.usage.output_tokens": { "type": "integer", "minimum": 0, "description": "Output tokens, reasoning included." },
+        "cached_input_tokens": { "type": "integer", "minimum": 0 },
+        "cache_write_tokens": { "type": "integer", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/Money" }
+      }
+    },
+    "ToolboxCall": {
+      "type": "object",
+      "required": ["type", "trace_id", "step", "tool", "request_summary", "outcome", "outcome_summary", "started_at", "duration_ms"],
+      "properties": {
+        "type": { "const": "toolbox_call" },
+        "trace_id": { "type": "string" },
+        "step": { "type": "integer", "minimum": 0, "description": "0 for a call made outside a step: the grid measurement, the export." },
+        "tool": { "type": "string" },
+        "request_summary": { "type": "string" },
+        "outcome": { "enum": ["succeeded", "failed", "unreachable", "abandoned"] },
+        "outcome_summary": { "type": "string" },
+        "error_code": { "type": "string", "description": "The toolbox's error code, when it failed." },
+        "started_at": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Commit": {
+      "type": "object",
+      "required": ["type", "trace_id", "step", "kind", "accepted"],
+      "properties": {
+        "type": { "const": "commit" },
+        "trace_id": { "type": "string" },
+        "step": { "type": "integer", "minimum": 1 },
+        "kind": { "enum": ["walls", "portals", "lights"] },
+        "accepted": { "type": "boolean" },
+        "item_ids": { "type": "array", "items": { "type": "string" }, "description": "When accepted." },
+        "refusal": { "type": "string", "description": "When refused: the reason given to the model." }
+      }
+    },
+    "Summary": {
+      "type": "object",
+      "required": ["type", "trace_id", "ended_at", "ending", "phases_reached", "phases_total", "steps", "counts", "elapsed_seconds", "cost", "partial", "reader_went_away", "geometry"],
+      "properties": {
+        "type": { "const": "summary" },
+        "trace_id": { "type": "string" },
+        "ended_at": { "type": "string" },
+        "ending": { "enum": ["completed", "cancelled", "failed", "capped"] },
+        "reason_kind": { "type": "string", "description": "For failed: the kind sent to the screen." },
+        "cause": { "type": "string", "description": "For failed: the cause, finer than reason_kind, such as step_limit, time_limit, toolbox_unreachable." },
+        "reason": { "type": "string", "description": "The plain-language reason sent to the screen." },
+        "phases_reached": { "type": "integer", "minimum": 0 },
+        "phases_total": { "type": "integer", "minimum": 1 },
+        "steps": { "type": "integer", "minimum": 0 },
+        "counts": { "$ref": "#/$defs/Counts" },
+        "elapsed_seconds": { "type": "number", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/Money" },
+        "partial": { "type": "boolean", "description": "True when the trace did not complete: an export of it is partial (FR-054)." },
+        "partial_because": { "enum": ["cancelled", "failed", "capped"] },
+        "reader_went_away": { "type": "boolean", "description": "True when the trace was stopped because its stream was no longer read." },
+        "geometry": { "$ref": "#/$defs/Geometry" }
+      }
+    }
+  }
+}

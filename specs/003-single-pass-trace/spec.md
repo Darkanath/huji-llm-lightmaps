@@ -65,6 +65,20 @@ committed can then be exported.
 - Q: Are the assumptions accepted (the suggested defaults, the phase names, the feed bound,
   the limit on committed items, how commits appear in the feed, the other points listed in
   the checklist's notes)? → A: Yes, as placeholders, to be tuned after the first real traces.
+- Q: When the real backend plays back recorded model responses instead of calling a provider,
+  is that mode available only to the test suite, or can it also be switched on in a running
+  stack? → A: Tests only. It is put in place by the test suite and cannot be switched on by
+  configuration or environment in a started stack (FR-084).
+- Q: Should the backend ask each provider to return the model's reasoning during a trace,
+  where the chosen model offers it? → A: One setting in the configuration for all models, off
+  by default, so that tokens and money are not spent on it unasked. When it is off, the feed's
+  reasoning lines are the model's notes only (FR-085).
+- Q: Should a trace also have a limit on its total running time, after which it ends as failed
+  and keeps what was committed? → A: Yes. One configured limit on a trace's total time, with a
+  placeholder default of 4 minutes; reaching it ends the trace as failed with a plain reason,
+  and everything committed is kept (FR-086).
+- Q: For which providers will there be an API key to record a real trace for the tests? → A:
+  All three (Anthropic, OpenAI, Google). FR-079 stands as written.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -73,7 +87,7 @@ committed can then be exported.
 A game master starts the stack with an Anthropic API key, loads a battlemap, accepts or
 corrects the proposed grid, chooses a Claude model and starts the trace. Walls, portals and
 light sources appear on the map as the model commits them; the feed shows the model's notes,
-its reasoning where the provider gives it, and its toolbox calls; the status area shows the
+its reasoning when that is turned on and the provider gives it, and its toolbox calls; the status area shows the
 current phase. When the trace completes, the user downloads a Universal VTT file that contains
 their own map and exactly the geometry on the screen, and imports it into Roll20.
 
@@ -158,6 +172,9 @@ the export is partial.
    as failed, saying a part of the application is not reachable.
 7. **Given** a running trace, **When** the agent reaches its step limit without finishing,
    **Then** the trace ends as failed, saying the trace took more steps than allowed.
+   Likewise, **When** the trace has run for the configured total time without finishing,
+   **Then** it ends as failed, saying the trace took longer than allowed, and what was
+   committed is kept.
 8. **Given** any failed trace, **When** the reason is shown, **Then** it contains no API key
    and no raw text from the provider.
 9. **Given** a running trace, **When** its cost reaches the configured budget cap, **Then** no
@@ -328,7 +345,10 @@ reason given when there is no proposal.
   the toolbox being unreachable ends the trace.
 - **The model declares itself finished having committed nothing**: the trace ends as completed
   with counts of zero, and the export is refused as "nothing to export".
-- **The model never declares itself finished**: the step limit ends the trace as failed.
+- **The model never declares itself finished**: the step limit or the limit on total time,
+  whichever is reached first, ends the trace as failed.
+- **The limit on total time is reached during a model call**: the call is abandoned, as on a
+  cancel, and the trace ends as failed within 2 seconds of the limit.
 - **A single model call costs more than what is left of the budget**: the cost is known only
   when the call returns. The cap can therefore be exceeded by at most one call; no call is
   started once the cap is reached, and the reported cost is the true total.
@@ -369,10 +389,11 @@ reason given when there is no proposal.
   configuration unchanged, and the toolbox's maximum image dimension as the same single
   setting the toolbox reads.
 - **FR-004**: Every limit and default of this feature MUST come from the shared configuration:
-  the budget cap per trace and its currency; the step limit; the most actions in one step; the
+  the budget cap per trace and its currency; the step limit; the longest a trace may run in total; the most actions in one step; the
   most committed items; the most feed lines a trace may produce; the longest note and the
   longest reasoning line; timeouts for model calls and toolbox calls; retry counts for provider
-  errors and for unusable output; the interval at which a quiet stream is kept open; prices per
+  errors and for unusable output; the interval at which a quiet stream is kept open; whether provider reasoning is
+  requested; prices per
   model; the provider identifier of each model; the name of the environment variable that
   holds each provider's key; light source and portal defaults; phase names and their order;
   where trace records are saved.
@@ -469,9 +490,13 @@ reason given when there is no proposal.
   commits appear as geometry on the map, not as feed lines.
 - **FR-037**: The summaries MUST be written by the backend from the call and its result, in
   plain language, and MUST NOT contain image data or identifiers of stored files.
-- **FR-038**: Reasoning lines MUST carry (a) the reasoning the provider makes available for
-  the chosen model, when it makes any, and (b) the model's own notes. At most one line of each
-  is sent per step.
+- **FR-038**: Reasoning lines MUST carry (a) the model's own notes, always, and (b) the
+  reasoning the provider makes available for the chosen model, when provider reasoning is
+  turned on (FR-085) and the provider gives any. At most one line of each is sent per step.
+- **FR-085**: Whether the backend asks providers for the model's reasoning MUST be one setting
+  of the shared configuration that applies to every model, and MUST be off by default. When it
+  is off, the backend MUST NOT request reasoning from any provider, where the provider lets it
+  be left out, so that no tokens are spent on it. The trace record states whether it was on.
 - **FR-039**: A note or reasoning line longer than its configured length MUST be shortened to
   it, visibly.
 - **FR-040**: Events MUST be numbered and delivered as the contract requires: from 1, rising
@@ -492,7 +517,7 @@ reason given when there is no proposal.
   configured retries; a model call that exceeds its timeout through the configured retries; a
   refusal by the provider; output that cannot be used after the configured number of
   corrections; the toolbox being unreachable or exceeding its timeout; the step limit being
-  reached; the most committed items being reached; or an unexpected error in the backend.
+  reached; the limit on total time being reached (FR-086); the most committed items being reached; or an unexpected error in the backend.
 - **FR-045**: The reason of a failed or capped trace MUST be plain language written by the
   backend for that kind of failure. It MUST NOT contain an API key, and MUST NOT contain text
   taken from a provider's error message.
@@ -500,6 +525,11 @@ reason given when there is no proposal.
   When the trace's cost has reached the configured budget cap, no further model call MUST be
   made, and the trace MUST end as stopped at the cap. The cap can be exceeded by at most the
   cost of one call.
+- **FR-086**: A trace MUST have one configured limit on its total running time, measured from
+  the moment the agent starts. When it is reached the trace MUST end as failed within 2
+  seconds, with a reason that says the trace took longer than allowed: a model call in
+  progress is abandoned, no further model call or toolbox call is made, and everything
+  committed is kept. The limit applies equally to a trace run from the command line.
 - **FR-047**: A trace MUST NOT produce more feed lines than the configured most, which
   defaults to what the screen was measured for (500). This MUST hold by construction: the
   step limit multiplied by the most feed lines one step can produce (one reasoning line, one
@@ -601,6 +631,10 @@ reason given when there is no proposal.
 
 - **FR-076**: The contract tests written for the stand-in MUST run unchanged against the real
   backend and pass. For them the real backend runs with recorded responses.
+- **FR-084**: Playing back recorded responses in place of a provider MUST be possible only
+  from the test suite. No setting of the shared configuration and no environment variable of
+  a started stack or of the command-line run MUST turn it on, so a backend a person uses
+  always calls a real provider and its "not simulated" report is always true.
 - **FR-077**: The agent MUST be tested against recorded responses of real models. The whole
   test suite MUST run offline, with no key, and MUST cost nothing.
 - **FR-078**: Tests that call a real provider MUST be marked as such, MUST NOT run by default,
@@ -632,6 +666,7 @@ owner on 2026-12-12 (see Clarifications) and are now decisions.
   | Model call timed out after retries                  | `provider_unavailable`  |
   | Output unusable after corrections                   | `invalid_model_output`  |
   | Step limit reached; most committed items reached    | `invalid_model_output`  |
+  | Limit on total time reached (added with FR-086)     | `invalid_model_output`  |
   | Toolbox unreachable or timed out; unexpected error  | `internal_error`        |
 
   *Alternative*: add kinds such as `step_limit_reached` and `toolbox_unreachable`. The screen
@@ -773,6 +808,7 @@ and trace records make possible.
   |-------------------------------------------|-----------------------------------------------------|
   | Budget cap per trace                      | 1.00, in USD                                        |
   | Step limit                                | 60 steps                                            |
+  | Longest total time of a trace             | 4 minutes                                           |
   | Most actions in one step                  | 4                                                   |
   | Most feed lines in a trace                | 500                                                 |
   | Most committed items in a trace           | 2,000 (what the screen was measured for)            |
@@ -782,6 +818,7 @@ and trace records make possible.
   | Retries on a provider error or timeout    | 2                                                   |
   | Corrections of unusable output            | 2                                                   |
   | Quiet-stream interval                     | 15 seconds                                          |
+  | Provider reasoning, for all models        | off                                                 |
   | Light source                              | range 6 cells, white, full intensity                |
   | Portal                                    | closed                                              |
   | Phases, in order                          | Reading the map; Tracing walls; Placing portals; Placing light sources; Checking the result |
@@ -789,15 +826,19 @@ and trace records make possible.
 - **Feed size**: with these defaults a step produces at most 6 feed lines (one reasoning line,
   one note, four actions), so a trace produces at most 60 × 6 = 360, below the 500 the screen
   was measured for. A normal trace is expected to take 15 to 40 steps and produce 30 to 200
-  feed lines. Every model call counts as a step, including one made to correct unusable
+  feed lines. Whether a trace of that length fits in the 4 minutes of the default
+  time limit is not known before the first real traces; both values are placeholders. Every
+  model call counts as a step, including one made to correct unusable
   output. A retry after a provider error produces no feed line.
 - **Phases describe, they do not restrict**: the phase is the stage of the pass the model is
   in. The model may still commit an item of another kind when it finds one late, for example
   a missed wall while placing portals. How the move from one phase to the next is decided is
   left to the plan, within FR-033 to FR-035.
-- **Reasoning differs by provider**: some models return a summary of their reasoning, some
-  return none. The feed shows what there is. The model's own notes are asked of every model,
-  so every trace has reasoning lines.
+- **Reasoning differs by provider**: provider reasoning is off by default (FR-085). When it is
+  turned on, some models return a summary of their reasoning and some return none; the feed
+  shows what there is. A model that reasons whether asked or not still does so and is billed
+  for it; the setting only governs what the backend requests. The model's own notes are asked
+  of every model, so every trace has reasoning lines.
 - **"Portal" in the model's own words**: the backend's texts always say "portal" (FR-032). The
   model is instructed to do the same in its notes. A note is not rewritten, so a note that
   describes a door drawn on the map may contain the word.
@@ -849,7 +890,9 @@ and trace records make possible.
   description, and are stated here as constraints, not as design.
 - **Dependencies**: the toolbox of Feature 1 (tool contract 0.1.0 and its store layout); the
   screen, the workspace contract 1.0.0, its contract tests and the stand-in of Feature 2; the
-  shared configuration file; an API key of at least one provider for real use.
+  shared configuration file; an API key of at least one provider for real use; and, to make
+  the recorded traces of FR-079 and to verify the model identifiers (FR-062), an API key of
+  each of the three providers, which the project owner has confirmed.
 - **Out of scope**: splitting the map into areas; several agents; a verification agent; a
   model per role; scoring against reference maps; editing geometry by hand; grid offsets;
   rejoining a trace's stream; showing a light source's range on the screen; saved jobs; user
