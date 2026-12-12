@@ -418,13 +418,14 @@ async def test_an_answer_without_requests_ends_or_is_cut_short(status: str, stop
     assert turn.continuation == [TEXT]
 
 
-async def test_a_request_cut_short_by_the_output_limit_is_left_out_of_both() -> None:
-    """The last step of an answer that reached the limit is the one that was being written."""
+async def test_the_requests_of_an_answer_cut_short_are_whole_and_all_are_kept() -> None:
+    """Seen live (2026-12-12): the provider leaves the request that was being written out of
+    a cut-short answer itself, so the last request it gives is a whole one."""
     turn, _ = await call([interaction(TEXT, LOOK, CROP, status="incomplete")])
 
     assert turn.stop == "truncated"
-    assert [r.id for r in turn.tool_requests] == ["call_1"]
-    assert turn.continuation == [TEXT, LOOK]
+    assert [r.id for r in turn.tool_requests] == ["call_1", "call_2"]
+    assert turn.continuation == [TEXT, LOOK, CROP]
 
 
 async def test_an_answer_cut_short_keeps_its_complete_requests_to_be_answered() -> None:

@@ -23,9 +23,10 @@ result is a ``function_result`` step with the request's id and name, pictures be
 the visible text; ``thought`` steps hold the summary when one was asked for. The usage counts
 cached tokens inside its input total and thought tokens beside its output total: the first are
 subtracted, the second added, since thoughts are billed as output. When the answer was cut
-short (status ``incomplete``, or ``requires_continuation``), its last step is the one that was
-being written: if that is a request, it is left out of the requests and of the continuation
-alike (read only: no cut-short answer has been seen).
+short (status ``incomplete``; ``requires_continuation`` is read only), the provider leaves
+the request that was being written out by itself: the requests the answer holds are whole,
+and all of them are kept, with the rest of the answer, a thought without a signature
+included.
 
 **Never tried again, never continued.** The SDK tries a failed call five times and sends a
 cut-short one again with a continuation token, both by default. Both are turned off: retries
@@ -199,9 +200,6 @@ def _turn(body: object, *, reasoning_asked: bool) -> ModelTurn:
     if not cut_short and status not in _ANSWERED:
         raise _Unreadable("status")
     used = _usage(cast(Mapping[str, Any], usage))
-
-    if cut_short and steps and steps[-1].get("type") == "function_call":
-        steps = steps[:-1]
 
     requests: list[ToolRequest] = []
     texts: list[str] = []
