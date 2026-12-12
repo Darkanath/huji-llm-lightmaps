@@ -124,13 +124,13 @@ class FakeToolbox:
                 raise
             finally:
                 self.in_flight -= 1
-        if faults:
-            return ToolFailed("invalid_input", None, faults[0], None, None)
         if self._answers[tool]:
             answer = self._answers[tool].pop(0)
             if isinstance(answer, ToolboxError):
                 raise answer
             return answer
+        if faults:
+            return ToolFailed("invalid_input", None, faults[0], None, None)
         try:
             return ToolSucceeded(getattr(self, f"_{tool}")(given))
         except _Refused as refused:

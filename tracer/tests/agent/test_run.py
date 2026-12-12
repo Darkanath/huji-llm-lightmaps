@@ -46,7 +46,7 @@ from tracer.toolbox import ToolSucceeded
 from tracer.trace.calls import CANCELLED, CAPPED, COMPLETED, READER_WENT_AWAY, failed
 from tracer.trace.cost import contract_amount, price
 from tracer.trace.reasons import Cause
-from tracer.trace.run import StreamAlreadyOpened, TraceRun
+from tracer.trace.run import StreamAlreadyOpened, TraceRun, _raised_at  # pyright: ignore[reportPrivateUsage]
 
 ENDINGS = {"completed", "cancelled", "failed", "capped"}
 
@@ -472,6 +472,8 @@ async def test_an_unexpected_error_ends_the_trace_as_failed_and_says_nothing_of_
     assert "secret detail" not in event.model_dump_json()
     assert kit.run.ending == failed(Cause.UNEXPECTED)
     assert any("RuntimeError" in record.getMessage() for record in caplog.records)
+    # Nor in the log: an error nobody foresaw may quote anything, a key included (FR-045).
+    assert "secret detail" not in caplog.text
     assert len(kit.records) == 1
 
 
@@ -496,3 +498,20 @@ async def test_what_was_committed_is_kept_whatever_the_ending(tmp_path: Path) ->
     assert_one_ending(kit, "failed")
     assert kit.of(Failed)[0].reason == "The model's output could not be used."
     assert [item.id for item in kit.run.committed.items] == ["w1"]
+
+
+def test_where_an_error_was_raised_is_its_frames_without_its_message() -> None:
+    def raises() -> None:
+        raise RuntimeError("the secret detail of the error")
+
+    with pytest.raises(RuntimeError) as caught:
+        raises()
+    where = _raised_at(caught.value)
+
+    assert "secret detail" not in where
+    assert where.endswith("in raises") and "test_run.py:" in where
+    assert " > " in where  # this test's own frame, then the function's
+
+
+def test_an_error_that_was_never_raised_has_no_place() -> None:
+    assert _raised_at(RuntimeError("never raised")) == "an unknown place"

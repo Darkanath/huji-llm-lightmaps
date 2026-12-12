@@ -32,8 +32,10 @@ and are read by the export.
 import asyncio
 import io
 import logging
+import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal, NoReturn
 
 from PIL import Image
@@ -81,6 +83,16 @@ def _first_view(working_image: bytes, grid: HeldGrid, max_px: int) -> UserEntry:
     out = io.BytesIO()
     view.image.save(out, format="PNG")
     return UserEntry(text=view.text, images=(Picture("image/png", out.getvalue()),))
+
+
+def _raised_at(error: BaseException) -> str:
+    """Where ``error`` was raised: the frames of its traceback, outermost first, each as
+    ``file:line in function``. Frames only: neither the error's message nor a line of source
+    is in it, and an error it was raised from is not followed."""
+    frames = traceback.extract_tb(error.__traceback__)
+    if not frames:
+        return "an unknown place"
+    return " > ".join(f"{Path(f.filename).name}:{f.lineno} in {f.name}" for f in frames)
 
 
 class TraceRun:
@@ -272,13 +284,14 @@ class TraceRun:
                 self._finish()
                 raise
         except Exception as error:
-            # The kind of the error and where it was raised are logged; nothing of it goes
-            # into an event, an answer or the record.
+            # The kind of the error and where it was raised are logged, and not its message:
+            # an error nobody foresaw may quote anything, a key included (FR-045). Nothing
+            # of it goes into an event, an answer or the record.
             log.error(
-                "trace %s stopped by an unexpected error: %s",
+                "trace %s stopped by an unexpected error: %s, raised at %s",
                 self.trace_id,
                 type(error).__name__,
-                exc_info=True,
+                _raised_at(error),
             )
             self._decide(failed(Cause.UNEXPECTED))
         else:

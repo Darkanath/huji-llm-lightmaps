@@ -10,7 +10,7 @@ turns altered there (``Timed``, a ``ProviderFailure``, a turn cut short).
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,7 +34,8 @@ from tests.replay.service import (
     settings_for,
 )
 from tests.replay.toolbox import FakeToolbox
-from tracer.adapters.base import AssistantEntry, ModelRequest
+from tracer.adapters.base import AssistantEntry, ModelAdapter, ModelRequest
+from tracer.adapters.registry import AdapterEntry
 from tracer.api.app import create_app, session_of
 from tracer.clock import Clock, RealClock
 from tracer.config import Settings
@@ -106,12 +107,20 @@ async def replayed(
     recording: Recording,
     *,
     script: Script | None = None,
+    build: Callable[[str], ModelAdapter] | None = None,
     **changes: object,
 ) -> AsyncGenerator[Replayed]:
     """The service playing ``script`` (the recording's turns when left out), with ``changes``
-    to the committed ``[tracer]`` settings."""
+    to the committed ``[tracer]`` settings. ``build`` puts another adapter in the replay
+    adapter's place, made from the key as the registry's entry makes it: a real adapter
+    pointed at a local fake of its provider. ``Replayed.adapter`` then plays nothing."""
     clock: Clock = RealClock() if real_toolbox is not None else HandClock()
     entries, adapter = replay_entries(recording.turns if script is None else script, clock)
+    if build is not None:
+        entries = {
+            name: AdapterEntry(efforts=entry.efforts, build=build)
+            for name, entry in entries.items()
+        }
     settings = settings_for(tmp_path, entries, prompts_dir=None, **changes)
     toolbox: Toolbox
     if real_toolbox is not None:
@@ -264,11 +273,18 @@ def model_toolbox_calls(served: Replayed) -> int:
 
 
 async def read_to_end(
-    served: Replayed, stream: Stream, *, tick: float = 0.1, at_most: float = 60.0
+    served: Replayed,
+    stream: Stream,
+    *,
+    tick: float = 0.1,
+    at_most: float = 60.0,
+    breath: float = 0.001,
 ) -> tuple[list[dict[str, Any]], float, float]:
     """Read the stream to its end, moving the hand clock on by ``tick`` whenever the trace
     waits: the events, and the time that passed on the injected clock and in real time. The
-    test fails when ``at_most`` seconds pass on the clock without an ending."""
+    test fails when ``at_most`` seconds pass on the clock without an ending. ``breath`` is
+    the real time left between two moves of the clock, for a trace that also waits on
+    something real (a local server)."""
     clock = hand(served)
     clock_from, real_from = clock.now(), time.perf_counter()
     rest = asyncio.ensure_future(stream.rest())
@@ -278,7 +294,7 @@ async def read_to_end(
             break
         assert clock.now() - clock_from < at_most, "the trace did not end in time on the clock"
         clock.advance(tick)
-        await asyncio.sleep(0.001)
+        await asyncio.sleep(breath)
     return await rest, clock.now() - clock_from, time.perf_counter() - real_from
 
 
