@@ -766,7 +766,7 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **SC-009**: During a recorded trace with a model call that lasts 120 seconds, the screen
   shows the trace as running throughout and never shows "connection lost".
 - **SC-010**: No trace produces more than 500 feed lines under the shipped configuration, by
-  construction: the largest possible is 360 (see Assumptions).
+  construction: the largest possible is 480 (see Assumptions).
 - **SC-011**: For every recorded trace, the reported cost is an estimate made from the token
   counts the provider reported and the configured list prices, and nothing else.
 - **SC-012**: For every trace that ended, however it ended, exactly one record is on disk, and
@@ -812,7 +812,7 @@ and trace records make possible.
   | Setting                                   | Suggested default                                   |
   |-------------------------------------------|-----------------------------------------------------|
   | Budget cap per trace                      | 1.00, in USD                                        |
-  | Step limit                                | 60 steps                                            |
+  | Step limit                                | 80 steps                                            |
   | Longest total time of a trace             | 10 minutes                                          |
   | Most actions in one step                  | 4                                                   |
   | Most feed lines in a trace                | 500                                                 |
@@ -829,7 +829,7 @@ and trace records make possible.
   | Phases, in order                          | Reading the map; Tracing walls; Placing portals; Placing light sources; Checking the result |
 
 - **Feed size**: with these defaults a step produces at most 6 feed lines (one reasoning line,
-  one note, four actions), so a trace produces at most 60 × 6 = 360, below the 500 the screen
+  one note, four actions), so a trace produces at most 80 × 6 = 480, below the 500 the screen
   was measured for. How many steps a normal trace takes, and whether it fits in the 10 minutes
   of the default time limit, is not known before the first real traces; both values are
   placeholders. Every

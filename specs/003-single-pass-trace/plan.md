@@ -46,8 +46,8 @@ stream; a committed item is on the stream in the same step it was committed
 no code imported from `standin/` or `toolbox/`; the whole suite offline, with no key and at
 no cost; keys from environment variables only
 
-**Scale/Scope**: one user, one map, one trace at a time; at most 60 steps, 4 actions a
-step, 2,000 committed items and 360 feed lines a trace with the placeholder settings
+**Scale/Scope**: one user, one map, one trace at a time; at most 80 steps, 4 actions a
+step, 2,000 committed items and 480 feed lines a trace with the placeholder settings
 
 ## Constitution Check
 
@@ -456,7 +456,7 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 
 | Risk | What limits it |
 |------|----------------|
-| A real trace does not fit in 10 minutes, 60 steps or the cap | Step 2 measures before anything else is built; all three are settings |
+| A real trace does not fit in 10 minutes, 80 steps or the cap | Step 2 measures before anything else is built; all three are settings |
 | A model places geometry poorly | Out of this feature's criteria (the evaluation feature measures it); step 2's Roll20 check shows whether the result is usable at all |
 | A provider changes a model or an SDK | Versions pinned; identifiers and prices are configuration; the live check names what broke |
 | The history grows until a request is refused or costly | The step limit, the image size setting, prompt caching. The cost shown is an estimate and does not model a provider's higher price for a very long prompt |

@@ -26,7 +26,7 @@ name. The store is mounted at `/data` in this service, as in the toolbox (`STORE
 |---------|------|-------------|------|
 | `budget_cap` | decimal as text, above 0 | `"1.00"` | FR-046 |
 | `currency` | three capital letters | `"USD"` | FR-066 |
-| `step_limit` | whole number, at least 1 | `60` | FR-044 |
+| `step_limit` | whole number, at least 1 | `80` | FR-044 |
 | `max_trace_seconds` | number, above 0 | `600` | FR-086 |
 | `max_actions_per_step` | whole number, at least 1 | `4` | FR-047 |
 | `max_committed_items` | whole number, at least 1 | `2000` | FR-044 |
@@ -98,7 +98,7 @@ The service refuses to start, naming the setting, when:
 - `phases` is empty, a phase has no name, or its prompt file does not exist; `system.md`
   does not exist;
 - `step_limit * (2 + max_actions_per_step) > max_feed_lines` (FR-047). With the placeholders
-  this is 60 × 6 = 360 against 500;
+  this is 80 × 6 = 480 against 500;
 - `currency` is not three capital letters;
 - `records_dir` is not a folder that can be written.
 

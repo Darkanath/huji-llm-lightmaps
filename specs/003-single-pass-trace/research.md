@@ -304,7 +304,7 @@ Read in each provider's documentation.
 - The model works in grid cells throughout. Regions it names are in cells and are converted
   to pixels by this service (a multiplication by the whole-pixel cell size), so no position
   ever depends on the pixels of a reduced picture.
-- A trace of 60 steps with up to 4 actions a step can put over 20 images in a request,
+- A trace of 80 steps with up to 4 actions a step can put over 20 images in a request,
   which is why the setting is chosen under Anthropic's stricter limit. The exact value of
   that limit is stated only in the error message; it is to be read in step 2.
 

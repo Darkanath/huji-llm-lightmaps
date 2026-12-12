@@ -398,6 +398,11 @@ def test_the_committed_file_loads_and_agrees_with_the_workspace(
     assert settings.max_trace_seconds == 600, "ten minutes (FR-086)"
     assert settings.provider_retry_pause_seconds == 5
     assert len(settings.phases) == 5
+    assert settings.step_limit == 80
+    assert settings.max_actions_per_step == 4
+    # The startup rule (FR-047): a step is at most a reasoning line, a note and its actions.
+    most_feed_lines = settings.step_limit * (2 + settings.max_actions_per_step)
+    assert most_feed_lines == 480 and most_feed_lines <= settings.max_feed_lines == 500
 
 
 # The file itself

@@ -135,14 +135,14 @@ duration_seconds = 30
 budget_cap = "1.00"
 currency = "USD"
 # The most model calls in a trace, and the most seconds from the moment the agent starts.
-step_limit = 60
+step_limit = 80
 max_trace_seconds = 600
 # The most actions carried out from one answer; the rest are answered as not carried out.
 max_actions_per_step = 4
 # The most items a trace may commit.
 max_committed_items = 2000
 # The most feed lines a trace may produce. step_limit * (2 + max_actions_per_step) must not
-# exceed it: with these values 60 * 6 = 360 against 500.
+# exceed it: with these values 80 * 6 = 480 against 500.
 max_feed_lines = 500
 # The longest note and the longest provider reasoning line, in characters.
 max_note_chars = 200
