@@ -8,9 +8,10 @@ a toolbox call made to fail. Every failure ends the trace as ``failed`` with the
 
 **Nothing of the provider's text or the key** reaches an event, a response, a log or the
 record (FR-045). The replay adapter cannot test that by itself, since a ``ProviderFailure``
-holds no text at all. So the last tests of this file put the **real Anthropic adapter** in
-its place, pointed at the local fake provider, which answers with errors that quote the key
-and with words of its own; and another makes an unexpected error whose message holds both.
+holds no text at all. So the last tests of this file put a **real adapter** in its place
+(the Anthropic one, then the Google one), pointed at the local fake provider, which answers
+with errors that quote the key and with words of its own; and another makes an unexpected
+error whose message holds both.
 """
 
 import json
@@ -42,6 +43,7 @@ from tests.replay.recorder import load
 from tests.replay.service import API, FAKE_KEY
 from tracer.adapters.anthropic import AnthropicAdapter
 from tracer.adapters.base import ModelRequest, ModelTurn, ProviderFailure
+from tracer.adapters.google import GoogleAdapter
 from tracer.toolbox import InvalidToolboxReply, ToolboxError, ToolboxTimedOut, ToolboxUnreachable
 
 RECORDING = load(ANTHROPIC)
@@ -443,6 +445,119 @@ async def test_through_the_real_anthropic_adapter_nothing_the_provider_says_is_p
             await until(lambda: len(provider.requests) >= 1)
             # The adapter's calls take real time: the clock is moved slowly beside them,
             # far enough for the pauses between tries and well short of the time limit.
+            events, _, _ = await read_to_end(served, stream, tick=0.2, at_most=400.0, breath=0.01)
+        export = await served.http.get(f"{API}/maps/{map_id}/export")
+        again = await served.http.post(f"{API}/traces/{started['trace_id']}/cancel")
+
+        ending = failed_as(events, expected)
+        assert ending["counts"] == KEPT
+        assert len(provider.requests) == STEP + calls
+        # The key did reach the provider, and the provider's words did come back.
+        assert FAKE_KEY in str(provider.requests[-1].headers)
+        assert export.status_code == 200
+        nothing_secret(served, caplog, events, [export, again])
+
+
+# --- the same through the real Google adapter (task T041) --------------------------------------
+
+
+def as_interaction(answered: ModelTurn) -> Reply:
+    """A recorded turn as the provider's Interactions API sends it."""
+    steps = [
+        {"type": "function_call", "id": r.id, "name": r.name, "arguments": r.arguments}
+        for r in answered.tool_requests
+    ]
+    usage = answered.usage
+    return Reply(
+        200,
+        {
+            "id": "",
+            "object": "interaction",
+            "status": "requires_action",
+            "model": RECORDING.provider_model,
+            "steps": steps,
+            "usage": {
+                "total_input_tokens": usage.input_tokens + usage.cached_input_tokens,
+                "total_cached_tokens": usage.cached_input_tokens,
+                "total_output_tokens": usage.output_tokens,
+                "total_thought_tokens": 0,
+            },
+        },
+    )
+
+
+def interactions_error(status: int, code: str) -> Reply:
+    """An error of the Interactions API whose message quotes the key."""
+    return Reply(status, {"error": {"message": QUOTING, "code": code}})
+
+
+KEY_INVALID = Reply(
+    400,
+    json.dumps(
+        [
+            {
+                "error": {
+                    "code": 400,
+                    "message": QUOTING,
+                    "status": "INVALID_ARGUMENT",
+                    "details": [{"reason": "API_KEY_INVALID", "domain": "googleapis.com"}],
+                }
+            }
+        ]
+    ),
+)
+"""How that provider answers a key it does not accept: a 400, in a list."""
+
+FAILED_INTERACTION = Reply(
+    200,
+    {
+        "id": "",
+        "object": "interaction",
+        "status": "failed",
+        "steps": [{"type": "model_output", "content": [{"type": "text", "text": QUOTING}]}],
+        "errors": [{"code": "some-code", "message": QUOTING}],
+        "usage": {"total_input_tokens": 10, "total_output_tokens": 5},
+    },
+)
+
+
+@pytest.mark.parametrize(
+    ("replies", "expected", "calls"),
+    [
+        ([KEY_INVALID], KEY_NOT_ACCEPTED, 1),
+        ([interactions_error(403, "permission_denied")], KEY_NOT_ACCEPTED, 1),
+        ([interactions_error(400, "invalid_request")], PROVIDER_ERROR, 1),
+        ([interactions_error(500, "internal")] * 3, PROVIDER_ERROR, 3),
+        ([interactions_error(503, "service_unavailable")] * 3, PROVIDER_ERROR, 3),
+        ([interactions_error(429, "too_many_requests")] * 3, PROVIDER_ERROR, 3),
+        ([FAILED_INTERACTION] * 3, PROVIDER_ERROR, 3),
+    ],
+    ids=["key invalid", "403", "400", "500", "503", "429", "failed interaction"],
+)
+async def test_through_the_real_google_adapter_nothing_the_provider_says_is_passed_on(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    replies: list[Reply],
+    expected: tuple[str, str],
+    calls: int,
+) -> None:
+    """As the test above, with the Google adapter in the provider's place. The calls counted
+    are the service's own tries: the SDK makes none of its own."""
+    caplog.set_level(logging.DEBUG)
+    recorded = [as_interaction(answered) for answered in TURNS[:STEP]]
+    async with (
+        FakeProvider([*recorded, *replies]) as provider,
+        replayed(
+            tmp_path,
+            None,
+            RECORDING,
+            build=lambda api_key: GoogleAdapter(api_key, base_url=provider.url),
+        ) as served,
+    ):
+        map_id = await served.map()
+        started = await served.start(map_id)
+        async with Stream(served.http, started["events_url"]) as stream:
+            await until(lambda: len(provider.requests) >= 1)
             events, _, _ = await read_to_end(served, stream, tick=0.2, at_most=400.0, breath=0.01)
         export = await served.http.get(f"{API}/maps/{map_id}/export")
         again = await served.http.post(f"{API}/traces/{started['trace_id']}/cancel")

@@ -50,6 +50,40 @@ prices in `config/lightmaps.toml`.
 | Claude Sonnet 5.5 | 2.00 USD | 10.00 USD |
 | Claude Opus 5.5 | 4.00 USD | 20.00 USD |
 
-## OpenAI and Google: not checked yet
+## Google: the adapter's first live call, 2026-12-12; the identifier check has not run
 
-No key was set. Their check is task T042.
+The key in `.env` is of the **free tier**. On it:
+
+| Configured model | Identifier | In the provider's list | Called | Outcome |
+|------------------|------------|------------------------|--------|---------|
+| `gemini-hydrogen` | `gemini-4-hydrogen` | yes | yes, by a small script, not by the adapter | Shown a picture, it called the one tool offered; with the model's steps resent and a picture in the tool's result it called it again, rightly |
+| `gemini-neon` | `gemini-4-neon` | yes | no | 429: "limit: 0 input tokens per minute on Free Tier" |
+
+The check of `tests/live/test_identifiers.py` has **not** run for either: the free tier
+allows `gemini-4-hydrogen` 20 requests a day, and the small calls used them. It needs a key
+of the paid tier. What the small calls showed is in research R4, "Google, as run".
+
+- `gemini-4-hydrogen` rejects the thinking level `minimal`; `low` and `medium` were accepted.
+- The pricing page says of the free tier that what is sent is used to improve the
+  provider's products. Only two drawn squares were sent; no map was.
+
+## OpenAI: nothing could be called, 2026-12-12
+
+The key is accepted and `gpt-6-luna`, `gpt-6.1-terra` and `gpt-6.2-sol` are in the provider's
+list of models, but every call that generates is answered 429, `insufficient_quota`: the
+account has no credit. The list also holds `gpt-6.3-astra`, of another family; no newer Sol,
+Terra or Luna is listed.
+
+## Prices of the five, read 2026-12-12
+
+Input and output, per million tokens, standard tier; they are the prices in
+`config/lightmaps.toml`. OpenAI: <https://developers.openai.com/api/docs/pricing>, prompts up
+to 272,000 tokens. Google: <https://aistudio.google.com/docs/pricing>, paid tier.
+
+| Model | Input | Output |
+|-------|-------|--------|
+| `gpt-6-luna` | 0.10 USD | 0.50 USD |
+| `gpt-6.1-terra` | 1.00 USD | 5.00 USD |
+| `gpt-6.2-sol` | 2.00 USD | 10.00 USD |
+| `gemini-4-hydrogen` | 1.50 USD | 7.50 USD |
+| `gemini-4-neon` | 3.00 USD | 15.00 USD |

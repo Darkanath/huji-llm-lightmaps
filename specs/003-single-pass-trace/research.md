@@ -90,6 +90,15 @@ abandoned call is the provider's matter (spec, Edge Cases).
 Each client is built with `max_retries=0`: the number of retries is a setting of this
 service, counted in one place, not three.
 
+**Corrected at T041 (2026-12-12)**: the google-genai client has no `max_retries`. Its
+Interactions calls are tried five times by default, with backoff
+(`http_options.retry_options`; `_RETRY_ATTEMPTS = 5`), and a 429 that could never pass was
+seen as a call that hung for minutes. The adapter builds its client with
+`HttpRetryOptions(attempts=1)`. The same call also continues a cut-short answer by itself
+with further requests (`automatic_continuation`, on by default); the adapter turns that off,
+so that one call is one request, and with it off the `timeout=` of the table above is the
+whole call's.
+
 ## R4. The three providers
 
 Read in each provider's documentation and checked against the installed SDK's types.
@@ -135,7 +144,7 @@ USD per million tokens, standard tier.
 | Tool result, with images | `tool_result` block; `content` takes text and image blocks; `is_error` | `function_call_output`; `output` takes text and `input_image` items (SDK type confirmed) | `function_result`; `result` takes text and image blocks (PNG, JPEG, WebP) |
 | Forcing a tool call | Not possible on Opus 5.5 and Sonnet 5.5 (`tool_choice` `any`/`tool` is a 400) | Not used | `tool_choice` modes exist; not used |
 | Usage | `usage.input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens` | `usage.input_tokens`, `input_tokens_details.cached_tokens`, `output_tokens` (reasoning included) | `usage` totals, with thought tokens counted and billed as output |
-| Refusal | `stop_reason == "refusal"`, HTTP 200 | an error or an incomplete response with a content-filter reason | a safety finish reason |
+| Refusal | `stop_reason == "refusal"`, HTTP 200 | an error or an incomplete response with a content-filter reason | not known: the Interactions types have no finish reason (see "Google, as run") |
 | What must go back unchanged next turn | the assistant content, thinking blocks included | the output items, reasoning items included (they carry `encrypted_content` by default) | every model step, `thought` steps included |
 
 **The conversation is append-only, for all three.** Anthropic's current models check that
@@ -151,6 +160,40 @@ reasoning items and thought steps to be resent exactly as received. So:
 - Nothing is ever removed from the history, images included. The step limit and the image
   size (R7) bound its growth; prompt caching (automatic on OpenAI, `cache_control` at the
   top level on Anthropic) makes resending it cheap, which is why cached tokens are priced.
+
+**Google, as run** (T041, 2026-12-12, `gemini-4-hydrogen`; before this the column above was
+read, not run). The call, the image block, the tool definition, the tool request, images in
+a function result and resending every model step are as the table says. What the table did
+not say, or said wrongly:
+
+- *Usage*: `total_input_tokens` (the prompt, its cached part included),
+  `total_cached_tokens`, `total_output_tokens` **without** the thoughts, and
+  `total_thought_tokens` beside it; `total_tokens` is their sum. The adapter gives input less
+  cached, cached, and output plus thoughts. No cached token was reported in the calls made,
+  so "cached is inside input" is read from the SDK's field descriptions, not seen.
+- *The answer's status*: `requires_action` when the model asked for a tool, `completed`
+  otherwise. A thought step carries a `signature`, and a `summary` only when
+  `thinking_summaries` is `auto`; left out, no summary comes.
+- *A tool result* is a step `function_result` with `call_id`, `name`, `result` (a list of
+  image and text blocks) and `is_error`.
+- *A key that is not accepted* is answered 400, not 401, with a body that is a list and
+  whose details give the reason `API_KEY_INVALID`. An unknown model is a 404.
+- *Refusal*: the Interactions types hold no finish reason and no block reason, and none was
+  seen. The adapter classes nothing as refused; a declined request would end the trace as a
+  provider error (R15).
+- *Retries and continuation* are on by default in the SDK and are turned off (R3).
+- *Levels*: `gemini-4-hydrogen` rejects `minimal` (a 400). The registry still lists the
+  SDK's five levels; which a model takes is the provider's to say.
+- *The free tier*: `gemini-4-neon` is not offered on it (429, "limit: 0 input tokens per
+  minute"), and `gemini-4-hydrogen` is limited to 20 requests a day, fewer than two traces
+  need. Answers took 2 to 80 seconds for the same small request, and two of nine failed
+  (a 503 "high demand", a timeout).
+- `generate_content` still serves Gemini 4.
+
+**OpenAI, not run** (T040, 2026-12-12): the key is accepted and the three identifiers are in
+the provider's list of models, but every call that generates is answered 429,
+`insufficient_quota`: the account has no credit. Read in the installed SDK meanwhile: usage
+also has `input_tokens_details.cache_write_tokens`, which the table above does not name.
 
 **Not every Anthropic tool can be strict** (found at T032, 2026-12-12). With all thirteen
 tools strict the provider answers 400, "The compiled grammar is too large ... Simplify your
@@ -493,12 +536,14 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 
 | Open point | Closed by |
 |------------|-----------|
-| The eight model identifiers against the providers themselves (FR-062) | The three Claude identifiers settled at T032, 2026-12-12: all offered (`tracer/MODELS.md`). The other five: step 4 |
-| The input and output price of each model | The three Claude models confirmed against the pricing page at T032, 2026-12-12; the others at T042. Cached and cache-write prices are not checked further: the cost is an estimate |
-| Whether `generate_content` still serves Gemini 4; the plan uses the Interactions API, which the documentation uses throughout | Step 4 |
-| The exact shape of usage in an Interactions response | Step 4 |
+| The eight model identifiers against the providers themselves (FR-062) | The three Claude identifiers settled at T032, 2026-12-12: all offered (`tracer/MODELS.md`). The other five are in their providers' lists of models (2026-12-12), but the check itself has not run: T042 |
+| The input and output price of each model | The three Claude models confirmed against the pricing page at T032, 2026-12-12; the other five against their pricing pages on 2026-12-12 (`tracer/MODELS.md`). Cached and cache-write prices are not checked further: the cost is an estimate |
+| Whether `generate_content` still serves Gemini 4; the plan uses the Interactions API, which the documentation uses throughout | Settled at T041: it does. The adapter uses the Interactions API |
+| The exact shape of usage in an Interactions response | Settled at T041 (R4, "Google, as run"), except whether cached tokens are inside the input total: none was reported |
+| Google, not seen in any live call: a cut-short answer (taken to be status `incomplete`, its last step dropped when it is a request); a declined request (nothing is classed as refused); the thirteen real tool schemas, which use `$ref` (the live call used one small schema); several requests in one answer; any call of `gemini-4-neon` | The live identifier check and the first real trace, with a key of the paid tier (T042) |
+| OpenAI: nothing has been run; the adapter is not written | T040, when the account has credit |
 | The per-image limit of Anthropic's many-image requests | Settled at T032: none was met. 21 images of 2000 px, the configured size, are answered, and so were 101 images of 2600 px (R8, `tracer/MODELS.md`) |
-| Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Anthropic settled at T032: Haiku 5.5, Sonnet 5.5 and Opus 5.5 each gave the cells of a known feature of a sample map exactly (`tracer/MODELS.md`). OpenAI and Google: step 4 |
+| Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Anthropic settled at T032: Haiku 5.5, Sonnet 5.5 and Opus 5.5 each gave the cells of a known feature of a sample map exactly (`tracer/MODELS.md`). OpenAI and Google: T042 |
 | Whether `EventSourceResponse` sends keep-alive comments by itself | Settled at T024: yes, every 15 s of real time, for a route that yields; this service's route returns the response itself, so only its own comment lines are sent (R9) |
 | How long a real step takes, how many steps a real map needs, and what it costs | Step 2, reported before anything else is built |
 | Which of the stand-in's contract tests run, which are skipped, and whether any depends on the stand-in | Settled at T027: of 404 tests, 197 run and pass, 204 are skipped by the suite itself, and 3 depend on the stand-in's own data (its `success.json` cost, its sample file's bytes, its scenario's grid proposal) and are not applicable; `tracer/tests/contract/test_workspace_contract.py` holds the sorting |

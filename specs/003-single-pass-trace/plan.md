@@ -476,7 +476,7 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 | The history grows until a request is refused or costly | The step limit, the image size setting, prompt caching. The cost shown is an estimate and does not model a provider's higher price for a very long prompt |
 | The stand-in and the real backend are started together | They share one alias; the README and quickstart say to stop one first |
 | Most cancel tests of the stand-in's suite are skipped against another backend | This service has its own cancel, drop and pacing tests |
-| The Google adapter is built on the newer Interactions API, read but not run | Step 4 starts with one live call; the adapter is the only code that would change |
+| The Google adapter is built on the newer Interactions API | Run once at T041 with `gemini-4-hydrogen`; what no live call has shown yet is listed in research R15 |
 
 ## Differences from the planning prompt and the spec
 
