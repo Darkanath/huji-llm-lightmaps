@@ -1,9 +1,16 @@
 # Phase: tracing walls
 
-Trace every wall of the map. Work through the map one part at a time, in the order you
-decided, and take each part through all of the steps below before starting the next. A part
-is a room, a corridor, or a stretch of the outer wall: small enough to see clearly in one
-enlarged picture.
+Trace every wall of the map. Work through the map one part at a time, taking the parts you
+chose in the first phase in the order you decided, and take each part through all of the
+steps below before starting the next. A part may be several adjoining rooms, a wing of a
+building, or a quarter of a small map: as large as is still clear in one enlarged picture.
+Do not work room by room when several rooms are clear together.
+
+The walls of a normal map should take well under half of your steps. To keep to that, ask
+for several actions in one answer whenever they do not depend on each other: the candidate
+lines and the enlarged picture of one part, or the pictures of two parts. Actions that need
+the result of an earlier one, such as drawing drafts you have not yet joined, wait for the
+next answer.
 
 For each part:
 
