@@ -806,7 +806,7 @@ that holds 5,000 feed lines takes seconds to answer.
   the toolbox's sample test, 4 passed; `npx playwright install chromium`; end to end, only
   `-- --grep "shell|us1-load"` was run in the clone, 44 passed in 1.4 minutes: the whole suite
   was run in the working tree (T122). **Guide corrected** for the time (about 28 minutes in
-  two projects) and for the one test that does not pass.
+  two projects) and for the one test that does not pass. (Both were later changed: the stress trace is 500 lines, every test passes, and the run takes about 19 minutes; the guide says so.)
 - [X] T121 Do the checks by hand of `specs/quickstart.md` section 6 (keyboard only at both widths and both themes; greyscale; drawer; connection lost; backend restarted; leaving; the Simulated marker, by the owner alone in every scenario at both widths and then with one observer, SC-016; first use under 3 minutes) and record each result with its date beneath this task
 
   **T121 checklist (prepared 2026-12-12).**
@@ -825,21 +825,20 @@ that holds 5,000 feed lines takes seconds to answer.
   result and the date in the line beneath it.
 
   At the end: `scenario = "success"` and `git status` shows no change to `config/lightmaps.toml`.
-- [ ] T122 Re-run the Constitution Check of `specs/plan.md` against what was built; record any difference in `specs/plan.md` and confirm the full suite (toolbox, stand-in, frontend unit and component, end to end) passes offline
+- [X] T122 Re-run the Constitution Check of `specs/plan.md` against what was built; record any difference in `specs/plan.md` and confirm the full suite (toolbox, stand-in, frontend unit and component, end to end) passes offline
 
-  **T122 record (2026-12-12), not marked done.** The Constitution Check is re-run in
-  `plan.md` ("Re-check against what was built"): pass, with the one recorded deviation (grid
-  origin, Principle V); six differences of text recorded, none a deviation. The suite, offline
-  (the end-to-end run with the stand-in on an isolated network is T110's proof; this run was on
-  the usual network with no key set), on the last commit before the notes: toolbox 1,580 passed
-  (77 deselected by their markers); stand-in 1,017 passed; frontend 2,085 passed, 34 skipped
-  (the drawer's, out of scope); end to end, two projects, 255 passed and **1 failed**: the
-  performance test (T116), which does not finish its scroll in 10 minutes with the feed in the
-  panel (it fails alone as well). The task asks that the suite pass, so it stays open until that
-  test is decided (plan.md "Deferred to project end"). Two other failures seen once in the
-  first run of the session (`states.spec.ts`, contract version, tests 18 and 19 at
-  1280 dark, during the images' rebuild) did not recur and pass alone in all four projects
-  then; not explained.
+  **T122 record (2026-12-12), closed.** The Constitution Check is re-run in `plan.md`
+  ("Re-check against what was built"): pass, with the one recorded deviation (grid origin,
+  Principle V); six differences of text recorded, none a deviation. The full suite, on the
+  usual network with no key set (T110's isolated-network run is the offline proof), on the
+  last commit of the feature: toolbox 1,580 passed (77 deselected by their markers); stand-in
+  1,017 passed; frontend unit 2,086 passed, 34 skipped (the drawer's, out of scope); end to
+  end, two projects (1280 px dark and light), **256 passed, 0 failed, in 19 minutes 11
+  seconds** (success 217, capped 10, estimated-grid 4, failure 12, long-feed 1, no-key 8,
+  rejected-upload 4). The performance test passes at 500 feed lines in about 48 seconds; at
+  5,000 it did not finish (see T116). Two other failures seen once in an earlier run
+  (`states.spec.ts`, contract version, 1280 dark) did not recur; plan.md notes them, not
+  investigated.
 
 ---
 

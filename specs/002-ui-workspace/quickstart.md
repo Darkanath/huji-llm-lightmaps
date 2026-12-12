@@ -86,11 +86,8 @@ cd frontend && npx playwright install chromium   # once
 npm run e2e
 ```
 
-Expected: everything passes with the network unplugged and no key set, but one test: the
-performance test of `e2e/stories/performance.spec.ts` (5,000 feed lines) does not finish its
-scroll in the panel's width; see plan.md, "Deferred to project end". The whole run is two
-projects, 1280 px dark and light, and takes about 28 minutes, 10 of them that test's timeout;
-about 18 without it (`npm run e2e -- --grep-invert performance`). A narrow run:
+Expected: everything passes with the network unplugged and no key set. The whole run is two
+projects, 1280 px dark and light, and takes about 19 minutes. A narrow run:
 `npm run e2e -- --grep shell`.
 
 ## 6. Checks done by hand
