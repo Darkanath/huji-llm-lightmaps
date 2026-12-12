@@ -410,6 +410,13 @@ temporary store. `toolbox serve` listens on a fixed port, 8000, which a running 
 already holds, so the tests start its ASGI application with a three-line launcher run by the
 toolbox's interpreter. No toolbox code is imported by this service or its tests' process.
 
+**As built in T019**: the fixture `real_toolbox` in `tracer/tests/conftest.py` runs
+`uv run --offline --frozen --project toolbox python -c <launcher> <store> <port>` in a process
+group of its own, waits for the toolbox's `/health` route, and stops the group at the end of
+the test run. It is started once per run, by the first test that asks for it (about 1.5 s).
+A toolbox whose environment is missing fails the test with what the toolbox said and the
+advice to run `uv sync` there; it is not skipped, so the round trip cannot go unproven.
+
 ## R12. The trace record
 
 **Decision**: one JSON Lines file per trace, written once when the trace ends: a header
