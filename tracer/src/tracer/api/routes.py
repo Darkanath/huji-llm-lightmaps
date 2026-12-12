@@ -6,6 +6,7 @@ writes an image runs in a thread, so that a large map never holds up a trace's s
 """
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -18,6 +19,7 @@ from PIL import Image
 from pydantic import ConfigDict
 
 from tracer.adapters.base import ModelAdapter
+from tracer.agent.toolbox_actions import Supplied
 from tracer.api.problems import problem
 from tracer.api.stream import EventStream, sse_lines
 from tracer.clock import Clock
@@ -41,6 +43,14 @@ from tracer.contract.models import (
     TraceStarted,
 )
 from tracer.contract.models import Settings as ContractSettings
+from tracer.export import (
+    COMPLETENESS_HEADER,
+    ExportUnavailable,
+    NothingToExport,
+    build_export,
+    content_disposition,
+    export_file_name,
+)
 from tracer.fixed import API_PREFIX, CONTRACT_VERSION
 from tracer.maps.grid import GridRefusal, confirm_grid
 from tracer.maps.images import ImageRefused, check_image, crop_to_working_image
@@ -50,6 +60,8 @@ from tracer.store import Store
 from tracer.toolbox import Toolbox
 from tracer.trace.calls import CANCELLED, READER_WENT_AWAY
 from tracer.trace.run import StreamAlreadyOpened, TraceRun
+
+log = logging.getLogger("tracer.export")
 
 
 class Refused(Exception):
@@ -84,6 +96,7 @@ def add_routes(app: FastAPI, deps: Deps) -> None:
     _add_proposal_route(app, deps)
     _add_grid_routes(app, deps)
     _add_trace_routes(app, deps)
+    _add_export_route(app, deps)
 
 
 def _media_types(settings: Settings) -> dict[str, str]:
@@ -457,3 +470,43 @@ def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
         run = held_trace(trace_id)
         run.stop(CANCELLED)
         return CancelAccepted(trace_id=run.trace_id)
+
+
+# --- the export -------------------------------------------------------------------------------
+
+
+def _add_export_route(app: FastAPI, deps: Deps) -> None:
+    settings = deps.settings
+
+    # Built by the toolbox at each request from what the trace committed (FR-052); nothing of
+    # it is held here. Complete after a completed trace, partial after any other ending.
+    @app.get(f"{API_PREFIX}/maps/{{map_id}}/export", response_class=Response)
+    async def export_map(map_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        held = _held_map(deps, map_id)
+        if deps.session.trace_running:
+            raise Refused(problem("trace_running"))
+        run, grid = deps.session.trace, deps.session.grid
+        if run is None or grid is None:
+            raise Refused(problem("nothing_to_export"))
+        supplied = Supplied(
+            grid.working_image_id, grid.grid.cell_size_px, settings.light, settings.portal
+        )
+        try:
+            data = await build_export(deps.toolbox, deps.store, supplied, run.committed)
+        except NothingToExport:
+            raise Refused(problem("nothing_to_export")) from None
+        except ExportUnavailable as unavailable:
+            # Why is for the log; the answer is the contract's fixed sentence.
+            log.error("no export for trace %s: %s", run.trace_id, unavailable)
+            raise Refused(problem("export_unavailable")) from None
+        if deps.session.trace_with(run.trace_id) is None:  # Discarded while it was built.
+            raise Refused(problem("nothing_to_export"))
+        complete = run.ending is not None and run.ending.kind == "completed"
+        return Response(
+            data,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": content_disposition(export_file_name(held.file_name)),
+                COMPLETENESS_HEADER: "complete" if complete else "partial",
+            },
+        )
