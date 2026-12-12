@@ -9,9 +9,9 @@ a toolbox call made to fail. Every failure ends the trace as ``failed`` with the
 **Nothing of the provider's text or the key** reaches an event, a response, a log or the
 record (FR-045). The replay adapter cannot test that by itself, since a ``ProviderFailure``
 holds no text at all. So the last tests of this file put a **real adapter** in its place
-(the Anthropic one, then the Google one), pointed at the local fake provider, which answers
-with errors that quote the key and with words of its own; and another makes an unexpected
-error whose message holds both.
+(the Anthropic one, then the Google one, then the OpenAI one), pointed at the local fake
+provider, which answers with errors that quote the key and with words of its own; and another
+makes an unexpected error whose message holds both.
 """
 
 import json
@@ -44,6 +44,7 @@ from tests.replay.service import API, FAKE_KEY
 from tracer.adapters.anthropic import AnthropicAdapter
 from tracer.adapters.base import ModelRequest, ModelTurn, ProviderFailure
 from tracer.adapters.google import GoogleAdapter
+from tracer.adapters.openai import OpenAIAdapter
 from tracer.toolbox import InvalidToolboxReply, ToolboxError, ToolboxTimedOut, ToolboxUnreachable
 
 RECORDING = load(ANTHROPIC)
@@ -552,6 +553,147 @@ async def test_through_the_real_google_adapter_nothing_the_provider_says_is_pass
             None,
             RECORDING,
             build=lambda api_key: GoogleAdapter(api_key, base_url=provider.url),
+        ) as served,
+    ):
+        map_id = await served.map()
+        started = await served.start(map_id)
+        async with Stream(served.http, started["events_url"]) as stream:
+            await until(lambda: len(provider.requests) >= 1)
+            events, _, _ = await read_to_end(served, stream, tick=0.2, at_most=400.0, breath=0.01)
+        export = await served.http.get(f"{API}/maps/{map_id}/export")
+        again = await served.http.post(f"{API}/traces/{started['trace_id']}/cancel")
+
+        ending = failed_as(events, expected)
+        assert ending["counts"] == KEPT
+        assert len(provider.requests) == STEP + calls
+        # The key did reach the provider, and the provider's words did come back.
+        assert FAKE_KEY in str(provider.requests[-1].headers)
+        assert export.status_code == 200
+        nothing_secret(served, caplog, events, [export, again])
+
+
+# --- the same through the real OpenAI adapter (task T040) --------------------------------------
+
+
+def as_response(answered: ModelTurn) -> Reply:
+    """A recorded turn as the provider's Responses API sends it."""
+    items = [
+        {
+            "type": "function_call",
+            "id": f"fc_{r.id}",
+            "call_id": r.id,
+            "name": r.name,
+            "arguments": json.dumps(r.arguments),
+            "status": "completed",
+        }
+        for r in answered.tool_requests
+    ]
+    usage = answered.usage
+    return Reply(
+        200,
+        {
+            "id": "resp_1",
+            "object": "response",
+            "status": "completed",
+            "model": RECORDING.provider_model,
+            "output": items,
+            "usage": {
+                "input_tokens": usage.input_tokens + usage.cached_input_tokens,
+                "input_tokens_details": {"cached_tokens": usage.cached_input_tokens},
+                "output_tokens": usage.output_tokens,
+            },
+        },
+    )
+
+
+def responses_error(status: int, code: str, kind: str = "invalid_request_error") -> Reply:
+    """An error of the Responses API whose message quotes the key."""
+    return Reply(status, {"error": {"message": QUOTING, "type": kind, "code": code}})
+
+
+FAILED_RESPONSE = Reply(
+    200,
+    {
+        "id": "resp_1",
+        "object": "response",
+        "status": "failed",
+        "error": {"code": "server_error", "message": QUOTING},
+        "output": [
+            {
+                "type": "message",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": QUOTING}],
+            }
+        ],
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    },
+)
+
+DECLINED_ANSWER = Reply(
+    200,
+    {
+        "id": "resp_1",
+        "object": "response",
+        "status": "completed",
+        "output": [
+            {
+                "type": "message",
+                "role": "assistant",
+                "content": [{"type": "refusal", "refusal": QUOTING}],
+            }
+        ],
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    },
+)
+
+
+@pytest.mark.parametrize(
+    ("replies", "expected", "calls"),
+    [
+        ([responses_error(401, "invalid_api_key")], KEY_NOT_ACCEPTED, 1),
+        ([responses_error(403, "permission_denied")], KEY_NOT_ACCEPTED, 1),
+        ([responses_error(400, "unsupported_value")], PROVIDER_ERROR, 1),
+        (
+            [responses_error(429, "credit_balance_exhausted", "insufficient_quota")],
+            PROVIDER_ERROR,
+            1,
+        ),
+        ([responses_error(400, "content_policy_violation")], REFUSAL, 1),
+        ([DECLINED_ANSWER], REFUSAL, 1),
+        ([responses_error(500, "server_error")] * 3, PROVIDER_ERROR, 3),
+        ([responses_error(429, "rate_limit_exceeded")] * 3, PROVIDER_ERROR, 3),
+        ([FAILED_RESPONSE] * 3, PROVIDER_ERROR, 3),
+    ],
+    ids=[
+        "401",
+        "403",
+        "400",
+        "no credit",
+        "declined by policy",
+        "declined in the answer",
+        "500",
+        "429",
+        "failed response",
+    ],
+)
+async def test_through_the_real_openai_adapter_nothing_the_provider_says_is_passed_on(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    replies: list[Reply],
+    expected: tuple[str, str],
+    calls: int,
+) -> None:
+    """As the tests above, with the OpenAI adapter in the provider's place. The calls counted
+    are the service's own tries: the SDK makes none of its own."""
+    caplog.set_level(logging.DEBUG)
+    recorded = [as_response(answered) for answered in TURNS[:STEP]]
+    async with (
+        FakeProvider([*recorded, *replies]) as provider,
+        replayed(
+            tmp_path,
+            None,
+            RECORDING,
+            build=lambda api_key: OpenAIAdapter(api_key, base_url=provider.url),
         ) as served,
     ):
         map_id = await served.map()

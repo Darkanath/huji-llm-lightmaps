@@ -139,12 +139,12 @@ USD per million tokens, standard tier.
 |---|---|---|---|
 | Call | `messages.create` | `responses.create`, `store=False` | `interactions.create`, `store=False` |
 | Image in a user turn | `{"type": "image", "source": {"type": "base64", "media_type", "data"}}` | `{"type": "input_image", "image_url": "data:<type>;base64,<data>", "detail"}` | an image block with base64 `data` |
-| Tool definition | `name`, `description`, `input_schema`; `strict: true` on the five tools that write the result or end work (below) | `{"type": "function", "name", "description", "parameters", "strict": true}` | `{"type": "function", "name", "description", "parameters"}` |
+| Tool definition | `name`, `description`, `input_schema`; `strict: true` on the five tools that write the result or end work (below) | `{"type": "function", "name", "description", "parameters", "strict"}`; `strict` true on the same five tools (see "OpenAI, as run") | `{"type": "function", "name", "description", "parameters"}` |
 | Tool request in the answer | `tool_use` block: `id`, `name`, `input` | `function_call` output item: `call_id`, `name`, `arguments` (JSON text) | `function_call` step: `id`, `name`, `arguments` |
 | Tool result, with images | `tool_result` block; `content` takes text and image blocks; `is_error` | `function_call_output`; `output` takes text and `input_image` items (SDK type confirmed) | `function_result`; `result` takes text and image blocks (PNG, JPEG, WebP) |
 | Forcing a tool call | Not possible on Opus 5.5 and Sonnet 5.5 (`tool_choice` `any`/`tool` is a 400) | Not used | `tool_choice` modes exist; not used |
-| Usage | `usage.input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens` | `usage.input_tokens`, `input_tokens_details.cached_tokens`, `output_tokens` (reasoning included) | `usage` totals, with thought tokens counted and billed as output |
-| Refusal | `stop_reason == "refusal"`, HTTP 200 | an error or an incomplete response with a content-filter reason | not known: the Interactions types have no finish reason (see "Google, as run") |
+| Usage | `usage.input_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, `output_tokens` | `usage.input_tokens` (what was read from the cache and what was written to it included), `input_tokens_details.cached_tokens` and `.cache_write_tokens`, `output_tokens` (reasoning included) | `usage` totals, with thought tokens counted and billed as output |
+| Refusal | `stop_reason == "refusal"`, HTTP 200 | an incomplete response with the reason `content_filter`, a `refusal` part in the answer, or an error with the code `content_policy_violation`; none was seen | not known: the Interactions types have no finish reason (see "Google, as run") |
 | What must go back unchanged next turn | the assistant content, thinking blocks included | the output items, reasoning items included (they carry `encrypted_content` by default) | every model step, `thought` steps included |
 
 **The conversation is append-only, for all three.** Anthropic's current models check that
@@ -182,6 +182,13 @@ not say, or said wrongly:
   seen. The adapter classes nothing as refused; a declined request would end the trace as a
   provider error (R15).
 - *Retries and continuation* are on by default in the SDK and are turned off (R3).
+- *`gemini-4-neon`, with the thirteen real tool schemas* (T042, 2026-12-12, a key of the
+  paid tier): the schemas are accepted as defined, `$ref` included; three requests came in
+  one answer, each a step of its own, and three results with a picture each were read. A
+  cut-short answer has the status `incomplete` and a `continuation_token`; **the request
+  that was being written is not in it**, so its last request is a whole one. The adapter had
+  dropped that request and now keeps it. A thought cut short has an empty `signature` and is
+  accepted when sent back.
 - *Levels*: `gemini-4-hydrogen` rejects `minimal` (a 400). The registry still lists the
   SDK's five levels; which a model takes is the provider's to say.
 - *The free tier*: `gemini-4-neon` is not offered on it (429, "limit: 0 input tokens per
@@ -190,10 +197,36 @@ not say, or said wrongly:
   (a 503 "high demand", a timeout).
 - `generate_content` still serves Gemini 4.
 
-**OpenAI, not run** (T040, 2026-12-12): the key is accepted and the three identifiers are in
-the provider's list of models, but every call that generates is answered 429,
-`insufficient_quota`: the account has no credit. Read in the installed SDK meanwhile: usage
-also has `input_tokens_details.cache_write_tokens`, which the table above does not name.
+**OpenAI, as run** (T040, 2026-12-12, `gpt-6.2-sol`; before this the column above was read,
+not run). The call with `store=False`, the image part, the tool request (`call_id`, `name`,
+`arguments` as JSON text), pictures in a `function_call_output` and resending every output
+item are as the table says. What the table did not say, or said wrongly:
+
+- *Strict tools*: all thirteen as strict are a 400, `invalid_function_parameters`: "required
+  must include declared property". A strict schema must require every property, and the
+  tools have optional ones. The five tools that write the result or end work are accepted as
+  strict with their schemas as defined; the others are sent with `strict` false. With no
+  tool strict the thirteen schemas are accepted as they are.
+- *Usage*: `input_tokens` holds `cached_tokens` and `cache_write_tokens` both (3479 input,
+  of which 3304 read from the cache and 164 written to it). The adapter gives input less
+  both. The provider cached the tools and the prompt from the second call on, without being
+  asked.
+- *Reasoning*: with `store=False` a reasoning item comes with `encrypted_content` only when
+  `include: ["reasoning.encrypted_content"]` is sent; the adapter sends it. Its `summary` is
+  a list of `summary_text` parts, and is often empty even when `summary: "auto"` is asked.
+- *A cut-short answer* has the status `incomplete` and `incomplete_details.reason`
+  `max_output_tokens`; the request that was being written is its last item, with the status
+  `incomplete` and arguments that end mid-way. Left out, what stood before it (a reasoning
+  item included) is accepted on the next call. A request whose result is missing is a 400.
+- *Levels*: `gpt-6.2-sol` takes `low`, `medium`, `high`, `xhigh` and `max`; `none` and
+  `minimal` are a 400.
+- *Pictures*: with `detail: "high"` a picture of 2400 px counted 2963 tokens, with
+  `"original"` 5152; one of 1568 px counted 2197 with either. So `high` makes a picture of
+  the configured largest size (2000 px) smaller, and the adapter sends `original` (R8).
+- *Errors*: a wrong key is a 401, `invalid_api_key`; an unknown model a 404,
+  `model_not_found`; an account without credit a 429 whose type is `insufficient_quota`,
+  which the adapter classes as rejected, since waiting does not cure it.
+- *Refusal*: none was seen; the three shapes of the table are read from the SDK's types.
 
 **Not every Anthropic tool can be strict** (found at T032, 2026-12-12). With all thirteen
 tools strict the provider answers 400, "The compiled grammar is too large ... Simplify your
@@ -339,7 +372,7 @@ Read in each provider's documentation.
 | Provider | Largest image as sent | What it does with a larger one | Tokens |
 |----------|-----------------------|--------------------------------|--------|
 | Anthropic | 8000 by 8000 px, 10 MB base64; with more than 20 images in a request a stricter per-image limit applies, images of earlier turns counted | Reduces to 2576 px on the long edge and 4784 visual tokens | `ceil(w/28) * ceil(h/28)` |
-| OpenAI | 512 MB a request; an image above 30,000 patches is rejected | `detail: "high"` fits within 2048 by 2048 and 2,500 patches | `ceil(w/32) * ceil(h/32)` times 1.2 |
+| OpenAI | 512 MB a request; an image above 30,000 patches is rejected | `detail: "high"` fits within 2048 by 2048 and 2,500 patches; the adapter sends `"original"`, which was seen to keep a 2400 px picture whole (R4, "OpenAI, as run") | `ceil(w/32) * ceil(h/32)` times 1.2 |
 | Google | 20 MB for the whole inline request | Tiles of 768 px | 258 a tile |
 
 **Decision**:
@@ -540,8 +573,8 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 | The input and output price of each model | The three Claude models confirmed against the pricing page at T032, 2026-12-12; the other five against their pricing pages on 2026-12-12 (`tracer/MODELS.md`). Cached and cache-write prices are not checked further: the cost is an estimate |
 | Whether `generate_content` still serves Gemini 4; the plan uses the Interactions API, which the documentation uses throughout | Settled at T041: it does. The adapter uses the Interactions API |
 | The exact shape of usage in an Interactions response | Settled at T041 (R4, "Google, as run"), except whether cached tokens are inside the input total: none was reported |
-| Google, not seen in any live call: a cut-short answer (taken to be status `incomplete`, its last step dropped when it is a request); a declined request (nothing is classed as refused); the thirteen real tool schemas, which use `$ref` (the live call used one small schema); several requests in one answer; any call of `gemini-4-neon` | The live identifier check and the first real trace, with a key of the paid tier (T042) |
-| OpenAI: nothing has been run; the adapter is not written | T040, when the account has credit |
+| Google, not seen in any live call: a declined request (nothing is classed as refused); cached tokens reported (none was, in the small calls) | A real trace reports cached tokens if the provider caches (T042); a declined request stays open |
+| OpenAI, not seen in any live call: a declined request, in any of its three shapes | Stays open: the shapes are read from the SDK's types |
 | The per-image limit of Anthropic's many-image requests | Settled at T032: none was met. 21 images of 2000 px, the configured size, are answered, and so were 101 images of 2600 px (R8, `tracer/MODELS.md`) |
 | Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Anthropic settled at T032: Haiku 5.5, Sonnet 5.5 and Opus 5.5 each gave the cells of a known feature of a sample map exactly (`tracer/MODELS.md`). OpenAI and Google: T042 |
 | Whether `EventSourceResponse` sends keep-alive comments by itself | Settled at T024: yes, every 15 s of real time, for a route that yields; this service's route returns the response itself, so only its own comment lines are sent (R9) |
