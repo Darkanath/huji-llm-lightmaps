@@ -214,12 +214,13 @@ and are subject to Principle XII.
 - Compliance MUST be reviewed at each plan's Constitution Check and again before a feature is
   considered complete.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-12
+**Version**: 2.0.0 | **Ratified**: 2026-12-09 | **Last Amended**: 2026-12-12
 
-**Amendment 1.3.0 (2026-12-12)**: Principle XIII requires views to work at laptop width
-(1280 px and wider) and no longer names tablet widths. Reason: this is a single-user course
-project, run on one laptop; supporting and testing a second width costs time the project does
-not have and serves no user it has. The version is MINOR: a requirement of a principle is
-narrowed, so work that met the earlier text still meets this one, and nothing is removed or
-reversed. The scope applies to this feature and to all later ones; no feature adds checks,
-tests or validations for other widths.
+**Amendment 2.0.0 (2026-12-12)**: Principle XIII requires laptop width (1280 px and wider)
+and no longer names tablet widths. Reason: this is a single-user course project, run on one
+laptop; supporting and testing a second width costs time the project does not have and serves
+no user it has. The version is MAJOR, as the project owner decided: a requirement of a
+principle is redefined, and a feature planned under the earlier text (tablet width) is no
+longer bound by it. The scope applies to this feature and to all later ones; no feature adds
+checks, tests or validations for other widths. (It was first numbered 1.3.0, as a MINOR
+change; corrected the same day.)
