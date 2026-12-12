@@ -180,13 +180,15 @@ The graph's state, a `TypedDict`. Everything the graph routes on is here.
 | Field | Type | Changes |
 |-------|------|---------|
 | `phase_index` | whole number, from 0; -1 before the first phase is entered | `enter_phase` |
-| `phases_reported` | whole number | `enter_phase`, `finish` |
 | `step_count` | whole number; every call to the model is a step, a correction included (a retry of a failed call is not) | `call_model` |
 | `corrections_used` | whole number | `act`; back to 0 after a usable answer |
 | `conversation` | list of entries, append-only | every node |
 | `pending` | the last `ModelTurn`, or none | `call_model` sets, `act` clears |
 | `phase_ended` | true or false | `act` sets, `enter_phase` clears |
-| `finished` | true or false | `act` |
+| `finished` | true or false | `act`, in the last phase only: `finish` is refused in an earlier one |
+
+A phase is reported by `enter_phase` and by nothing else, so the phases reported are the
+phases entered: `phase_index + 1` of them.
 
 **Conversation entries**
 

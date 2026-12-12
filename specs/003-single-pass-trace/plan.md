@@ -241,9 +241,10 @@ through the one decision of `TraceRun`, where the first wins. A correction is th
   `call_model` as a correction, up to the configured number. Otherwise it carries out the
   actions in order, appends each result, and emits the feed lines and placed items.
 - The phases are those of the configuration, in order. "End the phase" moves to the next;
-  in the last phase it is refused with a hint to finish. "Finished" is accepted in any
-  phase and reports the phases not yet reached first, so a completed trace has reported
-  every phase (FR-035).
+  in the last phase it is refused with a hint to finish. "Finished" is accepted in the
+  last phase only (FR-031); in an earlier phase it is refused with a hint to end the phase
+  first, and the rest of the answer is carried out. A phase is reported only when it is
+  entered, so a completed trace has entered every phase (FR-035).
 - Phases describe and do not restrict: every action is offered in every phase.
 
 **Prompts** are files: `prompts/system.md`, fixed for the trace, and one file per phase,
@@ -410,7 +411,7 @@ between trace and download costs nothing.
 
 | Spec left open | Decided here |
 |----------------|--------------|
-| How the move from one phase to the next is decided (Assumptions) | By the model's `end_phase` action; `finish` reports phases not yet reached |
+| How the move from one phase to the next is decided (Assumptions) | By the model's `end_phase` action, one phase at a time; `finish` is accepted only in the last phase |
 | Where a note comes from | The required `note` of each action; the first among a step's toolbox actions and commits is shown, never that of `end_phase` or `finish` |
 | The stated subset of the toolbox (FR-023) | The eight tools above |
 | How a discounted kind of token is priced (Assumptions) | Four prices per model; a second set above a prompt-length threshold is not modelled (the cost is an estimate) |

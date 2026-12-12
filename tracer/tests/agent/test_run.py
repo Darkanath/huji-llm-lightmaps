@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from tests.replay.abandon import abandon
-from tests.replay.adapter import USAGE, Timed, ask, turn
+from tests.replay.adapter import USAGE, Timed, ask, to_last_phase, turn
 from tests.replay.kit import (
     COLUMNS,
     FOUND,
@@ -133,13 +133,13 @@ async def test_the_trace_runs_from_the_opening_of_its_stream_to_its_ending(
 
 async def test_a_stream_is_opened_once(tmp_path: Path) -> None:
     """FR-048: a trace cannot be joined again, also after it ended."""
-    kit = build_run(tmp_path, [turn(fin())])
+    kit = build_run(tmp_path, [*to_last_phase(4), turn(fin())])
     await play_run(kit)
 
     with pytest.raises(StreamAlreadyOpened):
         kit.run.open()
 
-    assert len(kit.adapter.requests) == 1
+    assert len(kit.adapter.requests) == len(kit.settings.phases)
     assert_one_ending(kit, "completed")
 
 
@@ -149,7 +149,7 @@ async def test_a_stream_is_opened_once(tmp_path: Path) -> None:
 async def test_a_finished_trace_ends_as_completed_with_what_the_contract_asks(
     tmp_path: Path,
 ) -> None:
-    script = [Timed(3.0, turn(wall("w1"), wall("w2"))), Timed(4.5, turn(fin()))]
+    script = [Timed(3.0, turn(wall("w1"), wall("w2"))), *to_last_phase(4), Timed(4.5, turn(fin()))]
     kit = build_run(tmp_path, script)
 
     await play_run(kit, tick=0.5)
@@ -158,12 +158,12 @@ async def test_a_finished_trace_ends_as_completed_with_what_the_contract_asks(
     (event,) = kit.of(Completed)
     assert event.counts == Counts(walls=2, portals=0, lights=0)
     assert event.elapsed_seconds == 7.5 == kit.run.elapsed_seconds
-    assert event.cost == contract_amount(2 * price(USAGE, kit.settings.models[0].prices), "USD")
+    assert event.cost == contract_amount(6 * price(USAGE, kit.settings.models[0].prices), "USD")
     assert event.model == ModelRef(id=kit.settings.models[0].id, name="The model's name")
     assert event.seq == len(kit.events) == kit.run.events.last_seq
     assert kit.run.ending == COMPLETED
     assert len(kit.of(PhaseStarted)) == len(kit.settings.phases) == kit.run.phases_reached
-    assert kit.run.steps == 2
+    assert kit.run.steps == 6
     assert (kit.run.started_at, kit.run.ended_at) == (0.0, 7.5)
     assert kit.run.started_wall is not None and kit.run.started_wall.tzinfo is not None
 
@@ -171,7 +171,9 @@ async def test_a_finished_trace_ends_as_completed_with_what_the_contract_asks(
 async def test_the_record_is_written_once_after_the_ending_event(tmp_path: Path) -> None:
     seen: list[tuple[str, bool]] = []
     kit = build_run(
-        tmp_path, [turn(fin())], record=lambda r: seen.append((r.state, r.events.closed))
+        tmp_path,
+        [*to_last_phase(4), turn(fin())],
+        record=lambda r: seen.append((r.state, r.events.closed)),
     )
 
     await play_run(kit)
@@ -183,7 +185,7 @@ async def test_a_record_that_cannot_be_written_changes_nothing_else(tmp_path: Pa
     def fails(run: TraceRun) -> None:
         raise OSError("no space left on device")
 
-    kit = build_run(tmp_path, [turn(fin())], record=fails)
+    kit = build_run(tmp_path, [*to_last_phase(4), turn(fin())], record=fails)
 
     await play_run(kit)
 
@@ -211,7 +213,7 @@ async def test_the_grid_is_measured_when_the_trace_starts_if_it_was_not_before(
     tmp_path: Path,
 ) -> None:
     """For the record: where the measured grid starts (FR-083). No model is asked."""
-    kit = build_run(tmp_path, [turn(fin())], measurement=None)
+    kit = build_run(tmp_path, [*to_last_phase(4), turn(fin())], measurement=None)
 
     await play_run(kit)
 
@@ -233,7 +235,9 @@ async def test_a_measurement_already_made_is_not_made_again(tmp_path: Path) -> N
 
 
 async def test_a_grid_that_cannot_be_measured_does_not_stop_the_trace(tmp_path: Path) -> None:
-    kit = build_run(tmp_path, [turn(fin())], measurement=GridMeasurement("unavailable"))
+    kit = build_run(
+        tmp_path, [*to_last_phase(4), turn(fin())], measurement=GridMeasurement("unavailable")
+    )
     kit.toolbox.answer_next("propose_grids", ToolSucceeded({"found": False, "proposals": []}))
 
     await play_run(kit)
@@ -309,7 +313,7 @@ async def test_the_first_stop_wins_and_later_ones_change_nothing(tmp_path: Path)
 
 
 async def test_a_stop_after_the_trace_completed_changes_nothing(tmp_path: Path) -> None:
-    kit = build_run(tmp_path, [turn(fin())])
+    kit = build_run(tmp_path, [*to_last_phase(4), turn(fin())])
     await play_run(kit)
 
     kit.run.stop(CANCELLED)

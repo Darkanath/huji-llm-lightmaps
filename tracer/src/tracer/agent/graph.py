@@ -18,10 +18,13 @@ START → enter_phase → call_model → act ─┬─→ call_model     (more t
 
 **How a phase ends.** ``end_phase`` moves to the next phase once the step's actions are
 carried out; in the last phase it is refused with a hint to finish. ``finish`` is accepted in
-any phase: the phases not yet reached are reported first, so a completed trace has reported
-every phase (FR-035), and whatever follows it in the same step is not carried out. Phases
-describe and do not restrict: the system prompt and the list of actions are the same in every
-request of a trace.
+the last phase only (FR-031): in an earlier one it is refused with a hint to end the phase
+first, and the rest of the answer is carried out as if it were not there. That holds beside
+the ``end_phase`` that leads to the last phase too: the last phase is entered first. A phase
+is reported only by ``enter_phase``, so a completed trace has entered every phase (FR-035).
+Whatever follows an accepted ``finish`` in the same step is not carried out. Phases describe
+and do not restrict otherwise: the system prompt and the list of actions are the same in
+every request of a trace.
 
 **How the graph is left early.** A node that finds the trace must end (a limit, the cap, a
 provider or the toolbox failing, output that stays unusable) calls ``Agent.halt`` with the
@@ -212,6 +215,10 @@ _LAST_PHASE: Final = (
     "Not carried out: this is the last phase, so there is no next one. When the whole map is "
     "done, use finish."
 )
+_NOT_THE_LAST_PHASE: Final = (
+    "Not carried out: finish is accepted only in the last phase, and this is not the last "
+    "phase. End this phase with end_phase first; what the next phase is for will follow."
+)
 _FINISHED: Final = "The trace is finished."
 
 
@@ -312,7 +319,6 @@ class _Nodes:
         agent.events.emit_phase_started(phases[index].name, index + 1, len(phases))
         return {
             "phase_index": index,
-            "phases_reported": index + 1,
             "phase_ended": False,
             "conversation": [UserEntry(text=agent.phase_prompts[index])],
         }
@@ -407,7 +413,6 @@ class _Nodes:
         noted = False
         phase_ended = False
         finished = False
-        phases_reported = state["phases_reported"]
 
         def note(action: Action) -> None:
             # The step's note line: the first note among its toolbox actions and commits.
@@ -427,12 +432,11 @@ class _Nodes:
             if finished:
                 not_carried_out(requested, _AFTER_FINISH)
             elif isinstance(action, Finish):
-                finished = True
-                phases = settings.phases
-                for index in range(phases_reported, len(phases)):
-                    agent.events.emit_phase_started(phases[index].name, index + 1, len(phases))
-                phases_reported = len(phases)
-                entries.append(ToolResultEntry(requested.id, _FINISHED))
+                if last_phase:
+                    finished = True
+                    entries.append(ToolResultEntry(requested.id, _FINISHED))
+                else:
+                    entries.append(ToolResultEntry(requested.id, _NOT_THE_LAST_PHASE, failed=True))
             elif isinstance(action, EndPhase):
                 if last_phase:
                     entries.append(ToolResultEntry(requested.id, _LAST_PHASE, failed=True))
@@ -457,7 +461,6 @@ class _Nodes:
             "pending": None,
             "phase_ended": phase_ended,
             "finished": finished,
-            "phases_reported": phases_reported,
         }
 
     def _commit(

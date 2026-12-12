@@ -15,8 +15,6 @@ class AgentState(TypedDict):
 
     phase_index: int
     """The current phase, from 0; -1 before the first phase is entered. Set by ``enter_phase``."""
-    phases_reported: int
-    """How many phases have been reported to the screen. ``enter_phase`` and ``finish``."""
     step_count: int
     """How many times the model has been called, a correction included. ``call_model``."""
     corrections_used: int
@@ -36,7 +34,6 @@ def initial_state(first_view: UserEntry) -> AgentState:
     """The state a trace begins with: the first view of the map, and nothing done."""
     return AgentState(
         phase_index=-1,
-        phases_reported=0,
         step_count=0,
         corrections_used=0,
         conversation=[first_view],

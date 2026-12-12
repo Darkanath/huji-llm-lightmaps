@@ -23,7 +23,7 @@ from fastapi import FastAPI
 from PIL import Image
 
 from tests.conftest import RealToolbox
-from tests.replay.adapter import ReplayAdapter, Script, Timed, ask, turn
+from tests.replay.adapter import ReplayAdapter, Script, Timed, ask, to_last_phase, turn
 from tests.replay.clock import HandClock
 from tests.replay.kit import until
 from tests.replay.recorded import (
@@ -298,7 +298,7 @@ async def test_with_nothing_committed_there_is_nothing_to_export(
     tmp_path: Path, real_toolbox: RealToolbox
 ) -> None:
     """FR-055."""
-    script = [turn(ask("finish", note="Nothing to place."))] * 2
+    script = [*to_last_phase(), turn(ask("finish", note="Nothing to place."))] * 2
     async with serve_real(tmp_path, real_toolbox, script) as served:
         http = served.http
         problem(await http.get(export_of("no-such-map")), 404, "map_not_found")

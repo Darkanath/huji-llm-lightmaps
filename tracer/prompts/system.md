@@ -87,14 +87,16 @@ do not repeat the same request.
 
 ## Phases
 
-The work goes through phases, in order. At the start of each you are told what the phase is
-for. Every action is available in every phase; the phases are there to give the work an
-order.
+The work goes through phases, in order, and through every one of them. At the start of each
+you are told what the phase is for. The toolbox actions and the commits are available in
+every phase; the phases are there to give the work an order.
 
-- `end_phase` says the current phase is done and moves to the next.
-- `finish` says the whole map is done. It ends the trace, in whatever phase you are; nothing
-  you ask for after it in the same answer is carried out. Use it once everything is
-  committed and checked, and only then.
+- `end_phase` says the current phase is done and moves to the next. It is how every phase
+  but the last ends.
+- `finish` says the whole map is done and ends the trace. It is accepted only in the last
+  phase: in an earlier phase it is refused, and you end that phase with `end_phase`
+  instead. Nothing you ask for after it in the same answer is carried out. Use it once
+  everything is committed and checked, and only then.
 
 ## Limits
 

@@ -10,8 +10,12 @@ one row is traced like any other. Its trace holds what the unchanged contract te
 (research R11): phases ended one by one, a toolbox call that succeeds and one that fails (a
 crop far outside any map), drafts drawn over the map before they are committed (a commit of
 walls or portals is refused otherwise), walls, portals and light sources, a note on every
-action, and
-``finish`` as the last action, which reports the phases not yet reached.
+action, and ``finish`` as the last action, from the last phase.
+
+It does not know how many phases the configuration has. Once its plan is done, every answer
+asks for ``end_phase`` and then ``finish``: before the last phase the first is carried out
+and the second refused, and in the last phase the first is refused and the second ends the
+trace. So every phase is entered, however many there are.
 """
 
 from collections.abc import Sequence
@@ -30,7 +34,8 @@ def _point(x: float, y: float) -> dict[str, float]:
 
 
 def _plan(step: int) -> Sequence[tuple[str, dict[str, object]]]:
-    """The actions of one step, from 0. Past the plan the model only says it is finished."""
+    """The actions of one step, from 0. Past the plan the model ends the phase it is in, or,
+    in the last phase, the trace (module docstring)."""
     steps: Sequence[Sequence[tuple[str, dict[str, object]]]] = (
         (
             (
@@ -104,7 +109,10 @@ def _plan(step: int) -> Sequence[tuple[str, dict[str, object]]]:
     )
     if step < len(steps):
         return steps[step]
-    return (("finish", {"note": "The map is traced."}),)
+    return (
+        ("end_phase", {"note": "This phase is done."}),
+        ("finish", {"note": "The map is traced."}),
+    )
 
 
 class ScriptedModel:

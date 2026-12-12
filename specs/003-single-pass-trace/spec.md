@@ -471,7 +471,9 @@ reason given when there is no proposal.
 - **FR-030**: The geometry of the export MUST be exactly the committed items: the same items,
   kinds and coordinates the screen was sent. Drafts MUST NOT be exported.
 - **FR-031**: The model MUST end its pass by an explicit statement that it is finished. Only
-  then does the trace end as completed.
+  then does the trace end as completed. The statement MUST be accepted only in the last
+  phase. In an earlier phase it MUST be refused, with a reason that tells the model to end
+  the current phase first, and the trace goes on.
 - **FR-032**: The toolbox says "door" where the contract says "portal". The backend MUST
   translate in both directions, and every text the backend writes for the user (event types,
   summaries, reasons) MUST say "portal".
@@ -483,8 +485,10 @@ reason given when there is no proposal.
   each at most once, and never backwards.
 - **FR-034**: Phase names and their order MUST be defined in one place, the shared
   configuration, and MUST reach the screen only through the contract.
-- **FR-035**: A trace that completes MUST have reported every phase. A trace that ends in
-  another way reports only the phases it reached.
+- **FR-035**: A phase MUST be reported only when the model enters it; no phase is reported
+  as passed without having been entered. A trace that completes MUST therefore have entered,
+  and reported, every phase. A trace that ends in another way reports only the phases it
+  entered.
 - **FR-036**: Every toolbox call the model makes MUST appear in the feed as a tool call, with
   the tool's name, a short summary of the request, its outcome (succeeded or failed) and a
   short summary of the outcome. A refused commit appears the same way, as failed. Accepted

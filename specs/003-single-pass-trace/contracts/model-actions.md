@@ -87,7 +87,7 @@ them comes back as the toolbox's error.
 | `commit_portals` | `portals`: a list of `{id, a, b}` | The same |
 | `commit_lights` | `lights`: a list of `{id, position}` | The same |
 | `end_phase` | nothing but the note | The next phase's prompt. In the last phase: refused, with the hint to use `finish` |
-| `finish` | nothing but the note | The trace ends as completed. Actions after it in the same step are not carried out |
+| `finish` | nothing but the note | In the last phase: the trace ends as completed, and actions after it in the same step are not carried out. In an earlier phase, also beside the `end_phase` that leads to the last: refused, with the hint to end the current phase with `end_phase` first; the other actions of the step are carried out |
 
 A commit is accepted or refused whole. It is refused when an identifier is malformed,
 repeated or already used in this trace; when a point lies outside the map; or when a wall's

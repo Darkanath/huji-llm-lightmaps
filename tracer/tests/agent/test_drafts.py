@@ -26,7 +26,7 @@ from typing import Any
 import httpx
 
 from tests.conftest import RealToolbox
-from tests.replay.adapter import Script, ask, turn
+from tests.replay.adapter import Script, ask, to_last_phase, turn
 from tests.replay.clock import HandClock
 from tests.replay.service import (
     API,
@@ -96,6 +96,7 @@ def careful_but_never_committing() -> list[ModelTurn]:
                 include_committed=True,
             ),
         ),
+        *to_last_phase(),
         turn(ask("finish", note="Leaving without committing.")),
     ]
 
@@ -170,7 +171,7 @@ async def test_a_trace_that_drafts_and_previews_and_never_commits_places_nothing
         run = session_of(app).trace
         assert run is not None and run.committed.count == 0 and run.calls.commits == []
         # Every answer of the script was usable: nothing above is the effect of a correction.
-        assert [call.outcome for call in run.calls.model] == ["answered"] * 3
+        assert [call.outcome for call in run.calls.model] == ["answered"] * 7
 
 
 async def test_only_what_was_committed_is_in_the_file_when_drafts_were_drawn_too(
@@ -200,8 +201,9 @@ async def test_only_what_was_committed_is_in_the_file_when_drafts_were_drawn_too
                 lights=DRAFT_LIGHTS,
                 include_committed=True,
             ),
-            ask("finish", note="Done."),
         ),
+        *to_last_phase(),
+        turn(ask("finish", note="Done.")),
     ]
     clock = RealClock()
     store = Store(real_toolbox.store_root)

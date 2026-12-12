@@ -190,13 +190,36 @@ def slow_once(recording: Recording, step: int, seconds: float) -> Script:
 
 
 def committed_before(recording: Recording, step: int) -> dict[str, int]:
-    """How many walls, portals and light sources the turns before ``step`` committed."""
+    """How many walls, portals and light sources the turns before ``step`` placed.
+
+    A real trace may hold a commit that was refused because its items had not been drawn and
+    looked at first (``tracer.agent.commit``), so the rule is followed here as the service
+    follows it: a wall or portal counts as seen when an ``overlay_geometry`` of an earlier
+    turn drew it, by its two ends, since the last commit that was accepted; a batch with an
+    item not seen places nothing. Every other check is taken to pass and every drawing to
+    succeed, which the whole recording's own counts confirm (``test_recorded_*``)."""
     counts = {"walls": 0, "portals": 0, "lights": 0}
-    for turn in recording.turns[:step]:
+    drawn: dict[frozenset[tuple[float, float]], int] = {}
+
+    def ends(item: Mapping[str, Any]) -> frozenset[tuple[float, float]]:
+        return frozenset((item[end]["x"], item[end]["y"]) for end in ("a", "b"))
+
+    for index, turn in enumerate(recording.turns[:step]):
         for request in turn.tool_requests:
+            arguments = request.arguments
+            if request.name == "overlay_geometry":
+                for kind in ("walls", "portals"):
+                    for item in arguments.get(kind, ()):
+                        drawn.setdefault(ends(item), index)
+                continue
             kind = request.name.removeprefix("commit_")
-            if kind in counts:
-                counts[kind] += len(request.arguments[kind])
+            if kind not in counts:
+                continue
+            batch = arguments[kind]
+            if kind != "lights" and any(drawn.get(ends(item), index) >= index for item in batch):
+                continue
+            counts[kind] += len(batch)
+            drawn.clear()
     return counts
 
 

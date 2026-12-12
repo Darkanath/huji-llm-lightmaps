@@ -185,8 +185,8 @@ async def test_a_trace_is_recorded_from_map_to_export_and_plays_back_the_same(
     )
     assert (made.map_file, made.columns, made.ending) == ("tavern_map_grid.png", 25, "completed")
     assert made.counts == {"walls": 2, "portals": 1, "lights": 1}
-    assert [r.name for r in made.turns[-1].tool_requests] == ["finish"]
-    assert len(made.turns) == 6
+    assert [r.name for r in made.turns[-1].tool_requests] == ["end_phase", "finish"]
+    assert len(made.turns) == 8
     assert built == ["sk-test-RECOGNISABLE-0123456789"]
     path = tmp_path / "made.json"
     save(path, made)

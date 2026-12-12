@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from tests.replay.adapter import USAGE, Timed, ask, turn
+from tests.replay.adapter import USAGE, Timed, ask, to_last_phase, turn
 from tests.replay.clock import HandClock
 from tests.replay.kit import FOUND, RunKit, build_run, play_run, until
 from tests.replay.scripted import ScriptedModel
@@ -185,7 +185,7 @@ async def test_a_trace_still_running_has_no_record(tmp_path: Path) -> None:
 async def test_a_folder_that_is_gone_leaves_the_trace_as_it_ended(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    kit = kit_for(tmp_path, [turn(wall()), turn(fin())])
+    kit = kit_for(tmp_path, [turn(wall()), *to_last_phase(4), turn(fin())])
     kit.settings.records_dir.rmdir()
 
     await play_run(kit)
@@ -199,7 +199,7 @@ async def test_a_folder_that_is_gone_leaves_the_trace_as_it_ended(
 async def test_a_record_that_cannot_be_put_in_place_leaves_no_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    kit = kit_for(tmp_path, [turn(wall()), turn(fin())])
+    kit = kit_for(tmp_path, [turn(wall()), *to_last_phase(4), turn(fin())])
 
     def refuse(source: object, target: object) -> None:
         raise PermissionError("no")
@@ -550,7 +550,9 @@ async def test_the_summary_of_a_completed_trace(tmp_path: Path) -> None:
     light = {"id": "l1", "position": {"x": 0.5, "y": 0.5}}
     script = [
         Timed(2.0, turn(wall("w1"))),
-        Timed(3.0, turn(ask("commit_lights", note="A lamp.", lights=[light]), fin())),
+        Timed(3.0, turn(ask("commit_lights", note="A lamp.", lights=[light]))),
+        *to_last_phase(),
+        turn(fin()),
     ]
     kit, lines = await recorded(tmp_path, script)
 
@@ -562,10 +564,10 @@ async def test_the_summary_of_a_completed_trace(tmp_path: Path) -> None:
         "trace_id": "trace-of-the-test",
         "ended_at": "2026-03-04T05:06:12.250Z",
         "ending": "completed",
-        # finish reports the phases not yet reached before the trace ends.
+        # A completed trace has entered every phase: finish is accepted only in the last.
         "phases_reached": len(kit.settings.phases),
         "phases_total": len(kit.settings.phases),
-        "steps": 2,
+        "steps": 7,
         "counts": {"walls": 1, "portals": 0, "lights": 1},
         "elapsed_seconds": 5.0,
         "cost": money(kit.run.cost.total, "USD"),

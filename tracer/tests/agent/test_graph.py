@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from tests.replay.abandon import abandon
-from tests.replay.adapter import USAGE, Timed, ask, turn
+from tests.replay.adapter import USAGE, Timed, ask, to_last_phase, turn
 from tests.replay.kit import CELL, FIRST_VIEW, Kit, build, picture_size, play
 from tests.replay.service import PROMPTS_DIR, image_bytes, raw_configuration, settings_for
 from tracer.adapters.base import (
@@ -109,16 +109,16 @@ async def test_the_phases_are_the_configured_ones_in_order(tmp_path: Path) -> No
     ]
     assert [e.type for e in kit.events] == ["phase_started"] * 5
     assert kit.endings == []
-    assert state["phase_index"] == 4 and state["phases_reported"] == 5
+    assert state["phase_index"] == 4
     assert state["step_count"] == 5
 
 
 async def test_a_phases_prompt_is_appended_as_a_message(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(end()), turn(fin())])
+    kit = build(tmp_path, [turn(end()), *to_last_phase(3), turn(fin())])
 
     await run(kit)
 
-    first, second = kit.adapter.requests
+    first, second = kit.adapter.requests[:2]
     assert first.conversation == (FIRST_VIEW, UserEntry(text=f"Phase: {PHASES[0]}.\n"))
     assert second.conversation[:2] == first.conversation
     assert isinstance(second.conversation[2], AssistantEntry)
@@ -131,7 +131,10 @@ async def test_the_system_prompt_and_the_tools_never_change_within_a_trace(
     tmp_path: Path,
 ) -> None:
     """Every action is offered in every phase: phases describe and do not restrict."""
-    kit = build(tmp_path, [turn(end()), turn(end()), turn(crop()), turn(end()), turn(fin())])
+    kit = build(
+        tmp_path,
+        [turn(end()), turn(end()), turn(crop()), turn(end()), turn(end()), turn(fin())],
+    )
 
     await run(kit)
 
@@ -144,7 +147,7 @@ async def test_the_system_prompt_and_the_tools_never_change_within_a_trace(
         assert request.reasoning is False
         assert request.max_output_tokens == kit.settings.max_output_tokens
         assert request.timeout_seconds == kit.settings.model_call_timeout_seconds
-    assert len(kit.adapter.requests) == 5
+    assert len(kit.adapter.requests) == 6
 
 
 async def test_end_phase_in_the_last_phase_is_refused_with_a_hint_to_finish(
@@ -162,30 +165,88 @@ async def test_end_phase_in_the_last_phase_is_refused_with_a_hint_to_finish(
     assert kit.feed == []
 
 
-async def test_finish_is_accepted_in_any_phase_and_reports_the_phases_not_reached_first(
+async def test_finish_before_the_last_phase_is_refused_with_a_hint_to_end_the_phase(
     tmp_path: Path,
 ) -> None:
-    """FR-035: a completed trace has reported every phase."""
-    kit = build(tmp_path, [turn(end()), turn(fin())])
+    """FR-031: ``finish`` is accepted only in the last phase."""
+    script = [turn(end()), turn(fin()), turn(crop()), turn(end()), turn(end()), turn(end())]
+    kit = build(tmp_path, [*script, turn(fin())])
 
     state = await run(kit)
 
     assert state is not None and state["finished"] is True
+    refused = kit.adapter.requests[2].conversation[-1]
+    assert isinstance(refused, ToolResultEntry)
+    assert refused.failed is True
+    assert "end_phase" in refused.text and "last phase" in refused.text
+    # No phase is reported that the model did not enter, and the refusal makes no line.
+    assert [call.phase for call in kit.agent.calls.model] == [1, 2, 2, 2, 3, 4, 5]
     assert [e.position for e in kit.of(PhaseStarted)] == [1, 2, 3, 4, 5]
-    assert state["phases_reported"] == 5 and state["phase_index"] == 1
-    assert len(kit.adapter.requests) == 2
+    assert [line[0] for line in kit.feed] == ["reasoning", "tool_call"]
+
+
+async def test_a_refused_finish_leaves_the_rest_of_its_answer_carried_out(tmp_path: Path) -> None:
+    """The fourth phase's work is committed with ``finish`` beside it: the work is kept, the
+    trace is not finished, and it finishes only from the last phase."""
+    script = [
+        turn(end()),
+        turn(end()),
+        turn(end()),
+        turn(crop(), fin(), crop(x=1.0)),
+        turn(end()),
+        turn(fin()),
+    ]
+    kit = build(tmp_path, script)
+
+    state = await run(kit)
+
+    assert state is not None and state["finished"] is True
+    assert [call.tool for call in kit.toolbox.calls] == ["crop_region", "crop_region"]
+    fourth = [e for e in kit.adapter.requests[4].conversation if isinstance(e, ToolResultEntry)]
+    assert [entry.failed for entry in fourth[-3:]] == [False, True, False]
+    assert [e.position for e in kit.of(PhaseStarted)] == [1, 2, 3, 4, 5]
+    assert [call.phase for call in kit.agent.calls.model] == [1, 2, 3, 4, 4, 5]
+
+
+async def test_finish_beside_the_end_phase_that_leads_to_the_last_phase_is_refused(
+    tmp_path: Path,
+) -> None:
+    """The last phase is entered before the trace can finish in it."""
+    script = [turn(end()), turn(end()), turn(end()), turn(end(), fin()), turn(fin())]
+    kit = build(tmp_path, script)
+
+    state = await run(kit)
+
+    assert state is not None and state["finished"] is True
+    assert len(kit.adapter.requests) == 5
+    both = [e for e in kit.adapter.requests[4].conversation if isinstance(e, ToolResultEntry)]
+    assert [entry.failed for entry in both[-2:]] == [False, True]
+    assert kit.agent.calls.model[4].phase == 5
+
+
+async def test_a_finished_trace_has_entered_every_phase(tmp_path: Path) -> None:
+    """FR-035: a phase is reported when the model enters it, and never otherwise."""
+    kit = build(tmp_path, [turn(end()), turn(end()), turn(end()), turn(end()), turn(fin())])
+
+    state = await run(kit)
+
+    assert state is not None and state["finished"] is True
+    assert state["phase_index"] == len(PHASES) - 1
+    assert [e.position for e in kit.of(PhaseStarted)] == [1, 2, 3, 4, 5]
+    assert sorted({call.phase for call in kit.agent.calls.model}) == [1, 2, 3, 4, 5]
     assert results(state)[-1].failed is False
 
 
 async def test_actions_after_finish_in_the_same_step_are_not_carried_out(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(fin(), crop(note="Too late."), walls("w1"))])
+    script = [*to_last_phase(), turn(fin(), crop(note="Too late."), walls("w1"))]
+    kit = build(tmp_path, script)
 
     state = await run(kit)
 
-    assert state is not None
+    assert state is not None and state["finished"] is True
     assert kit.toolbox.calls == []
     assert kit.of(WallPlaced) == []
-    after = results(state)[1:]
+    after = results(state)[-2:]
     assert [entry.failed for entry in after] == [True, True]
     assert all("Not carried out" in entry.text for entry in after)
     # A line for each, and no note line: no toolbox action or commit was carried out.
@@ -198,22 +259,23 @@ async def test_actions_after_finish_in_the_same_step_are_not_carried_out(tmp_pat
 async def test_actions_around_end_phase_are_carried_out_in_the_phase_that_ends(
     tmp_path: Path,
 ) -> None:
-    kit = build(tmp_path, [turn(crop(), end(), crop(x=1.0)), turn(fin())])
+    kit = build(tmp_path, [turn(crop(), end(), crop(x=1.0)), *to_last_phase(3), turn(fin())])
 
     state = await run(kit)
 
     assert state is not None
     assert [call.tool for call in kit.toolbox.calls] == ["crop_region", "crop_region"]
-    assert state["phase_index"] == 1
-    assert kit.agent.calls.model[1].phase == 2
+    assert [action.step for action in kit.agent.calls.toolbox] == [1, 1]
+    assert [call.phase for call in kit.agent.calls.model] == [1, 2, 3, 4, 5]
 
 
 async def test_a_second_end_phase_in_one_step_moves_one_phase_only(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(end(), end()), turn(fin())])
+    kit = build(tmp_path, [turn(end(), end()), *to_last_phase(3), turn(fin())])
 
     state = await run(kit)
 
-    assert state is not None and state["phase_index"] == 1
+    assert state is not None
+    assert [call.phase for call in kit.agent.calls.model] == [1, 2, 3, 4, 5]
     first, second = results(state)[:2]
     assert first.failed is False and second.failed is True
 
@@ -222,7 +284,7 @@ async def test_a_second_end_phase_in_one_step_moves_one_phase_only(tmp_path: Pat
 
 
 async def test_an_answer_without_an_action_is_corrected_and_asked_again(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(text="The map is done."), turn(fin())])
+    kit = build(tmp_path, [turn(text="The map is done."), *to_last_phase(4), turn(fin())])
 
     state = await run(kit)
 
@@ -231,8 +293,8 @@ async def test_an_answer_without_an_action_is_corrected_and_asked_again(tmp_path
     assert isinstance(second.conversation[-2], AssistantEntry)
     correction = second.conversation[-1]
     assert isinstance(correction, UserEntry) and "action" in correction.text
-    assert [call.outcome for call in kit.agent.calls.model] == ["unusable", "answered"]
-    assert [call.step for call in kit.agent.calls.model] == [1, 2]
+    assert [call.outcome for call in kit.agent.calls.model][:2] == ["unusable", "answered"]
+    assert [call.step for call in kit.agent.calls.model][:2] == [1, 2]
     assert state["corrections_used"] == 0
     assert kit.feed == []
 
@@ -240,7 +302,7 @@ async def test_an_answer_without_an_action_is_corrected_and_asked_again(tmp_path
 async def test_no_part_of_an_unusable_answer_is_acted_on(tmp_path: Path) -> None:
     """FR-025: one request at fault, and the sound one beside it is not carried out."""
     faulty = ask("crop_region", note="No region given.")
-    kit = build(tmp_path, [turn(crop(), walls("w1"), faulty), turn(fin())])
+    kit = build(tmp_path, [turn(crop(), walls("w1"), faulty), *to_last_phase(4), turn(fin())])
 
     state = await run(kit)
 
@@ -261,7 +323,7 @@ async def test_no_part_of_an_unusable_answer_is_acted_on(tmp_path: Path) -> None
 async def test_an_answer_that_did_not_stop_for_its_actions_is_unusable(
     tmp_path: Path, stop: Any
 ) -> None:
-    kit = build(tmp_path, [turn(crop(), stop=stop), turn(fin())])
+    kit = build(tmp_path, [turn(crop(), stop=stop), *to_last_phase(4), turn(fin())])
 
     state = await run(kit)
 
@@ -294,7 +356,11 @@ async def test_with_no_corrections_allowed_the_first_unusable_answer_fails_the_t
 
 async def test_corrections_are_counted_afresh_after_a_usable_answer(tmp_path: Path) -> None:
     bad = turn(text="Nothing to do.")
-    kit = build(tmp_path, [bad, bad, turn(crop()), bad, bad, turn(fin())], output_corrections=2)
+    kit = build(
+        tmp_path,
+        [bad, bad, turn(crop()), bad, bad, *to_last_phase(4), turn(fin())],
+        output_corrections=2,
+    )
 
     state = await run(kit)
 
@@ -308,7 +374,7 @@ async def test_corrections_are_counted_afresh_after_a_usable_answer(tmp_path: Pa
 async def test_actions_beyond_the_most_of_a_step_are_answered_as_not_carried_out(
     tmp_path: Path,
 ) -> None:
-    script = [turn(crop(), crop(x=1.0), crop(x=2.0), end()), turn(fin())]
+    script = [turn(crop(), crop(x=1.0), crop(x=2.0), end()), *to_last_phase(4), turn(fin())]
     kit = build(tmp_path, script, max_actions_per_step=2)
 
     state = await run(kit)
@@ -402,6 +468,7 @@ async def test_a_steps_note_line_is_the_first_note_among_its_toolbox_actions_and
 ) -> None:
     script = [
         turn(end(note="Ending first."), crop(note="Looking."), walls("w1", note="Placing.")),
+        *to_last_phase(3),
         turn(fin(note="Finished.")),
     ]
     kit = build(tmp_path, script)
@@ -412,7 +479,8 @@ async def test_a_steps_note_line_is_the_first_note_among_its_toolbox_actions_and
 
 
 async def test_the_note_of_end_phase_and_finish_is_never_shown(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(end(note="A note of end_phase.")), turn(fin(note="Of finish."))])
+    script = [turn(end(note="A note of end_phase.")), *to_last_phase(3)]
+    kit = build(tmp_path, [*script, turn(fin(note="Of finish."))])
 
     await run(kit)
 
@@ -422,7 +490,10 @@ async def test_the_note_of_end_phase_and_finish_is_never_shown(tmp_path: Path) -
 async def test_a_commits_note_is_the_note_line_and_an_accepted_commit_makes_no_tool_line(
     tmp_path: Path,
 ) -> None:
-    kit = build(tmp_path, [turn(walls("w1", "w2", note="Placing the north wall.")), turn(fin())])
+    kit = build(
+        tmp_path,
+        [turn(walls("w1", "w2", note="Placing the north wall.")), *to_last_phase(4), turn(fin())],
+    )
 
     state = await run(kit)
 
@@ -441,7 +512,9 @@ async def test_a_commits_note_is_the_note_line_and_an_accepted_commit_makes_no_t
 
 async def test_a_long_note_is_shortened_visibly(tmp_path: Path) -> None:
     long = "Looking at the corner where the two corridors meet, near the stairs."
-    kit = build(tmp_path, [turn(crop(note=long)), turn(fin())], max_note_chars=20)
+    kit = build(
+        tmp_path, [turn(crop(note=long)), *to_last_phase(4), turn(fin())], max_note_chars=20
+    )
 
     await run(kit)
 
@@ -455,7 +528,8 @@ async def test_the_providers_reasoning_is_a_line_only_when_the_setting_is_on(
 ) -> None:
     """FR-085: off, no summary is asked for and none is shown."""
     thought = "The walls here are the dark lines. " * 20
-    script = [turn(crop(note="Looking."), reasoning=thought), turn(fin(), reasoning="Done.")]
+    first = turn(crop(note="Looking."), reasoning=thought)
+    script = [first, *to_last_phase(), turn(fin(), reasoning="Done.")]
     kit = build(tmp_path, script, provider_reasoning=shown, max_reasoning_chars=50)
 
     await run(kit)
@@ -471,7 +545,10 @@ async def test_the_providers_reasoning_is_a_line_only_when_the_setting_is_on(
 async def test_a_toolbox_action_is_a_tool_line_whether_it_succeeds_or_fails(
     tmp_path: Path,
 ) -> None:
-    kit = build(tmp_path, [turn(crop(), crop(note="Past the edge.", x=1000.0)), turn(fin())])
+    kit = build(
+        tmp_path,
+        [turn(crop(), crop(note="Past the edge.", x=1000.0)), *to_last_phase(4), turn(fin())],
+    )
 
     state = await run(kit)
 
@@ -494,7 +571,7 @@ async def test_a_toolbox_action_is_a_tool_line_whether_it_succeeds_or_fails(
 
 async def test_a_refused_commit_is_a_failed_tool_line_and_places_nothing(tmp_path: Path) -> None:
     outside = walls("w1", x=99.0)
-    kit = build(tmp_path, [turn(outside), turn(fin())])
+    kit = build(tmp_path, [turn(outside), *to_last_phase(4), turn(fin())])
 
     state = await run(kit)
 
@@ -515,6 +592,7 @@ async def test_portals_and_light_sources_are_committed_as_walls_are(tmp_path: Pa
             ask("commit_portals", note="A door.", portals=[portal]),
             ask("commit_lights", note="A torch.", lights=[light]),
         ),
+        *to_last_phase(4),
         turn(fin()),
     ]
     kit = build(tmp_path, script)
@@ -536,7 +614,7 @@ async def test_portals_and_light_sources_are_committed_as_walls_are(tmp_path: Pa
 
 
 async def test_a_picture_is_given_to_the_model_with_the_cells_it_covers(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(crop()), turn(fin())])
+    kit = build(tmp_path, [turn(crop()), *to_last_phase(4), turn(fin())])
 
     await run(kit)
 
@@ -549,7 +627,7 @@ async def test_a_picture_is_given_to_the_model_with_the_cells_it_covers(tmp_path
 
 
 async def test_a_picture_larger_than_the_setting_is_reduced_for_the_model(tmp_path: Path) -> None:
-    kit = build(tmp_path, [turn(crop()), turn(fin())], model_image_max_px=256)
+    kit = build(tmp_path, [turn(crop()), *to_last_phase(4), turn(fin())], model_image_max_px=256)
     large = kit.store.write_image(image_bytes(1000, 500, "JPEG"))
     region = {"x_px": 0, "y_px": 0, "width_px": 100, "height_px": 50}
     output = {"image_id": large, "width_px": 1000, "height_px": 500, "region": region, "scale": 10}
@@ -566,14 +644,14 @@ async def test_a_picture_larger_than_the_setting_is_reduced_for_the_model(tmp_pa
 
 
 async def test_an_unavailable_provider_is_asked_again_after_the_pause(tmp_path: Path) -> None:
-    kit = build(tmp_path, [ProviderFailure("unavailable"), turn(fin())])
+    kit = build(tmp_path, [ProviderFailure("unavailable"), *to_last_phase(4), turn(fin())])
 
     state = await run(kit)
 
     assert state is not None and state["finished"] is True
     assert kit.clock.now() == kit.settings.provider_retry_pause_seconds
     calls = kit.agent.calls.model
-    assert [(c.step, c.attempt, c.outcome) for c in calls] == [
+    assert [(c.step, c.attempt, c.outcome) for c in calls[:2]] == [
         (1, 1, "unavailable"),
         (1, 2, "answered"),
     ]
@@ -648,7 +726,13 @@ async def test_a_toolbox_that_does_not_answer_ends_the_trace(
 
 
 async def test_every_call_is_kept_with_its_step_its_time_and_its_cost(tmp_path: Path) -> None:
-    script = [Timed(3.0, turn(crop())), turn(end()), Timed(2.0, turn(walls("w1"))), turn(fin())]
+    script = [
+        Timed(3.0, turn(crop())),
+        turn(end()),
+        Timed(2.0, turn(walls("w1"))),
+        *to_last_phase(3),
+        turn(fin()),
+    ]
     kit = build(tmp_path, script)
     kit.toolbox.delay_next("crop_region", 4.0)
 
@@ -661,15 +745,21 @@ async def test_every_call_is_kept_with_its_step_its_time_and_its_cost(tmp_path: 
         (2, 1, 1, "answered"),
         (3, 2, 1, "answered"),
         (4, 2, 1, "answered"),
+        (5, 3, 1, "answered"),
+        (6, 4, 1, "answered"),
+        (7, 5, 1, "answered"),
     ]
     assert [(c.started, c.duration_seconds) for c in calls.model] == [
         (0.0, 3.0),
         (7.0, 0.0),
         (7.0, 2.0),
         (9.0, 0.0),
+        (9.0, 0.0),
+        (9.0, 0.0),
+        (9.0, 0.0),
     ]
     assert all(c.usage == USAGE and c.cost == cost for c in calls.model)
-    assert kit.agent.cost.total == 4 * cost
+    assert kit.agent.cost.total == 7 * cost
     (action,) = calls.toolbox
     assert (action.step, action.tool, action.outcome) == (1, "crop_region", "succeeded")
     assert (action.started, action.duration_seconds) == (3.0, 4.0)
@@ -780,6 +870,16 @@ def test_a_phases_prompt_is_given_as_written(tmp_path: Path) -> None:
     assert all(PLACEHOLDER.search(text) is None for text in phases)
 
 
+def test_the_system_prompt_says_finish_is_for_the_last_phase_only(tmp_path: Path) -> None:
+    """FR-031: what the graph refuses, the model is told beforehand."""
+    system, _ = real_prompts(tmp_path)
+    phases = system[system.index("## Phases") : system.index("## Limits")]
+
+    assert "`finish`" in phases and "only in the last" in " ".join(phases.split())
+    assert "in whatever phase" not in phases
+    assert "`end_phase`" in phases
+
+
 def test_the_prompts_name_only_actions_that_are_offered(tmp_path: Path) -> None:
     system, phases = real_prompts(tmp_path)
 
@@ -843,7 +943,7 @@ def draw(*, walls: list[dict[str, Any]] | None = None, portals: list[dict[str, A
 async def test_walls_committed_without_being_drawn_are_refused_and_nothing_is_placed(
     tmp_path: Path,
 ) -> None:
-    kit = build(tmp_path, [turn(walls("w1")), turn(fin())], look_first=True)
+    kit = build(tmp_path, [turn(walls("w1")), *to_last_phase(4), turn(fin())], look_first=True)
 
     state = await run(kit)
 
@@ -860,7 +960,7 @@ async def test_walls_committed_without_being_drawn_are_refused_and_nothing_is_pl
 async def test_walls_drawn_in_one_answer_and_committed_in_the_next_are_placed(
     tmp_path: Path,
 ) -> None:
-    script = [turn(draw(walls=[segment("w1")])), turn(walls("w1")), turn(fin())]
+    script = [turn(draw(walls=[segment("w1")])), turn(walls("w1")), *to_last_phase(4), turn(fin())]
     kit = build(tmp_path, script, look_first=True)
 
     await run(kit)
@@ -869,7 +969,7 @@ async def test_walls_drawn_in_one_answer_and_committed_in_the_next_are_placed(
 
 
 async def test_drawing_and_committing_in_one_answer_is_refused(tmp_path: Path) -> None:
-    script = [turn(draw(walls=[segment("w1")]), walls("w1")), turn(fin())]
+    script = [turn(draw(walls=[segment("w1")]), walls("w1")), *to_last_phase(4), turn(fin())]
     kit = build(tmp_path, script, look_first=True)
 
     state = await run(kit)
@@ -889,6 +989,7 @@ async def test_portals_are_held_to_the_rule_and_light_sources_are_not(tmp_path: 
         ),
         turn(draw(portals=[portal])),
         turn(ask("commit_portals", note="A door.", portals=[portal])),
+        *to_last_phase(4),
         turn(fin()),
     ]
     kit = build(tmp_path, script, look_first=True)
@@ -907,6 +1008,7 @@ async def test_after_a_commit_the_next_walls_must_be_drawn_again(tmp_path: Path)
         turn(draw(walls=[segment("w1"), segment("w2", 1)])),
         turn(walls("w1")),
         turn(ask("commit_walls", note="The second.", walls=[segment("w2", 1)])),
+        *to_last_phase(4),
         turn(fin()),
     ]
     kit = build(tmp_path, script, look_first=True)
@@ -925,6 +1027,7 @@ async def test_a_drawing_that_failed_showed_nothing(tmp_path: Path) -> None:
         turn(walls("w1")),
         turn(draw(walls=[segment("w1"), segment("w2", 1)], include_committed=True)),
         turn(ask("commit_walls", note="The second.", walls=[segment("w2", 1)])),
+        *to_last_phase(4),
         turn(fin()),
     ]
     kit = build(tmp_path, script, look_first=True)

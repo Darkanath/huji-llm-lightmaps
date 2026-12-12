@@ -9,7 +9,7 @@
  "recorded_on": "2026-12-12",
  "ending": "completed",
  "counts": {
-  "walls": 41,
+  "walls": 42,
   "portals": 23,
   "lights": 6
  },
@@ -21,64 +21,60 @@
    "usage": {
     "input_tokens": 4,
     "cached_input_tokens": 0,
-    "cache_write_tokens": 13999,
-    "output_tokens": 552
+    "cache_write_tokens": 14061,
+    "output_tokens": 541
    },
    "tool_requests": [
     {
-     "id": "toolu_01F7ZajHe71fgNYSiZQWSgnL",
+     "id": "toolu_0116Ld4jdRE6sdu6uafg6k9m",
      "name": "crop_region",
      "arguments": {
-      "note": "Looking at the north bedroom wing.",
+      "note": "Looking at the north wing of bedrooms.",
       "region": {
        "x": 7.5,
        "y": 2.5,
        "width": 8,
        "height": 10
-      },
-      "scale": 1
+      }
      }
     },
     {
-     "id": "toolu_01RnvrqkCLExgyUP2m8qyUxV",
+     "id": "toolu_0124xibhKRUWUnS8UXELHNRD",
      "name": "crop_region",
      "arguments": {
-      "note": "Looking at the east rooms and fireplace.",
+      "note": "Looking at the east wing and kitchen.",
       "region": {
        "x": 14.5,
        "y": 7.5,
        "width": 7,
        "height": 6
-      },
-      "scale": 1
+      }
      }
     },
     {
-     "id": "toolu_014iitwjAgVajwrEavSwQdGK",
+     "id": "toolu_016zmYEx47zrodHfnjmve9Vw",
      "name": "crop_region",
      "arguments": {
-      "note": "Looking at the west part of the main hall.",
+      "note": "Looking at the west side of the hall with the diagonal wall.",
       "region": {
        "x": 4.5,
        "y": 11.5,
-       "width": 9,
+       "width": 8,
        "height": 9
-      },
-      "scale": 1
+      }
      }
     },
     {
-     "id": "toolu_01SmeEsJqS1tKrwq8CCXneCt",
+     "id": "toolu_019ydaemvC45ks3R4bwYpBQL",
      "name": "crop_region",
      "arguments": {
-      "note": "Looking at the east part of the main hall.",
+      "note": "Looking at the east side of the hall.",
       "region": {
-       "x": 12.5,
+       "x": 12,
        "y": 11.5,
-       "width": 9,
+       "width": 9.5,
        "height": 9
-      },
-      "scale": 1
+      }
      }
     }
    ]
@@ -89,16 +85,16 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 13999,
-    "cache_write_tokens": 2920,
-    "output_tokens": 115
+    "cached_input_tokens": 14061,
+    "cache_write_tokens": 2863,
+    "output_tokens": 293
    },
    "tool_requests": [
     {
-     "id": "toolu_014bMeun7ECpWb32Np2djYQn",
+     "id": "toolu_011fFgJUCETTYPKGh3LUh4fe",
      "name": "end_phase",
      "arguments": {
-      "note": "The map is a tavern with a north bedroom wing, east side rooms and a large hall; tracing in that order."
+      "note": "This is a tavern/inn: a bedroom wing to the north (two rows of rooms off a central corridor), a kitchen wing to the east, and a large common hall to the south with a cut-off diagonal corner at the southwest. The walls are dark brown and about a fifth of a cell thick. Windows are thin pale gaps in the outer walls, doors are gaps between wall posts, and the light comes from the wall lamps and the hearths. I'll trace the north wing first, then the east wing, then the hall."
      }
     }
    ]
@@ -109,13 +105,13 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 4,
-    "cached_input_tokens": 16919,
-    "cache_write_tokens": 1232,
-    "output_tokens": 947
+    "cached_input_tokens": 16924,
+    "cache_write_tokens": 1410,
+    "output_tokens": 164
    },
    "tool_requests": [
     {
-     "id": "toolu_01XmJYbviCpBA1zktRy3pNm9",
+     "id": "toolu_01NroCe4hLvYfDro3zBccoiD",
      "name": "detect_segments",
      "arguments": {
       "note": "Finding wall lines in the north bedroom wing.",
@@ -123,7 +119,7 @@
       "region": {
        "x": 7.5,
        "y": 2.5,
-       "width": 8.5,
+       "width": 8,
        "height": 10
       },
       "max_candidates": 60
@@ -137,20 +133,34 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 18151,
-    "cache_write_tokens": 6788,
-    "output_tokens": 1311
+    "cached_input_tokens": 18334,
+    "cache_write_tokens": 6113,
+    "output_tokens": 959
    },
    "tool_requests": [
     {
-     "id": "toolu_01BvjozziQRKSycT7owB8S9V",
+     "id": "toolu_01CT5TiqiC8GvSnffzHGe2u4",
      "name": "crop_region",
      "arguments": {
-      "note": "Checking the corridor walls for doorways.",
+      "note": "Close look at the corridor walls and their door gaps.",
       "region": {
-       "x": 10.5,
+       "x": 10,
        "y": 2.5,
-       "width": 2,
+       "width": 3,
+       "height": 10
+      },
+      "scale": 1.5
+     }
+    },
+    {
+     "id": "toolu_01ABX8oCYpnifiKU11mQ7Jo2",
+     "name": "crop_region",
+     "arguments": {
+      "note": "Close look at the wall between the bedrooms and the east wing.",
+      "region": {
+       "x": 14,
+       "y": 2.5,
+       "width": 3,
        "height": 10
       },
       "scale": 1.5
@@ -164,108 +174,25 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 24939,
-    "cache_write_tokens": 1735,
-    "output_tokens": 2310
+    "cached_input_tokens": 24447,
+    "cache_write_tokens": 2143,
+    "output_tokens": 2500
    },
    "tool_requests": [
     {
-     "id": "toolu_01LSsdUSf6KoQj29LypP1wRY",
-     "name": "crop_region",
-     "arguments": {
-      "note": "Checking the south wall openings.",
-      "region": {
-       "x": 4.5,
-       "y": 19,
-       "width": 17,
-       "height": 1.6
-      },
-      "scale": 1
-     }
-    },
-    {
-     "id": "toolu_01PeAWm8TA7BqiMkA3fAFN5q",
-     "name": "crop_region",
-     "arguments": {
-      "note": "Checking the diagonal west wall and its window.",
-      "region": {
-       "x": 4.5,
-       "y": 11.5,
-       "width": 4,
-       "height": 4
-      },
-      "scale": 1
-     }
-    },
-    {
-     "id": "toolu_01RUZfnqkhnwkW6rDfSwVb3L",
-     "name": "crop_region",
-     "arguments": {
-      "note": "Checking the east wall openings.",
-      "region": {
-       "x": 20.3,
-       "y": 7.5,
-       "width": 1.4,
-       "height": 13
-      },
-      "scale": 1
-     }
-    }
-   ]
-  },
-  {
-   "stop": "actions",
-   "text": "",
-   "reasoning": null,
-   "usage": {
-    "input_tokens": 2,
-    "cached_input_tokens": 26674,
-    "cache_write_tokens": 3119,
-    "output_tokens": 1013
-   },
-   "tool_requests": [
-    {
-     "id": "toolu_01Mx32HGiY73N61ADYhMPTs2",
-     "name": "detect_segments",
-     "arguments": {
-      "note": "Measuring the east wall pieces precisely.",
-      "min_length": 0.4,
-      "region": {
-       "x": 20.6,
-       "y": 7.6,
-       "width": 0.8,
-       "height": 12.8
-      },
-      "max_candidates": 20
-     }
-    }
-   ]
-  },
-  {
-   "stop": "actions",
-   "text": "",
-   "reasoning": null,
-   "usage": {
-    "input_tokens": 2,
-    "cached_input_tokens": 29793,
-    "cache_write_tokens": 3082,
-    "output_tokens": 3207
-   },
-   "tool_requests": [
-    {
-     "id": "toolu_01HXUBfQDotq8R6n94PKKUhR",
+     "id": "toolu_01NXtM2FtzuVLbmborZ681N5",
      "name": "overlay_geometry",
      "arguments": {
-      "note": "Drawing the drafted walls of the whole building to check them.",
+      "note": "Checking draft walls of the north bedroom wing.",
       "region": {
-       "x": 4.5,
+       "x": 7.5,
        "y": 2.5,
-       "width": 17,
-       "height": 18
+       "width": 8,
+       "height": 10
       },
       "walls": [
        {
-        "id": "w1",
+        "id": "N1",
         "a": {
          "x": 8,
          "y": 3
@@ -276,7 +203,7 @@
         }
        },
        {
-        "id": "w2",
+        "id": "N2",
         "a": {
          "x": 12,
          "y": 3
@@ -287,7 +214,7 @@
         }
        },
        {
-        "id": "w3",
+        "id": "W1",
         "a": {
          "x": 8,
          "y": 3
@@ -298,7 +225,7 @@
         }
        },
        {
-        "id": "w4",
+        "id": "W2",
         "a": {
          "x": 8,
          "y": 4.9
@@ -309,7 +236,7 @@
         }
        },
        {
-        "id": "w5",
+        "id": "W3",
         "a": {
          "x": 8,
          "y": 7.9
@@ -320,7 +247,7 @@
         }
        },
        {
-        "id": "w6",
+        "id": "W4",
         "a": {
          "x": 8,
          "y": 10.9
@@ -331,43 +258,43 @@
         }
        },
        {
-        "id": "w7",
+        "id": "C1",
         "a": {
          "x": 11,
          "y": 3
         },
         "b": {
          "x": 11,
-         "y": 4.07
+         "y": 4
         }
        },
        {
-        "id": "w8",
+        "id": "C2",
         "a": {
          "x": 11,
-         "y": 4.93
+         "y": 4.95
         },
         "b": {
          "x": 11,
-         "y": 7.07
+         "y": 7
         }
        },
        {
-        "id": "w9",
+        "id": "C3",
         "a": {
          "x": 11,
-         "y": 7.93
+         "y": 7.95
         },
         "b": {
          "x": 11,
-         "y": 10.07
+         "y": 10
         }
        },
        {
-        "id": "w10",
+        "id": "C4",
         "a": {
          "x": 11,
-         "y": 10.93
+         "y": 10.95
         },
         "b": {
          "x": 11,
@@ -375,43 +302,43 @@
         }
        },
        {
-        "id": "w11",
+        "id": "D1",
         "a": {
          "x": 12,
          "y": 3
         },
         "b": {
          "x": 12,
-         "y": 4.07
+         "y": 4
         }
        },
        {
-        "id": "w12",
+        "id": "D2",
         "a": {
          "x": 12,
-         "y": 4.93
+         "y": 4.95
         },
         "b": {
          "x": 12,
-         "y": 7.07
+         "y": 7
         }
        },
        {
-        "id": "w13",
+        "id": "D3",
         "a": {
          "x": 12,
-         "y": 7.93
+         "y": 7.95
         },
         "b": {
          "x": 12,
-         "y": 10.07
+         "y": 10
         }
        },
        {
-        "id": "w14",
+        "id": "D4",
         "a": {
          "x": 12,
-         "y": 10.93
+         "y": 10.95
         },
         "b": {
          "x": 12,
@@ -419,7 +346,7 @@
         }
        },
        {
-        "id": "w15",
+        "id": "E1",
         "a": {
          "x": 15,
          "y": 3
@@ -430,7 +357,7 @@
         }
        },
        {
-        "id": "w16",
+        "id": "E2",
         "a": {
          "x": 15,
          "y": 4.9
@@ -441,7 +368,7 @@
         }
        },
        {
-        "id": "w17",
+        "id": "E3",
         "a": {
          "x": 15,
          "y": 6.9
@@ -452,7 +379,29 @@
         }
        },
        {
-        "id": "w18",
+        "id": "B1",
+        "a": {
+         "x": 8,
+         "y": 12
+        },
+        "b": {
+         "x": 11,
+         "y": 12
+        }
+       },
+       {
+        "id": "B2",
+        "a": {
+         "x": 12,
+         "y": 12
+        },
+        "b": {
+         "x": 15,
+         "y": 12
+        }
+       },
+       {
+        "id": "R1",
         "a": {
          "x": 8,
          "y": 9
@@ -463,7 +412,7 @@
         }
        },
        {
-        "id": "w19",
+        "id": "R2",
         "a": {
          "x": 12,
          "y": 6
@@ -474,7 +423,7 @@
         }
        },
        {
-        "id": "w20",
+        "id": "R3",
         "a": {
          "x": 12,
          "y": 9
@@ -482,1191 +431,6 @@
         "b": {
          "x": 15,
          "y": 9
-        }
-       },
-       {
-        "id": "w21",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 11,
-         "y": 12
-        }
-       },
-       {
-        "id": "w22",
-        "a": {
-         "x": 12,
-         "y": 12
-        },
-        "b": {
-         "x": 19,
-         "y": 12
-        }
-       },
-       {
-        "id": "w23",
-        "a": {
-         "x": 15,
-         "y": 8
-        },
-        "b": {
-         "x": 18.05,
-         "y": 8
-        }
-       },
-       {
-        "id": "w24",
-        "a": {
-         "x": 18.85,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 8
-        }
-       },
-       {
-        "id": "w25",
-        "a": {
-         "x": 17,
-         "y": 8
-        },
-        "b": {
-         "x": 17,
-         "y": 9
-        }
-       },
-       {
-        "id": "w26",
-        "a": {
-         "x": 17,
-         "y": 10
-        },
-        "b": {
-         "x": 17,
-         "y": 12
-        }
-       },
-       {
-        "id": "w27",
-        "a": {
-         "x": 20,
-         "y": 12
-        },
-        "b": {
-         "x": 21,
-         "y": 12
-        }
-       },
-       {
-        "id": "w28",
-        "a": {
-         "x": 21,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 9.1
-        }
-       },
-       {
-        "id": "w29",
-        "a": {
-         "x": 21,
-         "y": 9.9
-        },
-        "b": {
-         "x": 21,
-         "y": 13.05
-        }
-       },
-       {
-        "id": "w30",
-        "a": {
-         "x": 21,
-         "y": 13.95
-        },
-        "b": {
-         "x": 21,
-         "y": 16.05
-        }
-       },
-       {
-        "id": "w31",
-        "a": {
-         "x": 21,
-         "y": 16.95
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w32",
-        "a": {
-         "x": 5,
-         "y": 20
-        },
-        "b": {
-         "x": 7.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w33",
-        "a": {
-         "x": 7.86,
-         "y": 20
-        },
-        "b": {
-         "x": 10.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w34",
-        "a": {
-         "x": 12.93,
-         "y": 20
-        },
-        "b": {
-         "x": 15.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w35",
-        "a": {
-         "x": 15.86,
-         "y": 20
-        },
-        "b": {
-         "x": 18.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w36",
-        "a": {
-         "x": 18.86,
-         "y": 20
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w37",
-        "a": {
-         "x": 5,
-         "y": 15
-        },
-        "b": {
-         "x": 5,
-         "y": 16.1
-        }
-       },
-       {
-        "id": "w38",
-        "a": {
-         "x": 5,
-         "y": 16.9
-        },
-        "b": {
-         "x": 5,
-         "y": 18.1
-        }
-       },
-       {
-        "id": "w39",
-        "a": {
-         "x": 5,
-         "y": 18.9
-        },
-        "b": {
-         "x": 5,
-         "y": 20
-        }
-       },
-       {
-        "id": "w40",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 6.75,
-         "y": 13.25
-        }
-       },
-       {
-        "id": "w41",
-        "a": {
-         "x": 6.25,
-         "y": 13.75
-        },
-        "b": {
-         "x": 5,
-         "y": 15
-        }
-       }
-      ],
-      "scale": 0.8
-     }
-    }
-   ]
-  },
-  {
-   "stop": "actions",
-   "text": "",
-   "reasoning": null,
-   "usage": {
-    "input_tokens": 2,
-    "cached_input_tokens": 32875,
-    "cache_write_tokens": 3566,
-    "output_tokens": 2017
-   },
-   "tool_requests": [
-    {
-     "id": "toolu_01LzrLph1F9KebEH6Dr85yi8",
-     "name": "overlay_geometry",
-     "arguments": {
-      "note": "Drawing the drafted walls of the whole building to check them.",
-      "region": {
-       "x": 4.5,
-       "y": 2.5,
-       "width": 17,
-       "height": 18
-      },
-      "walls": [
-       {
-        "id": "w1",
-        "a": {
-         "x": 8,
-         "y": 3
-        },
-        "b": {
-         "x": 11,
-         "y": 3
-        }
-       },
-       {
-        "id": "w2",
-        "a": {
-         "x": 12,
-         "y": 3
-        },
-        "b": {
-         "x": 15,
-         "y": 3
-        }
-       },
-       {
-        "id": "w3",
-        "a": {
-         "x": 8,
-         "y": 3
-        },
-        "b": {
-         "x": 8,
-         "y": 4.1
-        }
-       },
-       {
-        "id": "w4",
-        "a": {
-         "x": 8,
-         "y": 4.9
-        },
-        "b": {
-         "x": 8,
-         "y": 7.1
-        }
-       },
-       {
-        "id": "w5",
-        "a": {
-         "x": 8,
-         "y": 7.9
-        },
-        "b": {
-         "x": 8,
-         "y": 10.1
-        }
-       },
-       {
-        "id": "w6",
-        "a": {
-         "x": 8,
-         "y": 10.9
-        },
-        "b": {
-         "x": 8,
-         "y": 12
-        }
-       },
-       {
-        "id": "w7",
-        "a": {
-         "x": 11,
-         "y": 3
-        },
-        "b": {
-         "x": 11,
-         "y": 4.07
-        }
-       },
-       {
-        "id": "w8",
-        "a": {
-         "x": 11,
-         "y": 4.93
-        },
-        "b": {
-         "x": 11,
-         "y": 7.07
-        }
-       },
-       {
-        "id": "w9",
-        "a": {
-         "x": 11,
-         "y": 7.93
-        },
-        "b": {
-         "x": 11,
-         "y": 10.07
-        }
-       },
-       {
-        "id": "w10",
-        "a": {
-         "x": 11,
-         "y": 10.93
-        },
-        "b": {
-         "x": 11,
-         "y": 12
-        }
-       },
-       {
-        "id": "w11",
-        "a": {
-         "x": 12,
-         "y": 3
-        },
-        "b": {
-         "x": 12,
-         "y": 4.07
-        }
-       },
-       {
-        "id": "w12",
-        "a": {
-         "x": 12,
-         "y": 4.93
-        },
-        "b": {
-         "x": 12,
-         "y": 7.07
-        }
-       },
-       {
-        "id": "w13",
-        "a": {
-         "x": 12,
-         "y": 7.93
-        },
-        "b": {
-         "x": 12,
-         "y": 10.07
-        }
-       },
-       {
-        "id": "w14",
-        "a": {
-         "x": 12,
-         "y": 10.93
-        },
-        "b": {
-         "x": 12,
-         "y": 12
-        }
-       },
-       {
-        "id": "w15",
-        "a": {
-         "x": 15,
-         "y": 3
-        },
-        "b": {
-         "x": 15,
-         "y": 4.1
-        }
-       },
-       {
-        "id": "w16",
-        "a": {
-         "x": 15,
-         "y": 4.9
-        },
-        "b": {
-         "x": 15,
-         "y": 6.1
-        }
-       },
-       {
-        "id": "w17",
-        "a": {
-         "x": 15,
-         "y": 6.9
-        },
-        "b": {
-         "x": 15,
-         "y": 12
-        }
-       },
-       {
-        "id": "w18",
-        "a": {
-         "x": 8,
-         "y": 9
-        },
-        "b": {
-         "x": 11,
-         "y": 9
-        }
-       },
-       {
-        "id": "w19",
-        "a": {
-         "x": 12,
-         "y": 6
-        },
-        "b": {
-         "x": 15,
-         "y": 6
-        }
-       },
-       {
-        "id": "w20",
-        "a": {
-         "x": 12,
-         "y": 9
-        },
-        "b": {
-         "x": 15,
-         "y": 9
-        }
-       },
-       {
-        "id": "w21",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 11,
-         "y": 12
-        }
-       },
-       {
-        "id": "w22",
-        "a": {
-         "x": 12,
-         "y": 12
-        },
-        "b": {
-         "x": 19,
-         "y": 12
-        }
-       },
-       {
-        "id": "w23",
-        "a": {
-         "x": 15,
-         "y": 8
-        },
-        "b": {
-         "x": 18.05,
-         "y": 8
-        }
-       },
-       {
-        "id": "w24",
-        "a": {
-         "x": 18.85,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 8
-        }
-       },
-       {
-        "id": "w25",
-        "a": {
-         "x": 17,
-         "y": 8
-        },
-        "b": {
-         "x": 17,
-         "y": 9
-        }
-       },
-       {
-        "id": "w26",
-        "a": {
-         "x": 17,
-         "y": 10
-        },
-        "b": {
-         "x": 17,
-         "y": 12
-        }
-       },
-       {
-        "id": "w27",
-        "a": {
-         "x": 20,
-         "y": 12
-        },
-        "b": {
-         "x": 21,
-         "y": 12
-        }
-       },
-       {
-        "id": "w28",
-        "a": {
-         "x": 21,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 9.1
-        }
-       },
-       {
-        "id": "w29",
-        "a": {
-         "x": 21,
-         "y": 9.9
-        },
-        "b": {
-         "x": 21,
-         "y": 13.05
-        }
-       },
-       {
-        "id": "w30",
-        "a": {
-         "x": 21,
-         "y": 13.95
-        },
-        "b": {
-         "x": 21,
-         "y": 16.05
-        }
-       },
-       {
-        "id": "w31",
-        "a": {
-         "x": 21,
-         "y": 16.95
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w32",
-        "a": {
-         "x": 5,
-         "y": 20
-        },
-        "b": {
-         "x": 7.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w33",
-        "a": {
-         "x": 7.86,
-         "y": 20
-        },
-        "b": {
-         "x": 10.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w34",
-        "a": {
-         "x": 12.93,
-         "y": 20
-        },
-        "b": {
-         "x": 15.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w35",
-        "a": {
-         "x": 15.86,
-         "y": 20
-        },
-        "b": {
-         "x": 18.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w36",
-        "a": {
-         "x": 18.86,
-         "y": 20
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w37",
-        "a": {
-         "x": 5,
-         "y": 15
-        },
-        "b": {
-         "x": 5,
-         "y": 16.1
-        }
-       },
-       {
-        "id": "w38",
-        "a": {
-         "x": 5,
-         "y": 16.9
-        },
-        "b": {
-         "x": 5,
-         "y": 18.1
-        }
-       },
-       {
-        "id": "w39",
-        "a": {
-         "x": 5,
-         "y": 18.9
-        },
-        "b": {
-         "x": 5,
-         "y": 20
-        }
-       },
-       {
-        "id": "w40",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 6.75,
-         "y": 13.25
-        }
-       },
-       {
-        "id": "w41",
-        "a": {
-         "x": 6.25,
-         "y": 13.75
-        },
-        "b": {
-         "x": 5,
-         "y": 15
-        }
-       }
-      ],
-      "scale": 1
-     }
-    }
-   ]
-  },
-  {
-   "stop": "actions",
-   "text": "",
-   "reasoning": null,
-   "usage": {
-    "input_tokens": 2,
-    "cached_input_tokens": 36441,
-    "cache_write_tokens": 4235,
-    "output_tokens": 2235
-   },
-   "tool_requests": [
-    {
-     "id": "toolu_01L1mpxARJpSVwz6CCwg2BqV",
-     "name": "commit_walls",
-     "arguments": {
-      "note": "Committing the walls of the whole tavern.",
-      "walls": [
-       {
-        "id": "w1",
-        "a": {
-         "x": 8,
-         "y": 3
-        },
-        "b": {
-         "x": 11,
-         "y": 3
-        }
-       },
-       {
-        "id": "w2",
-        "a": {
-         "x": 12,
-         "y": 3
-        },
-        "b": {
-         "x": 15,
-         "y": 3
-        }
-       },
-       {
-        "id": "w3",
-        "a": {
-         "x": 8,
-         "y": 3
-        },
-        "b": {
-         "x": 8,
-         "y": 4.1
-        }
-       },
-       {
-        "id": "w4",
-        "a": {
-         "x": 8,
-         "y": 4.9
-        },
-        "b": {
-         "x": 8,
-         "y": 7.1
-        }
-       },
-       {
-        "id": "w5",
-        "a": {
-         "x": 8,
-         "y": 7.9
-        },
-        "b": {
-         "x": 8,
-         "y": 10.1
-        }
-       },
-       {
-        "id": "w6",
-        "a": {
-         "x": 8,
-         "y": 10.9
-        },
-        "b": {
-         "x": 8,
-         "y": 12
-        }
-       },
-       {
-        "id": "w7",
-        "a": {
-         "x": 11,
-         "y": 3
-        },
-        "b": {
-         "x": 11,
-         "y": 4.07
-        }
-       },
-       {
-        "id": "w8",
-        "a": {
-         "x": 11,
-         "y": 4.93
-        },
-        "b": {
-         "x": 11,
-         "y": 7.07
-        }
-       },
-       {
-        "id": "w9",
-        "a": {
-         "x": 11,
-         "y": 7.93
-        },
-        "b": {
-         "x": 11,
-         "y": 10.07
-        }
-       },
-       {
-        "id": "w10",
-        "a": {
-         "x": 11,
-         "y": 10.93
-        },
-        "b": {
-         "x": 11,
-         "y": 12
-        }
-       },
-       {
-        "id": "w11",
-        "a": {
-         "x": 12,
-         "y": 3
-        },
-        "b": {
-         "x": 12,
-         "y": 4.07
-        }
-       },
-       {
-        "id": "w12",
-        "a": {
-         "x": 12,
-         "y": 4.93
-        },
-        "b": {
-         "x": 12,
-         "y": 7.07
-        }
-       },
-       {
-        "id": "w13",
-        "a": {
-         "x": 12,
-         "y": 7.93
-        },
-        "b": {
-         "x": 12,
-         "y": 10.07
-        }
-       },
-       {
-        "id": "w14",
-        "a": {
-         "x": 12,
-         "y": 10.93
-        },
-        "b": {
-         "x": 12,
-         "y": 12
-        }
-       },
-       {
-        "id": "w15",
-        "a": {
-         "x": 15,
-         "y": 3
-        },
-        "b": {
-         "x": 15,
-         "y": 4.1
-        }
-       },
-       {
-        "id": "w16",
-        "a": {
-         "x": 15,
-         "y": 4.9
-        },
-        "b": {
-         "x": 15,
-         "y": 6.1
-        }
-       },
-       {
-        "id": "w17",
-        "a": {
-         "x": 15,
-         "y": 6.9
-        },
-        "b": {
-         "x": 15,
-         "y": 12
-        }
-       },
-       {
-        "id": "w18",
-        "a": {
-         "x": 8,
-         "y": 9
-        },
-        "b": {
-         "x": 11,
-         "y": 9
-        }
-       },
-       {
-        "id": "w19",
-        "a": {
-         "x": 12,
-         "y": 6
-        },
-        "b": {
-         "x": 15,
-         "y": 6
-        }
-       },
-       {
-        "id": "w20",
-        "a": {
-         "x": 12,
-         "y": 9
-        },
-        "b": {
-         "x": 15,
-         "y": 9
-        }
-       },
-       {
-        "id": "w21",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 11,
-         "y": 12
-        }
-       },
-       {
-        "id": "w22",
-        "a": {
-         "x": 12,
-         "y": 12
-        },
-        "b": {
-         "x": 19,
-         "y": 12
-        }
-       },
-       {
-        "id": "w23",
-        "a": {
-         "x": 15,
-         "y": 8
-        },
-        "b": {
-         "x": 18.05,
-         "y": 8
-        }
-       },
-       {
-        "id": "w24",
-        "a": {
-         "x": 18.85,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 8
-        }
-       },
-       {
-        "id": "w25",
-        "a": {
-         "x": 17,
-         "y": 8
-        },
-        "b": {
-         "x": 17,
-         "y": 9
-        }
-       },
-       {
-        "id": "w26",
-        "a": {
-         "x": 17,
-         "y": 10
-        },
-        "b": {
-         "x": 17,
-         "y": 12
-        }
-       },
-       {
-        "id": "w27",
-        "a": {
-         "x": 20,
-         "y": 12
-        },
-        "b": {
-         "x": 21,
-         "y": 12
-        }
-       },
-       {
-        "id": "w28",
-        "a": {
-         "x": 21,
-         "y": 8
-        },
-        "b": {
-         "x": 21,
-         "y": 9.1
-        }
-       },
-       {
-        "id": "w29",
-        "a": {
-         "x": 21,
-         "y": 9.9
-        },
-        "b": {
-         "x": 21,
-         "y": 13.05
-        }
-       },
-       {
-        "id": "w30",
-        "a": {
-         "x": 21,
-         "y": 13.95
-        },
-        "b": {
-         "x": 21,
-         "y": 16.05
-        }
-       },
-       {
-        "id": "w31",
-        "a": {
-         "x": 21,
-         "y": 16.95
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w32",
-        "a": {
-         "x": 5,
-         "y": 20
-        },
-        "b": {
-         "x": 7.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w33",
-        "a": {
-         "x": 7.86,
-         "y": 20
-        },
-        "b": {
-         "x": 10.07,
-         "y": 20
-        }
-       },
-       {
-        "id": "w34",
-        "a": {
-         "x": 12.93,
-         "y": 20
-        },
-        "b": {
-         "x": 15.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w35",
-        "a": {
-         "x": 15.86,
-         "y": 20
-        },
-        "b": {
-         "x": 18.14,
-         "y": 20
-        }
-       },
-       {
-        "id": "w36",
-        "a": {
-         "x": 18.86,
-         "y": 20
-        },
-        "b": {
-         "x": 21,
-         "y": 20
-        }
-       },
-       {
-        "id": "w37",
-        "a": {
-         "x": 5,
-         "y": 15
-        },
-        "b": {
-         "x": 5,
-         "y": 16.1
-        }
-       },
-       {
-        "id": "w38",
-        "a": {
-         "x": 5,
-         "y": 16.9
-        },
-        "b": {
-         "x": 5,
-         "y": 18.1
-        }
-       },
-       {
-        "id": "w39",
-        "a": {
-         "x": 5,
-         "y": 18.9
-        },
-        "b": {
-         "x": 5,
-         "y": 20
-        }
-       },
-       {
-        "id": "w40",
-        "a": {
-         "x": 8,
-         "y": 12
-        },
-        "b": {
-         "x": 6.75,
-         "y": 13.25
-        }
-       },
-       {
-        "id": "w41",
-        "a": {
-         "x": 6.25,
-         "y": 13.75
-        },
-        "b": {
-         "x": 5,
-         "y": 15
         }
        }
       ]
@@ -1680,16 +444,932 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 40676,
-    "cache_write_tokens": 2274,
-    "output_tokens": 59
+    "cached_input_tokens": 26590,
+    "cache_write_tokens": 3379,
+    "output_tokens": 1131
    },
    "tool_requests": [
     {
-     "id": "toolu_01S6NtpbZcFSCbNezccUujYw",
+     "id": "toolu_01JeYJsdAbwabhu1fupDLDSP",
+     "name": "commit_walls",
+     "arguments": {
+      "note": "Committing the walls of the north bedroom wing.",
+      "walls": [
+       {
+        "id": "N1",
+        "a": {
+         "x": 8,
+         "y": 3
+        },
+        "b": {
+         "x": 11,
+         "y": 3
+        }
+       },
+       {
+        "id": "N2",
+        "a": {
+         "x": 12,
+         "y": 3
+        },
+        "b": {
+         "x": 15,
+         "y": 3
+        }
+       },
+       {
+        "id": "W1",
+        "a": {
+         "x": 8,
+         "y": 3
+        },
+        "b": {
+         "x": 8,
+         "y": 4.1
+        }
+       },
+       {
+        "id": "W2",
+        "a": {
+         "x": 8,
+         "y": 4.9
+        },
+        "b": {
+         "x": 8,
+         "y": 7.1
+        }
+       },
+       {
+        "id": "W3",
+        "a": {
+         "x": 8,
+         "y": 7.9
+        },
+        "b": {
+         "x": 8,
+         "y": 10.1
+        }
+       },
+       {
+        "id": "W4",
+        "a": {
+         "x": 8,
+         "y": 10.9
+        },
+        "b": {
+         "x": 8,
+         "y": 12
+        }
+       },
+       {
+        "id": "C1",
+        "a": {
+         "x": 11,
+         "y": 3
+        },
+        "b": {
+         "x": 11,
+         "y": 4
+        }
+       },
+       {
+        "id": "C2",
+        "a": {
+         "x": 11,
+         "y": 4.95
+        },
+        "b": {
+         "x": 11,
+         "y": 7
+        }
+       },
+       {
+        "id": "C3",
+        "a": {
+         "x": 11,
+         "y": 7.95
+        },
+        "b": {
+         "x": 11,
+         "y": 10
+        }
+       },
+       {
+        "id": "C4",
+        "a": {
+         "x": 11,
+         "y": 10.95
+        },
+        "b": {
+         "x": 11,
+         "y": 12
+        }
+       },
+       {
+        "id": "D1",
+        "a": {
+         "x": 12,
+         "y": 3
+        },
+        "b": {
+         "x": 12,
+         "y": 4
+        }
+       },
+       {
+        "id": "D2",
+        "a": {
+         "x": 12,
+         "y": 4.95
+        },
+        "b": {
+         "x": 12,
+         "y": 7
+        }
+       },
+       {
+        "id": "D3",
+        "a": {
+         "x": 12,
+         "y": 7.95
+        },
+        "b": {
+         "x": 12,
+         "y": 10
+        }
+       },
+       {
+        "id": "D4",
+        "a": {
+         "x": 12,
+         "y": 10.95
+        },
+        "b": {
+         "x": 12,
+         "y": 12
+        }
+       },
+       {
+        "id": "E1",
+        "a": {
+         "x": 15,
+         "y": 3
+        },
+        "b": {
+         "x": 15,
+         "y": 4.1
+        }
+       },
+       {
+        "id": "E2",
+        "a": {
+         "x": 15,
+         "y": 4.9
+        },
+        "b": {
+         "x": 15,
+         "y": 6.1
+        }
+       },
+       {
+        "id": "E3",
+        "a": {
+         "x": 15,
+         "y": 6.9
+        },
+        "b": {
+         "x": 15,
+         "y": 12
+        }
+       },
+       {
+        "id": "B1",
+        "a": {
+         "x": 8,
+         "y": 12
+        },
+        "b": {
+         "x": 11,
+         "y": 12
+        }
+       },
+       {
+        "id": "B2",
+        "a": {
+         "x": 12,
+         "y": 12
+        },
+        "b": {
+         "x": 15,
+         "y": 12
+        }
+       },
+       {
+        "id": "R1",
+        "a": {
+         "x": 8,
+         "y": 9
+        },
+        "b": {
+         "x": 11,
+         "y": 9
+        }
+       },
+       {
+        "id": "R2",
+        "a": {
+         "x": 12,
+         "y": 6
+        },
+        "b": {
+         "x": 15,
+         "y": 6
+        }
+       },
+       {
+        "id": "R3",
+        "a": {
+         "x": 12,
+         "y": 9
+        },
+        "b": {
+         "x": 15,
+         "y": 9
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 29969,
+    "cache_write_tokens": 1170,
+    "output_tokens": 624
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01P24RwQ3NuyCRgk2VgzvL1W",
+     "name": "crop_region",
+     "arguments": {
+      "note": "Close look at the wall between the east wing and the hall.",
+      "region": {
+       "x": 15,
+       "y": 7.5,
+       "width": 6.5,
+       "height": 6
+      },
+      "scale": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 31139,
+    "cache_write_tokens": 1319,
+    "output_tokens": 963
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_011rfWZyFhm3Zg5pg1pahcM7",
+     "name": "commit_walls",
+     "arguments": {
+      "note": "Committing the walls of the east wing kitchen.",
+      "walls": [
+       {
+        "id": "K-top1",
+        "a": {
+         "x": 15,
+         "y": 8
+        },
+        "b": {
+         "x": 18.14,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-top2",
+        "a": {
+         "x": 18.86,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-east1",
+        "a": {
+         "x": 21,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 9.07
+        }
+       },
+       {
+        "id": "K-mid1",
+        "a": {
+         "x": 17,
+         "y": 8
+        },
+        "b": {
+         "x": 17,
+         "y": 9
+        }
+       },
+       {
+        "id": "K-mid2",
+        "a": {
+         "x": 17,
+         "y": 10
+        },
+        "b": {
+         "x": 17,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot1",
+        "a": {
+         "x": 15,
+         "y": 12
+        },
+        "b": {
+         "x": 19,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot2",
+        "a": {
+         "x": 20,
+         "y": 12
+        },
+        "b": {
+         "x": 21,
+         "y": 12
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "toolu_01WUpuyx489rZBUHqZpSrFxC",
+     "name": "crop_region",
+     "arguments": {
+      "note": "Looking at the hall's east wall and southern wall.",
+      "region": {
+       "x": 12.5,
+       "y": 12.5,
+       "width": 9,
+       "height": 8
+      },
+      "scale": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 32458,
+    "cache_write_tokens": 1884,
+    "output_tokens": 928
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01BjTX87a88JvuvwWU4NEL1N",
+     "name": "crop_region",
+     "arguments": {
+      "note": "Looking at the hall's west wall, the diagonal and the southwest wall.",
+      "region": {
+       "x": 4.5,
+       "y": 11.5,
+       "width": 9,
+       "height": 9
+      },
+      "scale": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 34342,
+    "cache_write_tokens": 1777,
+    "output_tokens": 1708
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01KTnAfPh3QHSjxQqcBnmRKq",
+     "name": "overlay_geometry",
+     "arguments": {
+      "note": "Checking draft walls of the east wing and the main hall.",
+      "include_committed": true,
+      "walls": [
+       {
+        "id": "K-top1",
+        "a": {
+         "x": 15,
+         "y": 8
+        },
+        "b": {
+         "x": 18.14,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-top2",
+        "a": {
+         "x": 18.86,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-east1",
+        "a": {
+         "x": 21,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 9.07
+        }
+       },
+       {
+        "id": "K-mid1",
+        "a": {
+         "x": 17,
+         "y": 8
+        },
+        "b": {
+         "x": 17,
+         "y": 9
+        }
+       },
+       {
+        "id": "K-mid2",
+        "a": {
+         "x": 17,
+         "y": 10
+        },
+        "b": {
+         "x": 17,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot1",
+        "a": {
+         "x": 15,
+         "y": 12
+        },
+        "b": {
+         "x": 19,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot2",
+        "a": {
+         "x": 20,
+         "y": 12
+        },
+        "b": {
+         "x": 21,
+         "y": 12
+        }
+       },
+       {
+        "id": "H-east1",
+        "a": {
+         "x": 21,
+         "y": 9.88
+        },
+        "b": {
+         "x": 21,
+         "y": 13.1
+        }
+       },
+       {
+        "id": "H-east2",
+        "a": {
+         "x": 21,
+         "y": 13.87
+        },
+        "b": {
+         "x": 21,
+         "y": 16.13
+        }
+       },
+       {
+        "id": "H-east3",
+        "a": {
+         "x": 21,
+         "y": 16.88
+        },
+        "b": {
+         "x": 21,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s1",
+        "a": {
+         "x": 21,
+         "y": 20
+        },
+        "b": {
+         "x": 18.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s2",
+        "a": {
+         "x": 18.15,
+         "y": 20
+        },
+        "b": {
+         "x": 15.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s3",
+        "a": {
+         "x": 15.12,
+         "y": 20
+        },
+        "b": {
+         "x": 12.95,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s4",
+        "a": {
+         "x": 10.05,
+         "y": 20
+        },
+        "b": {
+         "x": 7.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s5",
+        "a": {
+         "x": 7.12,
+         "y": 20
+        },
+        "b": {
+         "x": 5,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-w1",
+        "a": {
+         "x": 5,
+         "y": 20
+        },
+        "b": {
+         "x": 5,
+         "y": 18.88
+        }
+       },
+       {
+        "id": "H-w2",
+        "a": {
+         "x": 5,
+         "y": 18.13
+        },
+        "b": {
+         "x": 5,
+         "y": 16.88
+        }
+       },
+       {
+        "id": "H-w3",
+        "a": {
+         "x": 5,
+         "y": 16.12
+        },
+        "b": {
+         "x": 5,
+         "y": 15
+        }
+       },
+       {
+        "id": "H-d1",
+        "a": {
+         "x": 5,
+         "y": 15
+        },
+        "b": {
+         "x": 6.2,
+         "y": 13.8
+        }
+       },
+       {
+        "id": "H-d2",
+        "a": {
+         "x": 6.8,
+         "y": 13.2
+        },
+        "b": {
+         "x": 8,
+         "y": 12
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 36119,
+    "cache_write_tokens": 6007,
+    "output_tokens": 1138
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01Q4CJt4X6eezhUxxvJWZYFD",
+     "name": "commit_walls",
+     "arguments": {
+      "note": "Committing the walls of the east wing and the main hall.",
+      "walls": [
+       {
+        "id": "K-top1",
+        "a": {
+         "x": 15,
+         "y": 8
+        },
+        "b": {
+         "x": 18.14,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-top2",
+        "a": {
+         "x": 18.86,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 8
+        }
+       },
+       {
+        "id": "K-east1",
+        "a": {
+         "x": 21,
+         "y": 8
+        },
+        "b": {
+         "x": 21,
+         "y": 9.07
+        }
+       },
+       {
+        "id": "K-mid1",
+        "a": {
+         "x": 17,
+         "y": 8
+        },
+        "b": {
+         "x": 17,
+         "y": 9
+        }
+       },
+       {
+        "id": "K-mid2",
+        "a": {
+         "x": 17,
+         "y": 10
+        },
+        "b": {
+         "x": 17,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot1",
+        "a": {
+         "x": 15,
+         "y": 12
+        },
+        "b": {
+         "x": 19,
+         "y": 12
+        }
+       },
+       {
+        "id": "K-bot2",
+        "a": {
+         "x": 20,
+         "y": 12
+        },
+        "b": {
+         "x": 21,
+         "y": 12
+        }
+       },
+       {
+        "id": "H-east1",
+        "a": {
+         "x": 21,
+         "y": 9.88
+        },
+        "b": {
+         "x": 21,
+         "y": 13.1
+        }
+       },
+       {
+        "id": "H-east2",
+        "a": {
+         "x": 21,
+         "y": 13.87
+        },
+        "b": {
+         "x": 21,
+         "y": 16.13
+        }
+       },
+       {
+        "id": "H-east3",
+        "a": {
+         "x": 21,
+         "y": 16.88
+        },
+        "b": {
+         "x": 21,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s1",
+        "a": {
+         "x": 21,
+         "y": 20
+        },
+        "b": {
+         "x": 18.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s2",
+        "a": {
+         "x": 18.15,
+         "y": 20
+        },
+        "b": {
+         "x": 15.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s3",
+        "a": {
+         "x": 15.12,
+         "y": 20
+        },
+        "b": {
+         "x": 12.95,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s4",
+        "a": {
+         "x": 10.05,
+         "y": 20
+        },
+        "b": {
+         "x": 7.89,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-s5",
+        "a": {
+         "x": 7.12,
+         "y": 20
+        },
+        "b": {
+         "x": 5,
+         "y": 20
+        }
+       },
+       {
+        "id": "H-w1",
+        "a": {
+         "x": 5,
+         "y": 20
+        },
+        "b": {
+         "x": 5,
+         "y": 18.88
+        }
+       },
+       {
+        "id": "H-w2",
+        "a": {
+         "x": 5,
+         "y": 18.13
+        },
+        "b": {
+         "x": 5,
+         "y": 16.88
+        }
+       },
+       {
+        "id": "H-w3",
+        "a": {
+         "x": 5,
+         "y": 16.12
+        },
+        "b": {
+         "x": 5,
+         "y": 15
+        }
+       },
+       {
+        "id": "H-d1",
+        "a": {
+         "x": 5,
+         "y": 15
+        },
+        "b": {
+         "x": 6.2,
+         "y": 13.8
+        }
+       },
+       {
+        "id": "H-d2",
+        "a": {
+         "x": 6.8,
+         "y": 13.2
+        },
+        "b": {
+         "x": 8,
+         "y": 12
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 42126,
+    "cache_write_tokens": 1177,
+    "output_tokens": 58
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01EZEbJHA9FGKMk4PwM4msaG",
      "name": "end_phase",
      "arguments": {
-      "note": "All walls of the tavern are committed."
+      "note": "All walls of the inn are committed."
      }
     }
    ]
@@ -1700,37 +1380,20 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 4,
-    "cached_input_tokens": 42950,
-    "cache_write_tokens": 410,
-    "output_tokens": 1323
+    "cached_input_tokens": 43303,
+    "cache_write_tokens": 409,
+    "output_tokens": 1643
    },
    "tool_requests": [
     {
-     "id": "toolu_01AECYe7NGJE7XZEfvjWcC4z",
+     "id": "toolu_0172yPrR64oBpEczujQnLuWn",
      "name": "overlay_geometry",
      "arguments": {
-      "note": "Drawing all door and window portals to check them.",
-      "region": {
-       "x": 4.5,
-       "y": 2.5,
-       "width": 17,
-       "height": 18
-      },
+      "note": "Checking draft doors and windows across the inn.",
       "include_committed": true,
       "portals": [
        {
-        "id": "p-back",
-        "a": {
-         "x": 11,
-         "y": 3
-        },
-        "b": {
-         "x": 12,
-         "y": 3
-        }
-       },
-       {
-        "id": "p-wwin1",
+        "id": "pw1",
         "a": {
          "x": 8,
          "y": 4.1
@@ -1741,7 +1404,7 @@
         }
        },
        {
-        "id": "p-wwin2",
+        "id": "pw2",
         "a": {
          "x": 8,
          "y": 7.1
@@ -1752,7 +1415,7 @@
         }
        },
        {
-        "id": "p-wwin3",
+        "id": "pw3",
         "a": {
          "x": 8,
          "y": 10.1
@@ -1763,73 +1426,84 @@
         }
        },
        {
-        "id": "p-d11a",
+        "id": "dc1",
         "a": {
          "x": 11,
-         "y": 4.07
+         "y": 4
         },
         "b": {
          "x": 11,
-         "y": 4.93
+         "y": 4.95
         }
        },
        {
-        "id": "p-d11b",
+        "id": "dc2",
         "a": {
          "x": 11,
-         "y": 7.07
-        },
-        "b": {
-         "x": 11,
-         "y": 7.93
-        }
-       },
-       {
-        "id": "p-d11c",
-        "a": {
-         "x": 11,
-         "y": 10.07
+         "y": 7
         },
         "b": {
          "x": 11,
-         "y": 10.93
+         "y": 7.95
         }
        },
        {
-        "id": "p-d12a",
+        "id": "dc3",
+        "a": {
+         "x": 11,
+         "y": 10
+        },
+        "b": {
+         "x": 11,
+         "y": 10.95
+        }
+       },
+       {
+        "id": "dd1",
         "a": {
          "x": 12,
-         "y": 4.07
+         "y": 4
         },
         "b": {
          "x": 12,
-         "y": 4.93
+         "y": 4.95
         }
        },
        {
-        "id": "p-d12b",
+        "id": "dd2",
         "a": {
          "x": 12,
-         "y": 7.07
+         "y": 7
         },
         "b": {
          "x": 12,
-         "y": 7.93
+         "y": 7.95
         }
        },
        {
-        "id": "p-d12c",
+        "id": "dd3",
         "a": {
          "x": 12,
-         "y": 10.07
+         "y": 10
         },
         "b": {
          "x": 12,
-         "y": 10.93
+         "y": 10.95
         }
        },
        {
-        "id": "p-ewin1",
+        "id": "ptop",
+        "a": {
+         "x": 11,
+         "y": 3
+        },
+        "b": {
+         "x": 12,
+         "y": 3
+        }
+       },
+       {
+        "id": "pe1",
         "a": {
          "x": 15,
          "y": 4.1
@@ -1840,7 +1514,7 @@
         }
        },
        {
-        "id": "p-ewin2",
+        "id": "pe2",
         "a": {
          "x": 15,
          "y": 6.1
@@ -1851,128 +1525,127 @@
         }
        },
        {
-        "id": "p-nwin",
-        "a": {
-         "x": 18.05,
-         "y": 8
-        },
-        "b": {
-         "x": 18.85,
-         "y": 8
-        }
-       },
-       {
-        "id": "p-e1",
-        "a": {
-         "x": 21,
-         "y": 9.1
-        },
-        "b": {
-         "x": 21,
-         "y": 9.9
-        }
-       },
-       {
-        "id": "p-e2",
-        "a": {
-         "x": 21,
-         "y": 13.05
-        },
-        "b": {
-         "x": 21,
-         "y": 13.95
-        }
-       },
-       {
-        "id": "p-e3",
-        "a": {
-         "x": 21,
-         "y": 16.05
-        },
-        "b": {
-         "x": 21,
-         "y": 16.95
-        }
-       },
-       {
-        "id": "p-s1",
-        "a": {
-         "x": 7.07,
-         "y": 20
-        },
-        "b": {
-         "x": 7.86,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-front",
-        "a": {
-         "x": 10.07,
-         "y": 20
-        },
-        "b": {
-         "x": 12.93,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-s2",
-        "a": {
-         "x": 15.14,
-         "y": 20
-        },
-        "b": {
-         "x": 15.86,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-s3",
+        "id": "pk1",
         "a": {
          "x": 18.14,
-         "y": 20
+         "y": 8
         },
         "b": {
          "x": 18.86,
+         "y": 8
+        }
+       },
+       {
+        "id": "pk2",
+        "a": {
+         "x": 21,
+         "y": 9.07
+        },
+        "b": {
+         "x": 21,
+         "y": 9.88
+        }
+       },
+       {
+        "id": "ph1",
+        "a": {
+         "x": 21,
+         "y": 13.1
+        },
+        "b": {
+         "x": 21,
+         "y": 13.87
+        }
+       },
+       {
+        "id": "ph2",
+        "a": {
+         "x": 21,
+         "y": 16.13
+        },
+        "b": {
+         "x": 21,
+         "y": 16.88
+        }
+       },
+       {
+        "id": "ps1",
+        "a": {
+         "x": 18.89,
+         "y": 20
+        },
+        "b": {
+         "x": 18.15,
          "y": 20
         }
        },
        {
-        "id": "p-w1",
+        "id": "ps2",
         "a": {
-         "x": 5,
-         "y": 16.1
+         "x": 15.89,
+         "y": 20
         },
         "b": {
-         "x": 5,
-         "y": 16.9
+         "x": 15.12,
+         "y": 20
         }
        },
        {
-        "id": "p-w2",
+        "id": "pdoor",
         "a": {
-         "x": 5,
-         "y": 18.1
+         "x": 12.95,
+         "y": 20
         },
         "b": {
-         "x": 5,
-         "y": 18.9
+         "x": 10.05,
+         "y": 20
         }
        },
        {
-        "id": "p-diag",
+        "id": "ps3",
         "a": {
-         "x": 6.75,
-         "y": 13.25
+         "x": 7.89,
+         "y": 20
         },
         "b": {
-         "x": 6.25,
-         "y": 13.75
+         "x": 7.12,
+         "y": 20
+        }
+       },
+       {
+        "id": "pw4",
+        "a": {
+         "x": 5,
+         "y": 18.88
+        },
+        "b": {
+         "x": 5,
+         "y": 18.13
+        }
+       },
+       {
+        "id": "pw5",
+        "a": {
+         "x": 5,
+         "y": 16.88
+        },
+        "b": {
+         "x": 5,
+         "y": 16.12
+        }
+       },
+       {
+        "id": "pdiag",
+        "a": {
+         "x": 6.2,
+         "y": 13.8
+        },
+        "b": {
+         "x": 6.8,
+         "y": 13.2
         }
        }
-      ],
-      "scale": 1
+      ]
      }
     }
    ]
@@ -1983,30 +1656,19 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 43360,
-    "cache_write_tokens": 3673,
-    "output_tokens": 1276
+    "cached_input_tokens": 43712,
+    "cache_write_tokens": 6038,
+    "output_tokens": 1178
    },
    "tool_requests": [
     {
-     "id": "toolu_011qQdbWUNxRoPKRCdtse9Xv",
+     "id": "toolu_01ApPSSQu29Xt2oEJxw3WrVh",
      "name": "commit_portals",
      "arguments": {
-      "note": "Committing the doors and windows.",
+      "note": "Committing the doors and windows of the inn.",
       "portals": [
        {
-        "id": "p-back",
-        "a": {
-         "x": 11,
-         "y": 3
-        },
-        "b": {
-         "x": 12,
-         "y": 3
-        }
-       },
-       {
-        "id": "p-wwin1",
+        "id": "pw1",
         "a": {
          "x": 8,
          "y": 4.1
@@ -2017,7 +1679,7 @@
         }
        },
        {
-        "id": "p-wwin2",
+        "id": "pw2",
         "a": {
          "x": 8,
          "y": 7.1
@@ -2028,7 +1690,7 @@
         }
        },
        {
-        "id": "p-wwin3",
+        "id": "pw3",
         "a": {
          "x": 8,
          "y": 10.1
@@ -2039,73 +1701,84 @@
         }
        },
        {
-        "id": "p-d11a",
+        "id": "dc1",
         "a": {
          "x": 11,
-         "y": 4.07
+         "y": 4
         },
         "b": {
          "x": 11,
-         "y": 4.93
+         "y": 4.95
         }
        },
        {
-        "id": "p-d11b",
+        "id": "dc2",
         "a": {
          "x": 11,
-         "y": 7.07
-        },
-        "b": {
-         "x": 11,
-         "y": 7.93
-        }
-       },
-       {
-        "id": "p-d11c",
-        "a": {
-         "x": 11,
-         "y": 10.07
+         "y": 7
         },
         "b": {
          "x": 11,
-         "y": 10.93
+         "y": 7.95
         }
        },
        {
-        "id": "p-d12a",
+        "id": "dc3",
+        "a": {
+         "x": 11,
+         "y": 10
+        },
+        "b": {
+         "x": 11,
+         "y": 10.95
+        }
+       },
+       {
+        "id": "dd1",
         "a": {
          "x": 12,
-         "y": 4.07
+         "y": 4
         },
         "b": {
          "x": 12,
-         "y": 4.93
+         "y": 4.95
         }
        },
        {
-        "id": "p-d12b",
+        "id": "dd2",
         "a": {
          "x": 12,
-         "y": 7.07
+         "y": 7
         },
         "b": {
          "x": 12,
-         "y": 7.93
+         "y": 7.95
         }
        },
        {
-        "id": "p-d12c",
+        "id": "dd3",
         "a": {
          "x": 12,
-         "y": 10.07
+         "y": 10
         },
         "b": {
          "x": 12,
-         "y": 10.93
+         "y": 10.95
         }
        },
        {
-        "id": "p-ewin1",
+        "id": "ptop",
+        "a": {
+         "x": 11,
+         "y": 3
+        },
+        "b": {
+         "x": 12,
+         "y": 3
+        }
+       },
+       {
+        "id": "pe1",
         "a": {
          "x": 15,
          "y": 4.1
@@ -2116,7 +1789,7 @@
         }
        },
        {
-        "id": "p-ewin2",
+        "id": "pe2",
         "a": {
          "x": 15,
          "y": 6.1
@@ -2127,131 +1800,144 @@
         }
        },
        {
-        "id": "p-nwin",
-        "a": {
-         "x": 18.05,
-         "y": 8
-        },
-        "b": {
-         "x": 18.85,
-         "y": 8
-        }
-       },
-       {
-        "id": "p-e1",
-        "a": {
-         "x": 21,
-         "y": 9.1
-        },
-        "b": {
-         "x": 21,
-         "y": 9.9
-        }
-       },
-       {
-        "id": "p-e2",
-        "a": {
-         "x": 21,
-         "y": 13.05
-        },
-        "b": {
-         "x": 21,
-         "y": 13.95
-        }
-       },
-       {
-        "id": "p-e3",
-        "a": {
-         "x": 21,
-         "y": 16.05
-        },
-        "b": {
-         "x": 21,
-         "y": 16.95
-        }
-       },
-       {
-        "id": "p-s1",
-        "a": {
-         "x": 7.07,
-         "y": 20
-        },
-        "b": {
-         "x": 7.86,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-front",
-        "a": {
-         "x": 10.07,
-         "y": 20
-        },
-        "b": {
-         "x": 12.93,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-s2",
-        "a": {
-         "x": 15.14,
-         "y": 20
-        },
-        "b": {
-         "x": 15.86,
-         "y": 20
-        }
-       },
-       {
-        "id": "p-s3",
+        "id": "pk1",
         "a": {
          "x": 18.14,
-         "y": 20
+         "y": 8
         },
         "b": {
          "x": 18.86,
+         "y": 8
+        }
+       },
+       {
+        "id": "pk2",
+        "a": {
+         "x": 21,
+         "y": 9.07
+        },
+        "b": {
+         "x": 21,
+         "y": 9.88
+        }
+       },
+       {
+        "id": "ph1",
+        "a": {
+         "x": 21,
+         "y": 13.1
+        },
+        "b": {
+         "x": 21,
+         "y": 13.87
+        }
+       },
+       {
+        "id": "ph2",
+        "a": {
+         "x": 21,
+         "y": 16.13
+        },
+        "b": {
+         "x": 21,
+         "y": 16.88
+        }
+       },
+       {
+        "id": "ps1",
+        "a": {
+         "x": 18.89,
+         "y": 20
+        },
+        "b": {
+         "x": 18.15,
          "y": 20
         }
        },
        {
-        "id": "p-w1",
+        "id": "ps2",
         "a": {
-         "x": 5,
-         "y": 16.1
+         "x": 15.89,
+         "y": 20
         },
         "b": {
-         "x": 5,
-         "y": 16.9
+         "x": 15.12,
+         "y": 20
         }
        },
        {
-        "id": "p-w2",
+        "id": "pdoor",
         "a": {
-         "x": 5,
-         "y": 18.1
+         "x": 12.95,
+         "y": 20
         },
         "b": {
-         "x": 5,
-         "y": 18.9
+         "x": 10.05,
+         "y": 20
         }
        },
        {
-        "id": "p-diag",
+        "id": "ps3",
         "a": {
-         "x": 6.75,
-         "y": 13.25
+         "x": 7.89,
+         "y": 20
         },
         "b": {
-         "x": 6.25,
-         "y": 13.75
+         "x": 7.12,
+         "y": 20
+        }
+       },
+       {
+        "id": "pw4",
+        "a": {
+         "x": 5,
+         "y": 18.88
+        },
+        "b": {
+         "x": 5,
+         "y": 18.13
+        }
+       },
+       {
+        "id": "pw5",
+        "a": {
+         "x": 5,
+         "y": 16.88
+        },
+        "b": {
+         "x": 5,
+         "y": 16.12
+        }
+       },
+       {
+        "id": "pdiag",
+        "a": {
+         "x": 6.2,
+         "y": 13.8
+        },
+        "b": {
+         "x": 6.8,
+         "y": 13.2
         }
        }
       ]
      }
-    },
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 49750,
+    "cache_write_tokens": 1217,
+    "output_tokens": 57
+   },
+   "tool_requests": [
     {
-     "id": "toolu_01FQb47ncLmEBdgXXb2SPQer",
+     "id": "toolu_01718vrdvN5JUCW6DK8BEAKa",
      "name": "end_phase",
      "arguments": {
       "note": "All doors and windows are placed."
@@ -2265,68 +1951,67 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 4,
-    "cached_input_tokens": 47033,
-    "cache_write_tokens": 1753,
-    "output_tokens": 768
+    "cached_input_tokens": 50967,
+    "cache_write_tokens": 446,
+    "output_tokens": 592
    },
    "tool_requests": [
     {
-     "id": "toolu_019xjHuXSjegnxKrggyFNnKq",
+     "id": "toolu_01PfLLRrHFK7Wfv7SN5Xz95W",
      "name": "overlay_geometry",
      "arguments": {
-      "note": "Checking the sconce and hearth light positions.",
-      "region": {
-       "x": 4.5,
-       "y": 2.5,
-       "width": 17,
-       "height": 18
-      },
+      "note": "Checking lit sconces and hearths.",
       "include_committed": true,
+      "region": {
+       "x": 8,
+       "y": 7.5,
+       "width": 13.5,
+       "height": 13
+      },
       "lights": [
        {
-        "id": "l-corridor",
+        "id": "L-corr",
         "position": {
-         "x": 11.65,
+         "x": 11.75,
          "y": 9.0
         }
        },
        {
-        "id": "l-hall-n",
+        "id": "L-hall-n",
         "position": {
-         "x": 17.46,
+         "x": 17.45,
          "y": 12.35
         }
        },
        {
-        "id": "l-hall-sw",
-        "position": {
-         "x": 9.45,
-         "y": 19.65
-        }
-       },
-       {
-        "id": "l-hall-se",
+        "id": "L-hall-s",
         "position": {
          "x": 17.5,
-         "y": 19.65
+         "y": 19.7
         }
        },
        {
-        "id": "l-hearth-hall",
+        "id": "L-hall-sw",
         "position": {
-         "x": 13.7,
-         "y": 12.75
+         "x": 9.5,
+         "y": 19.7
         }
        },
        {
-        "id": "l-hearth-east",
+        "id": "L-hearth",
         "position": {
-         "x": 19.9,
-         "y": 8.8
+         "x": 13.5,
+         "y": 12.8
+        }
+       },
+       {
+        "id": "L-oven",
+        "position": {
+         "x": 20,
+         "y": 8.9
         }
        }
-      ],
-      "scale": 1
+      ]
      }
     }
    ]
@@ -2337,67 +2022,127 @@
    "reasoning": null,
    "usage": {
     "input_tokens": 2,
-    "cached_input_tokens": 48786,
-    "cache_write_tokens": 3163,
-    "output_tokens": 392
+    "cached_input_tokens": 51413,
+    "cache_write_tokens": 2079,
+    "output_tokens": 337
    },
    "tool_requests": [
     {
-     "id": "toolu_01W8ScbVjF9d9bEjw65WNYK4",
+     "id": "toolu_01Y7SRnzMSXrSFgkzLsASMr6",
      "name": "commit_lights",
      "arguments": {
-      "note": "Committing the lit sconces and the two hearths.",
+      "note": "Committing the lit lamps and the two hearths.",
       "lights": [
        {
-        "id": "l-corridor",
+        "id": "L-corr",
         "position": {
-         "x": 11.65,
+         "x": 11.6,
          "y": 9.0
         }
        },
        {
-        "id": "l-hall-n",
+        "id": "L-hall-n",
         "position": {
-         "x": 17.46,
+         "x": 17.45,
          "y": 12.35
         }
        },
        {
-        "id": "l-hall-sw",
-        "position": {
-         "x": 9.45,
-         "y": 19.65
-        }
-       },
-       {
-        "id": "l-hall-se",
+        "id": "L-hall-s",
         "position": {
          "x": 17.5,
-         "y": 19.65
+         "y": 19.7
         }
        },
        {
-        "id": "l-hearth-hall",
+        "id": "L-hall-sw",
         "position": {
-         "x": 13.7,
-         "y": 12.75
+         "x": 9.5,
+         "y": 19.7
         }
        },
        {
-        "id": "l-hearth-east",
+        "id": "L-hearth",
         "position": {
-         "x": 19.9,
-         "y": 8.8
+         "x": 13.5,
+         "y": 12.8
+        }
+       },
+       {
+        "id": "L-oven",
+        "position": {
+         "x": 20,
+         "y": 8.9
         }
        }
       ]
      }
-    },
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 53492,
+    "cache_write_tokens": 377,
+    "output_tokens": 54
+   },
+   "tool_requests": [
     {
-     "id": "toolu_01DrCE5hhN4CuEGm4cDKfoAX",
+     "id": "toolu_018FBUkdYk8735yGRE25iZGX",
+     "name": "end_phase",
+     "arguments": {
+      "note": "Light sources placed."
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "Already viewed the full overlay earlier; the result matched.",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 4,
+    "cached_input_tokens": 53869,
+    "cache_write_tokens": 310,
+    "output_tokens": 151
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01NCgoaNFx5dNGM25AL8vyLx",
+     "name": "overlay_geometry",
+     "arguments": {
+      "note": "Final look at the whole traced inn.",
+      "include_committed": true,
+      "region": {
+       "x": 4,
+       "y": 2,
+       "width": 18,
+       "height": 19
+      }
+     }
+    }
+   ]
+  },
+  {
+   "stop": "actions",
+   "text": "",
+   "reasoning": null,
+   "usage": {
+    "input_tokens": 2,
+    "cached_input_tokens": 54179,
+    "cache_write_tokens": 2775,
+    "output_tokens": 68
+   },
+   "tool_requests": [
+    {
+     "id": "toolu_01A4ZgwXcWiEmZig7hjZmCpA",
      "name": "finish",
      "arguments": {
-      "note": "Walls, doors, windows and lights of the tavern are all committed."
+      "note": "The inn's walls, doors, windows and lights are all committed and checked."
      }
     }
    ]

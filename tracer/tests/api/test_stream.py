@@ -19,7 +19,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from tests.replay.adapter import ReplayAdapter, Script, Timed, ask, turn
+from tests.replay.adapter import ReplayAdapter, Script, Timed, ask, to_last_phase, turn
 from tests.replay.clock import HandClock
 from tests.replay.kit import settle, until
 from tests.replay.scripted import ScriptedModel
@@ -325,7 +325,14 @@ async def test_the_agent_starts_when_the_stream_is_opened(tmp_path: Path) -> Non
 
 async def test_a_second_opening_is_refused_and_the_first_goes_on(tmp_path: Path) -> None:
     """FR-048: a trace cannot be joined again."""
-    async with serve(tmp_path, [Timed(5.0, turn(fin()))]) as served:
+    async with serve(
+        tmp_path,
+        [
+            Timed(5.0, turn(ask("end_phase", note="This phase is done."))),
+            *to_last_phase(3),
+            turn(fin()),
+        ],
+    ) as served:
         trace_id = await started(served.http)
         async with Reader(served.http, trace_id) as reader:
             await reader.next()
@@ -338,7 +345,7 @@ async def test_a_second_opening_is_refused_and_the_first_goes_on(tmp_path: Path)
             rest = await reader.rest()
             assert rest[-1].event == "completed"
         problem(await served.http.get(events_of(trace_id)), 409, "stream_already_opened")
-        assert len(served.adapter.requests) == 1
+        assert len(served.adapter.requests) == len(served.settings.phases)
 
 
 async def test_the_events_of_a_trace_that_is_not_held_are_not_found(tmp_path: Path) -> None:

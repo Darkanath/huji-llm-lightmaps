@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from tests.conftest import RealToolbox
-from tests.replay.recorded import OPENAI, replayed
+from tests.replay.recorded import OPENAI, committed_before, replayed
 from tests.replay.recorder import load
 from tests.replay.service import API
 
@@ -28,6 +28,7 @@ def test_the_recording_is_a_whole_trace_of_the_sample_map() -> None:
     assert [request.name for request in recording.turns[-1].tool_requests][-1] == "finish"
     assert all(turn.stop == "actions" for turn in recording.turns)
     assert recording.counts["walls"] > 0 and recording.counts["portals"] > 0
+    assert committed_before(recording, len(recording.turns)) == recording.counts
 
 
 async def test_the_recorded_trace_goes_from_map_to_a_valid_export(

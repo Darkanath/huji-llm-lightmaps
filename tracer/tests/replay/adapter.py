@@ -70,6 +70,13 @@ def turn(
     )
 
 
+def to_last_phase(count: int = 4) -> list[ModelTurn]:
+    """``count`` answers that each end the phase they are in and do nothing else: what stands
+    between a script's work and its ``finish``, which is accepted only in the last phase. Four
+    lead from the first of the committed configuration's five phases to the last."""
+    return [turn(ask("end_phase", note="This phase is done.")) for _ in range(count)]
+
+
 class ReplayAdapter:
     """Plays a script through the adapter interface, on the injected clock."""
 
