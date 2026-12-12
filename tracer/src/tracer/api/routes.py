@@ -6,9 +6,11 @@ writes an image runs in a thread, so that a large map never holds up a trace's s
 """
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Annotated, Any
+from typing import Annotated
+from uuid import uuid4
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import Response
@@ -17,9 +19,11 @@ from pydantic import ConfigDict
 
 from tracer.adapters.base import ModelAdapter
 from tracer.api.problems import problem
+from tracer.api.stream import EventStream, sse_lines
 from tracer.clock import Clock
 from tracer.config import Settings
 from tracer.contract.models import (
+    CancelAccepted,
     ConfirmedGrid,
     Extension,
     GridConfirmation,
@@ -33,6 +37,8 @@ from tracer.contract.models import (
     Problem,
     Provider,
     Theme,
+    TraceStart,
+    TraceStarted,
 )
 from tracer.contract.models import Settings as ContractSettings
 from tracer.fixed import API_PREFIX, CONTRACT_VERSION
@@ -42,6 +48,8 @@ from tracer.maps.proposal import GridMeasurement, measure_grid, proposal_for
 from tracer.session import HeldMap, Session
 from tracer.store import Store
 from tracer.toolbox import Toolbox
+from tracer.trace.calls import CANCELLED, READER_WENT_AWAY
+from tracer.trace.run import StreamAlreadyOpened, TraceRun
 
 
 class Refused(Exception):
@@ -62,7 +70,11 @@ class Deps:
     toolbox: Toolbox
     clock: Clock
     store: Store
-    session: Session[Any]
+    session: Session[TraceRun]
+    prompts: tuple[str, tuple[str, ...]]
+    """The system prompt and each phase's prompt, read once when the service starts."""
+    record: Callable[[TraceRun], None]
+    """Writes a trace's record when the trace has ended."""
 
 
 def add_routes(app: FastAPI, deps: Deps) -> None:
@@ -71,6 +83,7 @@ def add_routes(app: FastAPI, deps: Deps) -> None:
     _add_map_routes(app, deps)
     _add_proposal_route(app, deps)
     _add_grid_routes(app, deps)
+    _add_trace_routes(app, deps)
 
 
 def _media_types(settings: Settings) -> dict[str, str]:
@@ -343,3 +356,104 @@ def _add_grid_routes(app: FastAPI, deps: Deps) -> None:
         return Response(
             data, media_type=media_types[held.format], headers={"cache-control": "no-store"}
         )
+
+
+# --- traces -----------------------------------------------------------------------------------
+
+
+class _TraceStartAsWritten(TraceStart):
+    """The contract's ``TraceStart``, read strictly: an id is text."""
+
+    model_config = ConfigDict(strict=True)
+
+
+def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
+    settings = deps.settings
+    names = {
+        model.id: (provider.name, model.name)
+        for provider in settings.workspace.providers
+        for model in provider.models
+    }
+
+    def events_address(trace_id: str) -> str:
+        return f"{API_PREFIX}/traces/{trace_id}/events"
+
+    def held_trace(trace_id: str) -> TraceRun:
+        """The current trace, or ``trace_not_found``: a discarded trace is not found."""
+        run = deps.session.trace_with(trace_id)
+        if run is None:
+            raise Refused(problem("trace_not_found"))
+        return run
+
+    # The trace waits: the agent does not begin, and nothing is spent, until its stream is
+    # opened (FR-020). A trace that waits blocks nothing and the next start replaces it.
+    @app.post(f"{API_PREFIX}/traces", status_code=HTTPStatus.CREATED)
+    async def start_trace(start: _TraceStartAsWritten) -> TraceStarted:  # pyright: ignore[reportUnusedFunction]
+        held = deps.session.map_with(start.map_id)
+        if held is None:
+            raise Refused(problem("map_not_found"))
+        if deps.session.trace_running:
+            raise Refused(problem("trace_running"))
+        grid = deps.session.grid
+        if grid is None:
+            raise Refused(problem("grid_not_confirmed"))
+        model = settings.model(start.model_id)
+        if model is None:
+            raise Refused(problem("model_unknown"))
+        provider_name, model_name = names[model.id]
+        adapter = deps.adapters.get(model.provider_id)
+        if adapter is None:
+            raise Refused(
+                problem(
+                    "provider_key_missing",
+                    f"The key for {provider_name}, this model's provider, is not set.",
+                )
+            )
+        map_id = held.map_id
+        run = TraceRun(
+            trace_id=uuid4().hex,
+            source="screen",
+            settings=settings,
+            model=model,
+            model_name=model_name,
+            prompts=deps.prompts,
+            adapter=adapter,
+            toolbox=deps.toolbox,
+            store=deps.store,
+            clock=deps.clock,
+            map=held,
+            grid=grid,
+            measurement=deps.session.measurement,
+            record=deps.record,
+            on_measured=lambda measurement: deps.session.keep_measurement(map_id, measurement),
+        )
+        deps.session.hold_trace(run)  # Discards the trace before it (CR-004).
+        return TraceStarted(trace_id=run.trace_id, events_url=events_address(run.trace_id))
+
+    # Opening the stream starts the agent. A second opening is refused, also after the trace
+    # ended: a trace cannot be joined again (FR-048). When the response is over, however it
+    # ended, the trace is stopped: for a reader that went away this is the cancel (CR-010);
+    # for a trace that has ended it changes nothing.
+    # The route is declared with a plain response and returns the stream itself: declared as
+    # an event stream, the framework would take the route over and add its own keep-alive
+    # (research R15).
+    @app.get(f"{API_PREFIX}/traces/{{trace_id}}/events", response_class=Response)
+    async def get_events(trace_id: str) -> EventStream:  # pyright: ignore[reportUnusedFunction]
+        run = held_trace(trace_id)
+        try:
+            run.open()
+        except StreamAlreadyOpened:
+            raise Refused(problem("stream_already_opened")) from None
+        return EventStream(
+            sse_lines(run.events, settings.quiet_stream_seconds, deps.clock),
+            closed=lambda: run.stop(READER_WENT_AWAY),
+        )
+
+    # The answer says the request was received and nothing of how the trace ends: that is on
+    # its stream (CR-003). A trace that has ended is left as it is; one whose stream was never
+    # opened is reported as cancelled when it is opened.
+    @app.post(f"{API_PREFIX}/traces/{{trace_id}}/cancel", status_code=HTTPStatus.ACCEPTED)
+    async def cancel_trace(trace_id: str) -> CancelAccepted:  # pyright: ignore[reportUnusedFunction]
+        run = held_trace(trace_id)
+        run.stop(CANCELLED)
+        return CancelAccepted(trace_id=run.trace_id)

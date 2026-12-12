@@ -366,6 +366,27 @@ comment lines, and the module has a `KEEPALIVE_COMMENT` of its own. Whether
 checked in step 1; the interval of this service is a setting, so its own comment lines are
 sent whatever FastAPI does.
 
+**Settled in step 1 (T024)**, by reading `fastapi/routing.py` of 0.167.0 and by a test. FastAPI
+does send keep-alive comments itself, but only for a path operation that yields its events
+and is declared with `response_class=EventSourceResponse`: its routing layer then puts the
+generator behind a producer task and inserts `: ping` whenever 15 seconds pass without an
+item. That interval is the private constant `_PING_INTERVAL`, not a setting, and it runs on
+real time, not on the injected clock. This service therefore does not use that route form:
+the stream route is declared with a plain response and returns the stream itself
+(`api/stream.py`, a `StreamingResponse` with the event-stream media type, built from bytes by
+`format_sse_event`). FastAPI then adds nothing, and the only comment lines are the service's
+own, after `quiet_stream_seconds` on the injected clock. A test sets FastAPI's interval to
+50 ms and sees no comment line in 300 ms of real time. This differs from the stand-in, which
+yields `ServerSentEvent` and so has FastAPI's pings as well; the contract allows comment
+lines at any time, so both are within it.
+
+The reader going away: Uvicorn 0.56 states ASGI spec 2.3, for which Starlette's streaming
+response watches the connection for `http.disconnect` and cancels the stream at once. The
+response's own `closed` hook then stops the trace. A test closes a real connection during a
+model call and sees the trace end as cancelled inside the 2 seconds. Under a server stating
+spec 2.4 or later Starlette would notice only at the next line it sends, which is the next
+comment line at the latest.
+
 ## R10. Choosing the real backend or the stand-in
 
 **Decision**: the stand-in gets the Compose profile `standin`; the real service has none.
@@ -467,6 +488,6 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 | The exact shape of usage in an Interactions response | Step 4 |
 | The per-image limit of Anthropic's many-image requests | Step 2 |
 | Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Step 2 and step 4, by asking for the cell of a known feature |
-| Whether `EventSourceResponse` sends keep-alive comments by itself | Step 1 |
+| Whether `EventSourceResponse` sends keep-alive comments by itself | Settled at T024: yes, every 15 s of real time, for a route that yields; this service's route returns the response itself, so only its own comment lines are sent (R9) |
 | How long a real step takes, how many steps a real map needs, and what it costs | Step 2, reported before anything else is built |
 | Which of the stand-in's contract tests run, which are skipped, and whether any depends on the stand-in | Step 1 |

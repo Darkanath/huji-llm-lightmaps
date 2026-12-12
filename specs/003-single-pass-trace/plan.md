@@ -317,7 +317,8 @@ the result it gets back, both inside the conversation. The backend keeps no list
   against the generated contract model and appends it. Nothing else creates an event.
 - **The stream route** refuses a second opening, starts the trace's task on the first, and
   then reads the queue: an event when there is one, a comment line when the configured
-  interval has passed without one.
+  interval has passed without one. The route returns the
+  response itself, so the framework's own keep-alive is not in use (research R9, settled).
 - **The agent starts when the stream is opened** (FR-020), not when the trace is started.
 - **One stop mechanism**, `TraceRun.stop(ending)`: the first call records the ending and
   cancels the task that runs the graph, which abandons a model call or a toolbox call in

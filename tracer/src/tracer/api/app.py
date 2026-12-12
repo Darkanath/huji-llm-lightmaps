@@ -25,9 +25,8 @@ query, the headers and the bodies are never logged.
 
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from http import HTTPStatus
-from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -37,6 +36,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tracer.adapters.base import ModelAdapter
 from tracer.adapters.registry import AdapterEntry
+from tracer.agent.graph import read_prompts
 from tracer.api import routes
 from tracer.api.problems import problem, status_for
 from tracer.api.routes import Deps, Refused
@@ -47,6 +47,7 @@ from tracer.fixed import STORE_ROOT
 from tracer.session import Session
 from tracer.store import Store
 from tracer.toolbox import Toolbox
+from tracer.trace.run import TraceRun
 
 log = logging.getLogger("tracer.requests")
 
@@ -59,10 +60,13 @@ def create_app(
     clock: Clock,
     *,
     store: Store | None = None,
+    record: Callable[[TraceRun], None] | None = None,
 ) -> FastAPI:
     """The application for these settings, with one session.
 
-    ``store`` is the shared store; left out, the one mounted at ``STORE_ROOT``.
+    ``store`` is the shared store; left out, the one mounted at ``STORE_ROOT``. ``record``
+    writes an ended trace's record. The prompt files are read here, once: a prompt that
+    cannot be used stops the service at its start, not a trace in its middle.
     """
     # FastAPI's own description and its pages are not requests of the contract.
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
@@ -79,14 +83,16 @@ def create_app(
         toolbox=toolbox,
         clock=clock,
         store=Store(STORE_ROOT) if store is None else store,
-        session=Session[Any](),
+        session=Session[TraceRun](),
+        prompts=read_prompts(settings),
+        record=(lambda run: None) if record is None else record,
     )
     app.state.deps = deps
     routes.add_routes(app, deps)
     return app
 
 
-def session_of(app: FastAPI) -> Session[Any]:
+def session_of(app: FastAPI) -> Session[TraceRun]:
     """The one session of an application built by ``create_app``. For tests: no request of the
     contract shows what is held."""
     deps: Deps = app.state.deps
