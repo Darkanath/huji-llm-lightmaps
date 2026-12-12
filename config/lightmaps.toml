@@ -121,3 +121,205 @@ scenario = "success"
 
 # How many seconds the scenario's events are spread over.
 duration_seconds = 30
+
+
+# The real backend of the workspace screen (specs/003-single-pass-trace/data-model.md,
+# section 1). Read by the tracer service. Nothing here has a default in code: every setting
+# must be present, and an unknown one stops the service naming it. The values are
+# placeholders, to be set from the numbers of the first real traces (tasks.md, T034, T053).
+# The API keys are not in this file: it holds only the name of each provider's variable.
+[tracer]
+
+# --- Limits and timing -------------------------------------------------------------------
+# The most one trace may cost, as text so that no binary rounding touches it, and its currency.
+budget_cap = "1.00"
+currency = "USD"
+# The most model calls in a trace, and the most seconds from the moment the agent starts.
+step_limit = 60
+max_trace_seconds = 240
+# The most actions carried out from one answer; the rest are answered as not carried out.
+max_actions_per_step = 4
+# The most items a trace may commit.
+max_committed_items = 2000
+# The most feed lines a trace may produce. step_limit * (2 + max_actions_per_step) must not
+# exceed it: with these values 60 * 6 = 360 against 500.
+max_feed_lines = 500
+# The longest note and the longest provider reasoning line, in characters.
+max_note_chars = 200
+max_reasoning_chars = 300
+# How long one model call and one toolbox call may take, in seconds.
+model_call_timeout_seconds = 120
+toolbox_call_timeout_seconds = 30
+# How often a failed provider call is retried, and how often unusable output is corrected.
+provider_retries = 2
+output_corrections = 2
+# After this many seconds without an event the stream sends a comment line to stay open.
+quiet_stream_seconds = 15
+# The most tokens a model may write in one answer.
+max_output_tokens = 16000
+# The largest side, in pixels, of any image given to a model.
+model_image_max_px = 2000
+# Whether providers are asked for a summary of the model's reasoning, for every model. A model
+# reasons, and is billed for it, either way; this decides only whether a summary is asked for.
+provider_reasoning = false
+# Where the toolbox's MCP server is, and where trace records are written.
+toolbox_url = "http://toolbox:8000/mcp"
+records_dir = "/records"
+
+# --- What an exported light source and portal get besides their position ----------------
+[tracer.light]
+# The range is in grid cells.
+range = 6.0
+color = "#ffffff"
+intensity = 1.0
+
+[tracer.portal]
+# "closed" or "open".
+state = "closed"
+
+# --- Phases, in order -------------------------------------------------------------------
+# name is shown to the user; prompt is a file in tracer/prompts/.
+[[tracer.phases]]
+name = "Reading the map"
+prompt = "reading.md"
+
+[[tracer.phases]]
+name = "Tracing walls"
+prompt = "walls.md"
+
+[[tracer.phases]]
+name = "Placing portals"
+prompt = "portals.md"
+
+[[tracer.phases]]
+name = "Placing light sources"
+prompt = "lights.md"
+
+[[tracer.phases]]
+name = "Checking the result"
+prompt = "checking.md"
+
+# --- Providers: one per provider of [workspace], by its id ---------------------------------
+# adapter is the name of an adapter of the service; key_variable is the name of the
+# environment variable that holds the provider's API key.
+[tracer.providers.anthropic]
+adapter = "anthropic"
+key_variable = "ANTHROPIC_API_KEY"
+
+[tracer.providers.openai]
+adapter = "openai"
+key_variable = "OPENAI_API_KEY"
+
+[tracer.providers.google]
+adapter = "google"
+key_variable = "GOOGLE_API_KEY"
+
+# --- Models: one per model of [workspace], by its id -----------------------------------------
+# provider_model is the provider's own identifier (research.md R4; verified against the
+# provider only when the live check has run, see tracer/MODELS.md). effort is the level the
+# adapter passes in its provider's own parameter: it is what moves cost. Prices are per
+# million tokens of the currency above, as text. A provider that does not charge for writing
+# a cache has its input price there. long_context, where the provider has one, gives the
+# prices that apply to a call above that many input tokens.
+
+[tracer.models.claude-haiku]
+provider_model = "claude-haiku-5-5"
+effort = "low"
+[tracer.models.claude-haiku.prices]
+input = "0.10"
+cached_input = "0.01"
+cache_write = "0.125"
+output = "0.50"
+# Above 100,000 prompt tokens (research.md R4 gives input 0.50 and output 2.50; the other two
+# are in proportion to the input price).
+[tracer.models.claude-haiku.long_context]
+above_input_tokens = 100000
+input = "0.50"
+cached_input = "0.05"
+cache_write = "0.625"
+output = "2.50"
+
+[tracer.models.claude-sonnet]
+provider_model = "claude-sonnet-5-5"
+effort = "low"
+[tracer.models.claude-sonnet.prices]
+input = "2.00"
+cached_input = "0.10"
+cache_write = "2.50"
+output = "10.00"
+
+[tracer.models.claude-opus]
+provider_model = "claude-opus-5-5"
+effort = "low"
+[tracer.models.claude-opus.prices]
+input = "4.00"
+cached_input = "0.20"
+cache_write = "5.00"
+output = "20.00"
+
+# OpenAI: above 272,000 input tokens the input price doubles and the output price rises by half
+# (research.md R4); the cached price is taken to double with the input price.
+[tracer.models.openai-luna]
+provider_model = "gpt-6-luna"
+effort = "low"
+[tracer.models.openai-luna.prices]
+input = "0.10"
+cached_input = "0.01"
+cache_write = "0.10"
+output = "0.50"
+[tracer.models.openai-luna.long_context]
+above_input_tokens = 272000
+input = "0.20"
+cached_input = "0.02"
+cache_write = "0.20"
+output = "0.75"
+
+[tracer.models.openai-terra]
+provider_model = "gpt-6.1-terra"
+effort = "low"
+[tracer.models.openai-terra.prices]
+input = "1.00"
+cached_input = "0.05"
+cache_write = "1.00"
+output = "5.00"
+[tracer.models.openai-terra.long_context]
+above_input_tokens = 272000
+input = "2.00"
+cached_input = "0.10"
+cache_write = "2.00"
+output = "7.50"
+
+[tracer.models.openai-sol]
+provider_model = "gpt-6.2-sol"
+effort = "low"
+[tracer.models.openai-sol.prices]
+input = "2.00"
+cached_input = "0.10"
+cache_write = "2.00"
+output = "10.00"
+[tracer.models.openai-sol.long_context]
+above_input_tokens = 272000
+input = "4.00"
+cached_input = "0.20"
+cache_write = "4.00"
+output = "15.00"
+
+# Gemini 4 has no long-context price. Cache writes are charged from 2027-01-12 at 1.25 times the
+# input price (research.md R4); until then they cost the input price.
+[tracer.models.gemini-hydrogen]
+provider_model = "gemini-4-hydrogen"
+effort = "low"
+[tracer.models.gemini-hydrogen.prices]
+input = "1.50"
+cached_input = "0.075"
+cache_write = "1.50"
+output = "7.50"
+
+[tracer.models.gemini-neon]
+provider_model = "gemini-4-neon"
+effort = "low"
+[tracer.models.gemini-neon.prices]
+input = "3.00"
+cached_input = "0.15"
+cache_write = "3.00"
+output = "15.00"
