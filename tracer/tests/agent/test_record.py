@@ -35,12 +35,19 @@ from tests.replay.toolbox import FakeToolbox
 from tracer.adapters.base import ModelRequest, ModelTurn, ProviderFailure
 from tracer.agent.actions import ToolRequest
 from tracer.api.app import create_app
-from tracer.contract.models import Failed
+from tracer.contract.models import Failed, ToolCall
 from tracer.maps.proposal import GridMeasurement
 from tracer.store import Store
 from tracer.toolbox import ToolboxUnreachable
 from tracer.trace import record
-from tracer.trace.calls import CANCELLED, READER_WENT_AWAY
+from tracer.trace.calls import (
+    CANCELLED,
+    READER_WENT_AWAY,
+    Calls,
+    Commit,
+    ModelCall,
+    ToolboxAction,
+)
 from tracer.trace.cost import Usage, price
 from tracer.trace.record import RECORD_VERSION, money, record_lines, write_record
 from tracer.trace.run import TraceRun
@@ -62,6 +69,11 @@ type Line = dict[str, Any]
 def wall(item_id: str = "w1", x: float = 0.0) -> ToolRequest:
     item = {"id": item_id, "a": {"x": x, "y": 0.0}, "b": {"x": x + 1.0, "y": 0.0}}
     return ask("commit_walls", note="A note the record must not hold.", walls=[item])
+
+
+def crop(x: float = 0.0) -> ToolRequest:
+    region = {"x": x, "y": 0.0, "width": 1.0, "height": 1.0}
+    return ask("crop_region", note="Another note the record must not hold.", region=region)
 
 
 def fin() -> ToolRequest:
@@ -418,6 +430,118 @@ async def test_commits_are_recorded_accepted_or_refused_where_they_happened(
     assert (third["kind"], third["accepted"], third["item_ids"]) == ("portals", True, ["p1"])
 
 
+# --- the toolbox calls ------------------------------------------------------------------------
+
+
+async def test_a_toolbox_call_has_its_tool_summaries_outcome_and_duration(tmp_path: Path) -> None:
+    kit = kit_for(tmp_path, [Timed(2.0, turn(crop())), turn(fin())])
+    kit.toolbox.delay_next("crop_region", 3.0)
+    await play_run(kit)
+
+    (line,) = of(lines_of(kit), "toolbox_call")
+
+    kept = kit.run.calls.toolbox[0]
+    assert line == {
+        "type": "toolbox_call",
+        "trace_id": "trace-of-the-test",
+        "step": 1,
+        "tool": "crop_region",
+        "request_summary": kept.request_summary,
+        "outcome": "succeeded",
+        "outcome_summary": kept.outcome_summary,
+        "started_at": "2026-03-04T05:06:09.250Z",
+        "duration_ms": 3000,
+    }
+    # What the feed showed of the call, and nothing of the picture.
+    (shown,) = kit.of(ToolCall)
+    assert line["request_summary"] == shown.request_summary
+    assert line["outcome_summary"] == shown.outcome_summary
+    assert line["request_summary"] and line["outcome_summary"]
+
+
+async def test_lines_are_in_the_order_things_happened_within_a_step(tmp_path: Path) -> None:
+    script = [turn(crop(), wall("w1"), crop(1.0), wall("w2", x=1.0)), turn(crop(2.0), fin())]
+    _, lines = await recorded(tmp_path, script)
+
+    assert [(line["type"], line["step"]) for line in lines[1:-1]] == [
+        ("model_call", 1),
+        ("toolbox_call", 1),
+        ("commit", 1),
+        ("toolbox_call", 1),
+        ("commit", 1),
+        ("model_call", 2),
+        ("toolbox_call", 2),
+    ]
+
+
+async def test_a_toolbox_call_that_failed_has_the_tools_error_code(tmp_path: Path) -> None:
+    _, lines = await recorded(tmp_path, [turn(crop(), crop(99.0)), turn(fin())])
+
+    succeeded, failed_call = of(lines, "toolbox_call")
+
+    assert succeeded["outcome"] == "succeeded" and "error_code" not in succeeded
+    assert failed_call["outcome"] == "failed"
+    assert failed_call["error_code"] == "region_out_of_bounds"
+    assert failed_call["tool"] == "crop_region" and failed_call["step"] == 1
+
+
+async def test_a_toolbox_that_could_not_be_reached_is_recorded_as_unreachable(
+    tmp_path: Path,
+) -> None:
+    kit = kit_for(tmp_path, [turn(crop()), turn(fin())])
+    kit.toolbox.answer_next("crop_region", ToolboxUnreachable("crop_region: refused"))
+    await play_run(kit)
+    lines = lines_of(kit)
+
+    (line,) = of(lines, "toolbox_call")
+
+    assert line["outcome"] == "unreachable" and "error_code" not in line
+    assert "refused" not in json.dumps(lines)
+    assert of(lines, "summary")[0]["cause"] == "toolbox_unreachable"
+
+
+async def test_a_toolbox_call_abandoned_by_a_stop_is_recorded_as_abandoned(
+    tmp_path: Path,
+) -> None:
+    kit = kit_for(tmp_path, [turn(crop(), crop(1.0)), turn(fin())])
+    kit.toolbox.delay_next("crop_region", 10_000.0)
+    kit.run.open()
+    await until(lambda: kit.toolbox.in_flight == 1)
+    kit.run.stop(CANCELLED)
+    await kit.run.wait()
+
+    calls = of(lines_of(kit), "toolbox_call")
+
+    # The one in flight; the one after it was never made and has no line.
+    assert [(call["tool"], call["outcome"]) for call in calls] == [("crop_region", "abandoned")]
+
+
+def test_the_kept_calls_know_the_order_they_were_added_in() -> None:
+    calls = Calls()
+    usage = Usage(input_tokens=1, cached_input_tokens=0, cache_write_tokens=0, output_tokens=1)
+    first = ModelCall(1, 1, 1, 0.0, 1.0, "answered", usage, Decimal("0.1"))
+    action = ToolboxAction(1, "crop_region", "asked", "succeeded", "given", 1.0, 0.5)
+    commit = Commit(1, "walls", accepted=True, item_ids=("w1",))
+    second = ModelCall(2, 1, 1, 2.0, 1.0, "answered", usage, Decimal("0.1"))
+
+    for call in (first, action, commit, second):
+        calls.add(call)
+
+    assert calls.in_order == [first, action, commit, second]
+    assert (calls.model, calls.toolbox, calls.commits) == ([first, second], [action], [commit])
+
+    calls.last_answer_was_unusable()
+
+    # The call that was changed is the one in its place, not the one first added.
+    assert [getattr(call, "outcome", None) for call in calls.in_order] == [
+        "answered",
+        "succeeded",
+        None,
+        "unusable",
+    ]
+    assert calls.in_order[3] is calls.model[1]
+
+
 # --- the summary ------------------------------------------------------------------------------
 
 
@@ -516,7 +640,7 @@ async def test_a_record_holds_no_key_no_image_and_nothing_of_the_conversation(
     tmp_path: Path,
 ) -> None:
     script = [
-        turn(wall(), text="Words of the model.", reasoning="Thoughts of the model."),
+        turn(crop(), wall(), text="Words of the model.", reasoning="Thoughts of the model."),
         ProviderFailure("unavailable"),
         turn(fin()),
     ]
@@ -527,6 +651,7 @@ async def test_a_record_holds_no_key_no_image_and_nothing_of_the_conversation(
     for absent in (
         FAKE_KEY,
         "A note the record must not hold.",
+        "Another note the record must not hold.",
         "Words of the model.",
         "Thoughts of the model.",
         "You trace maps.",  # the system prompt of these tests

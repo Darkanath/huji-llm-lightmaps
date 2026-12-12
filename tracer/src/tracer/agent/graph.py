@@ -336,7 +336,7 @@ class _Nodes:
         def keep(
             outcome: ModelCallOutcome, usage: Usage = _NO_USAGE, cost: Decimal = Decimal(0)
         ) -> None:
-            agent.calls.model.append(
+            agent.calls.add(
                 ModelCall(
                     step=step,
                     phase=phase,
@@ -481,7 +481,7 @@ class _Nodes:
             result = commits.commit_lights(agent.committed, lights, *limits)
 
         if isinstance(result, commits.Accepted):
-            agent.calls.commits.append(Commit(step, kind, accepted=True, item_ids=ids))
+            agent.calls.add(Commit(step, kind, accepted=True, item_ids=ids))
             totals = result.totals
             text = (
                 f"Committed {_plural(result.count, singular)}. On the map so far: "
@@ -489,7 +489,7 @@ class _Nodes:
                 f"{_plural(totals.lights, 'light source')}."
             )
             return ToolResultEntry(request_id, text)
-        agent.calls.commits.append(Commit(step, kind, accepted=False, refusal=result.reason))
+        agent.calls.add(Commit(step, kind, accepted=False, refusal=result.reason))
         agent.events.emit_tool_call(
             action.name,
             summarise_request(action),
@@ -510,7 +510,7 @@ class _Nodes:
         request_summary = summarise_request(action)
 
         def keep(outcome: ToolboxOutcome, summary: str, error_code: str | None = None) -> None:
-            agent.calls.toolbox.append(
+            agent.calls.add(
                 KeptToolboxAction(
                     step=step,
                     tool=action.name,

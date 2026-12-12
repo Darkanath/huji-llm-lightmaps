@@ -1,17 +1,20 @@
 """The trace record (task T029; FR-058 to FR-061; data-model.md section 8).
 
 One JSON Lines file per trace, ``<records_dir>/<start, UTC>-<trace id>.jsonl``, of the shape
-of ``contracts/trace-record.schema.json``: a ``trace`` line, the ``model_call`` and ``commit``
-lines in the order they happened, and a ``summary`` line. It is written once, when the trace
-has ended: whole into a temporary file beside its place, then renamed, so that a reader never
-finds half a record. A trace that never started has none.
+of ``contracts/trace-record.schema.json``: a ``trace`` line, the ``model_call``,
+``toolbox_call`` and ``commit`` lines in the order they happened, and a ``summary`` line. It
+is written once, when the trace has ended: whole into a temporary file beside its place,
+then renamed, so that a reader never finds half a record. A trace that never started has
+none.
 
 The lines are made from what the run kept (``trace/calls.py``), which holds no key, no image
 data, none of a provider's words and nothing of the conversation; so neither does the record.
 Times are the date of the start plus seconds of the injected clock. An amount of money is
 text with six decimal places, so that nothing is lost to a float.
 
-This is the minimal record of the skeleton: the ``toolbox_call`` lines come with a later task.
+A ``toolbox_call`` line is written for every toolbox action of the model. The service's own
+calls outside a step (the grid measurement, the export) are not kept by the run and have no
+line yet.
 """
 
 import json
@@ -25,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from tracer.fixed import COST_DECIMAL_PLACES
 from tracer.maps.proposal import GridMeasurement
-from tracer.trace.calls import Commit, ModelCall
+from tracer.trace.calls import Commit, ModelCall, ToolboxAction
 
 if TYPE_CHECKING:
     from tracer.trace.run import TraceRun
@@ -116,15 +119,15 @@ def record_lines(run: "TraceRun") -> list[Line]:
         }
     ]
 
-    # In the order they happened: a step's calls to the model, then the commits of its answer.
-    steps = sorted({call.step for call in run.calls.model} | {c.step for c in run.calls.commits})
-    for step in steps:
-        for call in run.calls.model:
-            if call.step == step:
-                lines.append(_model_call(run, call, at(call.started)))
-        for commit in run.calls.commits:
-            if commit.step == step:
-                lines.append(_commit(run, commit))
+    # In the order they happened: a step's calls to the model, then the toolbox actions and
+    # the commits of its answer as they were carried out.
+    for kept in run.calls.in_order:
+        if isinstance(kept, ModelCall):
+            lines.append(_model_call(run, kept, at(kept.started)))
+        elif isinstance(kept, ToolboxAction):
+            lines.append(_toolbox_call(run, kept, at(kept.started)))
+        else:
+            lines.append(_commit(run, kept))
 
     summary: Line = {
         "type": "summary",
@@ -235,6 +238,24 @@ def _model_call(run: "TraceRun", call: ModelCall, started_at: str) -> Line:
         "cache_write_tokens": call.usage.cache_write_tokens,
         "cost": money(call.cost, run.settings.currency),
     }
+
+
+def _toolbox_call(run: "TraceRun", call: ToolboxAction, started_at: str) -> Line:
+    """One toolbox action of the model: the summaries are the ones the feed was sent."""
+    line: Line = {
+        "type": "toolbox_call",
+        "trace_id": run.trace_id,
+        "step": call.step,
+        "tool": call.tool,
+        "request_summary": call.request_summary,
+        "outcome": call.outcome,
+        "outcome_summary": call.outcome_summary,
+    }
+    if call.error_code is not None:
+        line["error_code"] = call.error_code
+    line["started_at"] = started_at
+    line["duration_ms"] = round(call.duration_seconds * 1000)
+    return line
 
 
 def _commit(run: "TraceRun", commit: Commit) -> Line:

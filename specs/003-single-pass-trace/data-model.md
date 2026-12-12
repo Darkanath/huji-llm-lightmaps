@@ -354,8 +354,14 @@ As built (T029, the minimal record of the skeleton):
   file in the same folder, then renamed. A record that cannot be written is logged by the
   kind of the error and changes nothing else; the temporary file is removed.
 - A trace cancelled before its stream was opened never started and has no record.
-- Lines are ordered by step: a step's `model_call` lines (its retries in order), then the
-  `commit` lines of its answer. The `toolbox_call` lines are not written yet.
+- Lines are in the order things happened: a step's `model_call` lines (its retries in
+  order), then the `toolbox_call` and `commit` lines of its answer as the actions were
+  carried out. The run keeps that order as calls are added (`Calls.add`, `Calls.in_order`).
+- A `toolbox_call` line is written for every toolbox action of the model, with the tool,
+  the two summaries the feed was sent, the outcome (`succeeded`, `failed`, `unreachable`,
+  `abandoned`), the tool's error code when it failed with one, the start and the duration.
+  The service's own calls outside a step (the grid measurement, the export; `step` 0 in the
+  schema) are not kept by the run and have no line yet.
 - Times are the date of the start plus seconds of the injected clock, to the millisecond.
 - `settings` holds, beside what the schema requires, the currency, the other limits and
   timeouts of `[tracer]` that governed the trace, and the names of the phases; `budget_cap`

@@ -103,13 +103,42 @@ class Commit:
     refusal: str | None = None
 
 
+type Kept = ModelCall | ToolboxAction | Commit
+
+
 @dataclass(slots=True)
 class Calls:
-    """Every call of one trace, in order."""
+    """Every call of one trace: by kind, and in the order they happened."""
 
     model: list[ModelCall] = field(default_factory=list[ModelCall])
     toolbox: list[ToolboxAction] = field(default_factory=list[ToolboxAction])
     commits: list[Commit] = field(default_factory=list[Commit])
+    _order: list[tuple[Literal["model", "toolbox", "commit"], int]] = field(
+        default_factory=list[tuple[Literal["model", "toolbox", "commit"], int]]
+    )
+    """Each call added, as its kind and its place in that kind's list."""
+
+    def add(self, call: Kept) -> None:
+        """Keep a call, after every call kept before it."""
+        if isinstance(call, ModelCall):
+            self._order.append(("model", len(self.model)))
+            self.model.append(call)
+        elif isinstance(call, ToolboxAction):
+            self._order.append(("toolbox", len(self.toolbox)))
+            self.toolbox.append(call)
+        else:
+            self._order.append(("commit", len(self.commits)))
+            self.commits.append(call)
+
+    @property
+    def in_order(self) -> list[Kept]:
+        """Every call, in the order they were added: the order they happened in."""
+        lists: dict[str, list[ModelCall] | list[ToolboxAction] | list[Commit]] = {
+            "model": self.model,
+            "toolbox": self.toolbox,
+            "commit": self.commits,
+        }
+        return [lists[kind][place] for kind, place in self._order]
 
     def last_answer_was_unusable(self) -> None:
         """The last model call answered, and its answer failed the check of its shape."""
