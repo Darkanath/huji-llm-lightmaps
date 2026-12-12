@@ -23,6 +23,9 @@ from tracer.contract.models import (
     ConfirmedGrid,
     Extension,
     GridConfirmation,
+    GridProposal,
+    GridProposalAvailable,
+    GridProposalUnavailable,
     ImageFormat,
     Limit,
     MapDetails,
@@ -35,6 +38,7 @@ from tracer.contract.models import Settings as ContractSettings
 from tracer.fixed import API_PREFIX, CONTRACT_VERSION
 from tracer.maps.grid import GridRefusal, confirm_grid
 from tracer.maps.images import ImageRefused, check_image, crop_to_working_image
+from tracer.maps.proposal import GridMeasurement, measure_grid, proposal_for
 from tracer.session import HeldMap, Session
 from tracer.store import Store
 from tracer.toolbox import Toolbox
@@ -65,6 +69,7 @@ def add_routes(app: FastAPI, deps: Deps) -> None:
     """Every request of the contract."""
     _add_settings_route(app, deps)
     _add_map_routes(app, deps)
+    _add_proposal_route(app, deps)
     _add_grid_routes(app, deps)
 
 
@@ -211,6 +216,46 @@ def _add_map_routes(app: FastAPI, deps: Deps) -> None:
             width_px=held.width_px,
             height_px=held.height_px,
             format=held.format,
+        )
+
+
+# --- the grid proposal ------------------------------------------------------------------------
+
+
+async def measurement_of(deps: Deps, held: HeldMap) -> GridMeasurement:
+    """The toolbox's measurement of this map's original image, made once.
+
+    A measurement that was made is kept with the map; one that could not be made is asked for
+    again the next time, since the toolbox may be back.
+    """
+    kept = deps.session.measurement
+    if kept is not None and kept.status != "unavailable":
+        return kept
+    measurement = await measure_grid(
+        deps.toolbox, held.original_image_id, deps.settings.snap_tolerance_cells
+    )
+    deps.session.keep_measurement(held.map_id, measurement)
+    return measurement
+
+
+def _add_proposal_route(app: FastAPI, deps: Deps) -> None:
+    # No model is called (FR-013), and nothing is confirmed: the session's grid is not touched
+    # (FR-014).
+    @app.get(f"{API_PREFIX}/maps/{{map_id}}/grid-proposal")
+    async def get_grid_proposal(map_id: str) -> GridProposal:  # pyright: ignore[reportUnusedFunction]
+        held = _held_map(deps, map_id)
+        measurement = await measurement_of(deps, held)
+        if deps.session.map_with(map_id) is None:  # Replaced while the toolbox measured.
+            raise Refused(problem("map_not_found"))
+        proposal = proposal_for(
+            measurement, held.width_px, held.height_px, deps.settings.workspace.max_columns
+        )
+        if proposal.columns is None or proposal.source is None:
+            return GridProposal(
+                GridProposalUnavailable(available=False, reason=proposal.reason or "")
+            )
+        return GridProposal(
+            GridProposalAvailable(available=True, source=proposal.source, columns=proposal.columns)
         )
 
 

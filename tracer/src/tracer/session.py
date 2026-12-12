@@ -16,6 +16,7 @@ from typing import Protocol
 from uuid import uuid4
 
 from tracer.maps.grid import ConfirmedGrid
+from tracer.maps.proposal import GridMeasurement
 
 
 class TraceRunning(Exception):
@@ -75,6 +76,19 @@ class Session[T: HeldTrace]:
         self._map: HeldMap | None = None
         self._grid: HeldGrid | None = None
         self._trace: T | None = None
+        self._measurement: GridMeasurement | None = None
+
+    @property
+    def measurement(self) -> GridMeasurement | None:
+        """The toolbox's measurement of the current map's grid; None until the proposal is
+        asked for or a trace starts. It is of the original image, so it goes with the map
+        and stays when a grid is confirmed."""
+        return self._measurement
+
+    def keep_measurement(self, map_id: str, measurement: GridMeasurement) -> None:
+        """Keep the measurement of the map ``map_id``; of a map since replaced, nothing."""
+        if self.map_with(map_id) is not None:
+            self._measurement = measurement
 
     @property
     def map(self) -> HeldMap | None:
@@ -120,6 +134,7 @@ class Session[T: HeldTrace]:
         )
         self._grid = None
         self._trace = None
+        self._measurement = None
         return self._map
 
     def confirm_grid(self, grid: ConfirmedGrid, working_image_id: str) -> HeldGrid:

@@ -132,7 +132,7 @@ One `Session`, one of each below, replaced as the contract's rule CR-004 says.
 | `map_id` | given at submit |
 | `file_name`, `format`, `width_px`, `height_px` | of the original |
 | `original_image_id` | the original in the store |
-| `measurement` | see below; absent until the proposal is asked for or the trace starts |
+| `measurement` | see below; absent until the proposal is asked for or the trace starts. Made once for a map and kept; one that could not be made (`unavailable`) is asked for again at the next request |
 
 Image checks run in this order: file size, a full decode, the format, then the longer side
 against the dimension limit. An image Pillow flags as a decompression bomb is refused as

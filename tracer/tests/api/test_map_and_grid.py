@@ -29,8 +29,10 @@ from tests.replay.service import (
 )
 from tests.replay.toolbox import FakeToolbox
 from tracer.api.app import create_app, session_of
+from tracer.api.routes import Deps
 from tracer.fixed import BYTES_PER_MEGABYTE, CONTRACT_VERSION
 from tracer.store import Store, WriteFailed
+from tracer.toolbox import ToolboxUnreachable, ToolSucceeded
 
 MAPS = f"{API}/maps"
 
@@ -384,3 +386,103 @@ async def test_a_store_that_cannot_be_written_is_an_internal_error_and_says_no_m
     assert "secret-path" not in response.text and "Permission" not in response.text
     assert set(body) == {"kind", "message"}
     assert session_of(app).map is None
+
+
+# --- the grid proposal (T021) -----------------------------------------------------------------
+
+
+def measured(cell: float, source: str = "detected") -> ToolSucceeded:
+    grid = {
+        "cell_size_px": cell,
+        "origin_px": {"x_px": 0.0, "y_px": 0.0},
+        "source": source,
+        "confirmed": False,
+    }
+    return ToolSucceeded({"found": True, "proposals": [{"grid": grid, "confidence": 0.7}]})
+
+
+def toolbox_of(app: FastAPI) -> FakeToolbox:
+    deps: Deps = app.state.deps
+    assert isinstance(deps.toolbox, FakeToolbox)
+    return deps.toolbox
+
+
+async def test_the_proposal_is_the_toolboxs_measurement_of_the_original(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    map_id = await submitted(client, 400, 300)
+    toolbox_of(app).answer_next("propose_grids", measured(66.4, "estimated"))
+
+    response = await client.get(f"{MAPS}/{map_id}/grid-proposal")
+
+    assert response.status_code == 200
+    assert response.json() == {"available": True, "source": "estimated", "columns": 6}
+    held = session_of(app).map
+    assert held is not None
+    assert [(c.tool, c.arguments) for c in toolbox_of(app).calls] == [
+        ("propose_grids", {"image_id": held.original_image_id})
+    ]
+
+
+async def test_a_proposal_confirms_nothing_and_calls_no_model(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """FR-013, FR-014."""
+    map_id = await submitted(client, 400, 300)
+    toolbox_of(app).answer_next("propose_grids", measured(100.0))
+
+    await client.get(f"{MAPS}/{map_id}/grid-proposal")
+
+    assert session_of(app).grid is None
+    problem(await client.get(f"{MAPS}/{map_id}/working-image"), 409, "grid_not_confirmed")
+
+
+async def test_a_measurement_is_made_once_for_a_map_and_again_for_the_next(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    map_id = await submitted(client, 400, 300)
+    toolbox_of(app).answer_next("propose_grids", measured(100.0))
+    first = (await client.get(f"{MAPS}/{map_id}/grid-proposal")).json()
+    again = (await client.get(f"{MAPS}/{map_id}/grid-proposal")).json()
+    assert first == again == {"available": True, "source": "detected", "columns": 4}
+    assert len(toolbox_of(app).calls) == 1
+    assert session_of(app).measurement is not None
+
+    other = await submitted(client, 640, 480)
+    assert session_of(app).measurement is None
+    toolbox_of(app).answer_next("propose_grids", measured(80.0))
+
+    assert (await client.get(f"{MAPS}/{other}/grid-proposal")).json()["columns"] == 8
+    assert len(toolbox_of(app).calls) == 2
+
+
+async def test_a_toolbox_that_cannot_be_reached_gives_no_proposal_and_is_asked_again(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    map_id = await submitted(client, 400, 300)
+    toolbox_of(app).answer_next("propose_grids", ToolboxUnreachable("propose_grids: refused"))
+
+    response = await client.get(f"{MAPS}/{map_id}/grid-proposal")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "available": False,
+        "reason": "The grid could not be measured just now.",
+    }
+    toolbox_of(app).answer_next("propose_grids", measured(100.0))
+    assert (await client.get(f"{MAPS}/{map_id}/grid-proposal")).json()["available"] is True
+
+
+async def test_no_grid_found_is_said_plainly(app: FastAPI, client: httpx.AsyncClient) -> None:
+    map_id = await submitted(client, 400, 300)
+    toolbox_of(app).answer_next("propose_grids", ToolSucceeded({"found": False, "proposals": []}))
+
+    body = (await client.get(f"{MAPS}/{map_id}/grid-proposal")).json()
+
+    assert body == {"available": False, "reason": "No grid could be found on this map."}
+
+
+async def test_a_proposal_for_a_map_that_is_not_held_is_not_found(
+    client: httpx.AsyncClient,
+) -> None:
+    problem(await client.get(f"{MAPS}/nothing/grid-proposal"), 404, "map_not_found")
