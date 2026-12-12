@@ -50,29 +50,55 @@ prices in `config/lightmaps.toml`.
 | Claude Sonnet 5.5 | 2.00 USD | 10.00 USD |
 | Claude Opus 5.5 | 4.00 USD | 20.00 USD |
 
-## Google: the adapter's first live call, 2026-12-12; the identifier check has not run
+## OpenAI: checked 2026-12-12, all three offered
 
-The key in `.env` is of the **free tier**. On it:
+| Configured model | Identifier | Effort | Offered | Image and tool | Region asked for | Outcome |
+|------------------|------------|--------|---------|----------------|------------------|---------|
+| `openai-luna` | `gpt-6-luna` | low | yes | yes | x 19, y 8, 2 by 2 | pass |
+| `openai-terra` | `gpt-6.1-terra` | low | yes | yes | first run x 18, y 8, 3 by 2; second run x 19, y 8, 2 by 2 | fail, then pass |
+| `openai-sol` | `gpt-6.2-sol` | low | yes | yes | x 19, y 8, 2 by 2 | pass |
 
-| Configured model | Identifier | In the provider's list | Called | Outcome |
-|------------------|------------|------------------------|--------|---------|
-| `gemini-hydrogen` | `gemini-4-hydrogen` | yes | yes, by a small script, not by the adapter | Shown a picture, it called the one tool offered; with the model's steps resent and a picture in the tool's result it called it again, rightly |
-| `gemini-neon` | `gemini-4-neon` | yes | no | 429: "limit: 0 input tokens per minute on Free Tier" |
+The check ran twice, because the first run's lines were not kept. In the first run Terra
+put the fireplace's left side one column too far left; Luna and Sol passed both times. So
+all three identifiers are offered and take an image and the tools; Terra at low effort does
+not read the numbered edges reliably.
 
-The check of `tests/live/test_identifiers.py` has **not** run for either: the free tier
-allows `gemini-4-hydrogen` 20 requests a day, and the small calls used them. It needs a key
-of the paid tier. What the small calls showed is in research R4, "Google, as run".
+**Found before the check, by small live calls** (research R4, "OpenAI, as run").
+
+- Until the afternoon of 2026-12-12 every call was answered 429, `insufficient_quota`: the
+  account had no credit. The adapter classes that as rejected, not as a rate limit.
+- All thirteen tools as strict are a 400; the adapter sends as strict the same five tools
+  as the Anthropic one.
+- `gpt-6.2-sol` takes the levels `low` to `max`; `none` and `minimal` are a 400.
+- The provider's list also holds `gpt-6.3-astra`, of another family; no newer Sol, Terra or
+  Luna is listed.
+
+## Google: checked 2026-12-12, both pass
+
+| Configured model | Identifier | Effort | Offered | Image and tool | Region asked for | Outcome |
+|------------------|------------|--------|---------|----------------|------------------|---------|
+| `gemini-hydrogen` | `gemini-4-hydrogen` | low | yes | yes | x 19, y 8, 2 by 2 | pass |
+| `gemini-neon` | `gemini-4-neon` | low | yes | yes | x 19, y 8, 2 by 2 | pass |
+
+The check needs a key of the paid tier. On the free tier `gemini-4-neon` is not offered
+(429, "limit: 0 input tokens per minute") and `gemini-4-hydrogen` is limited to 20 requests
+a day.
+
+**Found before the check, by small live calls** (research R4, "Google, as run").
 
 - `gemini-4-hydrogen` rejects the thinking level `minimal`; `low` and `medium` were accepted.
+- `gemini-4-neon` accepts the thirteen tool schemas as defined and gives several requests in
+  one answer. It leaves the request that was being written out of a cut-short answer; the
+  adapter had dropped the last whole request of such an answer and now keeps it.
 - The pricing page says of the free tier that what is sent is used to improve the
-  provider's products. Only two drawn squares were sent; no map was.
+  provider's products. On the free tier only two drawn squares were sent; no map was.
 
-## OpenAI: nothing could be called, 2026-12-12
+## Effort of the strongest models, from real traces (2026-12-12)
 
-The key is accepted and `gpt-6-luna`, `gpt-6.1-terra` and `gpt-6.2-sol` are in the provider's
-list of models, but every call that generates is answered 429, `insufficient_quota`: the
-account has no credit. The list also holds `gpt-6.3-astra`, of another family; no newer Sol,
-Terra or Luna is listed.
+`openai-sol` and `gemini-neon` are set to `medium`: at that level each traced the tavern and
+the castle sample maps to the end with closer looks and portals, so no trace at `high` was
+made (`docs/results/single-pass-baseline/README.md`, traces 10 to 13). The other three
+models of the two providers are still at `low` and have traced nothing.
 
 ## Prices of the five, read 2026-12-12
 

@@ -272,7 +272,7 @@ output = "5.00"
 
 [tracer.models.openai-sol]
 provider_model = "gpt-6.2-sol"
-effort = "low"
+effort = "medium"
 [tracer.models.openai-sol.prices]
 input = "2.00"
 cached_input = "0.10"
@@ -292,7 +292,7 @@ output = "7.50"
 
 [tracer.models.gemini-neon]
 provider_model = "gemini-4-neon"
-effort = "low"
+effort = "medium"
 [tracer.models.gemini-neon.prices]
 input = "3.00"
 cached_input = "0.15"

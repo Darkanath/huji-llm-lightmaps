@@ -48,6 +48,10 @@ SAMPLE_MAPS = REPOSITORY / "toolbox" / "samples" / "maps"
 RECORDINGS = Path(__file__).resolve().parents[1] / "recordings"
 ANTHROPIC = RECORDINGS / "anthropic" / "tavern_map_grid-claude-opus.json"
 """One real trace of the tavern sample map by ``claude-opus`` at medium effort."""
+OPENAI = RECORDINGS / "openai" / "tavern_map_grid-openai-sol.json"
+"""One real trace of the tavern sample map by ``openai-sol`` at medium effort."""
+GOOGLE = RECORDINGS / "google" / "tavern_map_grid-gemini-neon.json"
+"""One real trace of the tavern sample map by ``gemini-neon`` at medium effort."""
 
 
 @dataclass
