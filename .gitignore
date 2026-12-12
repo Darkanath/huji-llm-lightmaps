@@ -67,3 +67,6 @@ Thumbs.db
 config/.e2e/
 frontend/playwright-report/
 frontend/test-results/
+
+# Trace outputs: downloaded files, records and pictures of real traces
+/out/

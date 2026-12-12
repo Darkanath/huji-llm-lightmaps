@@ -4,7 +4,16 @@
 
 **Created**: 2026-12-12
 
-**Status**: Draft
+**Status**: Complete (closed by the project owner on 2026-12-13), with these parts not built:
+
+- **Dropped**: User Story 5, the command line, with FR-072 to FR-075 and SC-020. Of User
+  Story 4, the schema test of the record and the broad search for keys and image data
+  (tasks T045 and T046). The search of the code for bare limits (T052, SC-019) and the
+  walk through the quickstart (T055).
+- **Deferred, not dropped**: User Story 6's check of proposal quality on the sample maps
+  (tasks T049 and T050, SC-021).
+
+User Stories 1, 2 and 3 are met as written.
 
 **Input**: User description: "Build Feature 3 of VTT Lightmap Tracer: the single-pass trace. This is the real backend for the workspace screen of Feature 2. It replaces the stand-in behind the same contract (contracts/workspace/v1/, version 1.0.0). A model from Anthropic, OpenAI or Google looks at the user's map and, using the agent toolbox of Feature 1, places walls, portals and light sources. The user watches it happen in the existing screen and downloads a Universal VTT file built from their own map and the traced geometry, for import into Roll20. The screen and the contract do not change in this feature." The full description is reproduced at the end of this file.
 
@@ -52,6 +61,35 @@ committed item appears on the screen at once. The trace passes through named pha
 exactly one way: completed, cancelled, failed or stopped at the budget cap. Whatever was
 committed can then be exported.
 
+## Clarifications
+
+### Session 2026-12-12
+
+- Q: Are the four open questions (OQ-1 to OQ-4) accepted with the choices this specification
+  made? → A: Yes, all four as proposed. They are decisions of the project owner. Contract
+  1.0.0 and the toolbox's contract stay unchanged in this feature.
+- Q: Is anything added to OQ-3? → A: Yes. When the measured grid has an offset, the trace
+  record notes it, so that a poor result can later be traced to a misaligned grid (FR-083).
+  The screen is still told nothing of the offset.
+- Q: Are the assumptions accepted (the suggested defaults, the phase names, the feed bound,
+  the limit on committed items, how commits appear in the feed, the other points listed in
+  the checklist's notes)? → A: Yes, as placeholders, to be tuned after the first real traces.
+- Q: When the real backend plays back recorded model responses instead of calling a provider,
+  is that mode available only to the test suite, or can it also be switched on in a running
+  stack? → A: Tests only. It is put in place by the test suite and cannot be switched on by
+  configuration or environment in a started stack (FR-084).
+- Q: Should the backend ask each provider to return the model's reasoning during a trace,
+  where the chosen model offers it? → A: One setting in the configuration for all models, off
+  by default, so that tokens and money are not spent on it unasked. When it is off, the feed's
+  reasoning lines are the model's notes only (FR-085).
+- Q: Should a trace also have a limit on its total running time, after which it ends as failed
+  and keeps what was committed? → A: Yes. One configured limit on a trace's total time, with a
+  default of 10 minutes (first answered as 4 minutes; set to 10 by the project owner on
+  2026-12-12); reaching it ends the trace as failed with a plain reason,
+  and everything committed is kept (FR-086).
+- Q: For which providers will there be an API key to record a real trace for the tests? → A:
+  All three (Anthropic, OpenAI, Google). FR-079 stands as written.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Trace a map with a real model and import the result (Priority: P1)
@@ -59,7 +97,7 @@ committed can then be exported.
 A game master starts the stack with an Anthropic API key, loads a battlemap, accepts or
 corrects the proposed grid, chooses a Claude model and starts the trace. Walls, portals and
 light sources appear on the map as the model commits them; the feed shows the model's notes,
-its reasoning where the provider gives it, and its toolbox calls; the status area shows the
+its reasoning when that is turned on and the provider gives it, and its toolbox calls; the status area shows the
 current phase. When the trace completes, the user downloads a Universal VTT file that contains
 their own map and exactly the geometry on the screen, and imports it into Roll20.
 
@@ -144,6 +182,9 @@ the export is partial.
    as failed, saying a part of the application is not reachable.
 7. **Given** a running trace, **When** the agent reaches its step limit without finishing,
    **Then** the trace ends as failed, saying the trace took more steps than allowed.
+   Likewise, **When** the trace has run for the configured total time without finishing,
+   **Then** it ends as failed, saying the trace took longer than allowed, and what was
+   committed is kept.
 8. **Given** any failed trace, **When** the reason is shown, **Then** it contains no API key
    and no raw text from the provider.
 9. **Given** a running trace, **When** its cost reaches the configured budget cap, **Then** no
@@ -197,6 +238,15 @@ that it is offered and can be started, with no other change.
 
 ### User Story 4 - Know what a trace cost and keep its record (Priority: P2)
 
+> **As closed, 2026-12-13**: met by the record as built. Every ended trace has one record on
+> disk with its model calls, the toolbox calls of the model, its commits and its summary,
+> beside the settings and the grid measurement. Not built: the test that validates each
+> record against its schema for every ending and compares it with the stream (T045), and
+> the broad search of logs, records, responses and events for a key or image data (T046).
+> Acceptance scenario 4 is therefore covered only as far as the tests of the failures go
+> (nothing a provider says, and no key, through each of the three real adapters) and the
+> scan of the committed recordings.
+
 After a trace the user sees its cost. The project owner finds a record of the trace on disk:
 every model call with model, tokens in and out, latency and cost, and every toolbox call with
 its outcome, grouped under that trace. Records of different traces can be compared.
@@ -205,8 +255,8 @@ its outcome, grouped under that trace. Records of different traces can be compar
 have a cap. The cap is part of User Story 2; the cost shown and the record on disk make spending
 explainable and are what the evaluation feature will read.
 
-**Independent Test**: Run recorded traces with known token counts and check the reported cost
-against a hand calculation from the configured prices. Open the record of each trace and check
+**Independent Test**: Run recorded traces with known token counts and check that the reported
+cost is the estimate the configured prices give for them. Open the record of each trace and check
 that its calls, totals and ending match the events the screen received.
 
 **Acceptance Scenarios**:
@@ -225,6 +275,9 @@ that its calls, totals and ending match the events the screen received.
 ---
 
 ### User Story 5 - Run a trace from the command line (Priority: P2)
+
+> **Out of scope**: dropped by the project owner on 2026-12-13. No `tracer trace` command
+> exists. The text below is kept as it was written.
 
 The project owner runs one command with a map file, a number of columns and a model. The same
 trace runs without the screen, and produces the Universal VTT file and the trace record. The
@@ -288,8 +341,9 @@ reason given when there is no proposal.
   proposal is the usable number of columns whose cell size is nearest the measured one; if no
   number is usable, the answer is "not available".
 - **Measured grid does not start at the corner**: the toolbox's measurement has an offset. The
-  proposal still carries columns only; the offset is not used and not reported (grid offsets
-  are out of scope). The overlay may then not sit on the drawn lines, and the user sees that.
+  proposal still carries columns only; the offset is not used and not reported to the screen
+  (grid offsets are out of scope). The overlay may then not sit on the drawn lines, and the
+  user sees that. The trace record notes the offset (FR-083).
 - **The trace is started but its stream is never opened**: no model call is made and nothing
   is spent. Starting another trace replaces it, as the contract says.
 - **Cancel arrives while a commit is being sent**: an item is either committed in full, and
@@ -313,7 +367,10 @@ reason given when there is no proposal.
   the toolbox being unreachable ends the trace.
 - **The model declares itself finished having committed nothing**: the trace ends as completed
   with counts of zero, and the export is refused as "nothing to export".
-- **The model never declares itself finished**: the step limit ends the trace as failed.
+- **The model never declares itself finished**: the step limit or the limit on total time,
+  whichever is reached first, ends the trace as failed.
+- **The limit on total time is reached during a model call**: the call is abandoned, as on a
+  cancel, and the trace ends as failed within 2 seconds of the limit.
 - **A single model call costs more than what is left of the budget**: the cost is known only
   when the call returns. The cap can therefore be exceeded by at most one call; no call is
   started once the cap is reached, and the reported cost is the true total.
@@ -354,10 +411,11 @@ reason given when there is no proposal.
   configuration unchanged, and the toolbox's maximum image dimension as the same single
   setting the toolbox reads.
 - **FR-004**: Every limit and default of this feature MUST come from the shared configuration:
-  the budget cap per trace and its currency; the step limit; the most actions in one step; the
+  the budget cap per trace and its currency; the step limit; the longest a trace may run in total; the most actions in one step; the
   most committed items; the most feed lines a trace may produce; the longest note and the
   longest reasoning line; timeouts for model calls and toolbox calls; retry counts for provider
-  errors and for unusable output; the interval at which a quiet stream is kept open; prices per
+  errors and for unusable output; the pause before a provider call is retried; the interval at which a quiet stream is kept open; whether reasoning summaries are
+  requested from providers; the effort level of each model; prices per
   model; the provider identifier of each model; the name of the environment variable that
   holds each provider's key; light source and portal defaults; phase names and their order;
   where trace records are saved.
@@ -434,7 +492,9 @@ reason given when there is no proposal.
 - **FR-030**: The geometry of the export MUST be exactly the committed items: the same items,
   kinds and coordinates the screen was sent. Drafts MUST NOT be exported.
 - **FR-031**: The model MUST end its pass by an explicit statement that it is finished. Only
-  then does the trace end as completed.
+  then does the trace end as completed. The statement MUST be accepted only in the last
+  phase. In an earlier phase it MUST be refused, with a reason that tells the model to end
+  the current phase first, and the trace goes on.
 - **FR-032**: The toolbox says "door" where the contract says "portal". The backend MUST
   translate in both directions, and every text the backend writes for the user (event types,
   summaries, reasons) MUST say "portal".
@@ -446,17 +506,26 @@ reason given when there is no proposal.
   each at most once, and never backwards.
 - **FR-034**: Phase names and their order MUST be defined in one place, the shared
   configuration, and MUST reach the screen only through the contract.
-- **FR-035**: A trace that completes MUST have reported every phase. A trace that ends in
-  another way reports only the phases it reached.
+- **FR-035**: A phase MUST be reported only when the model enters it; no phase is reported
+  as passed without having been entered. A trace that completes MUST therefore have entered,
+  and reported, every phase. A trace that ends in another way reports only the phases it
+  entered.
 - **FR-036**: Every toolbox call the model makes MUST appear in the feed as a tool call, with
   the tool's name, a short summary of the request, its outcome (succeeded or failed) and a
   short summary of the outcome. A refused commit appears the same way, as failed. Accepted
   commits appear as geometry on the map, not as feed lines.
 - **FR-037**: The summaries MUST be written by the backend from the call and its result, in
   plain language, and MUST NOT contain image data or identifiers of stored files.
-- **FR-038**: Reasoning lines MUST carry (a) the reasoning the provider makes available for
-  the chosen model, when it makes any, and (b) the model's own notes. At most one line of each
-  is sent per step.
+- **FR-038**: Reasoning lines MUST carry (a) the model's own notes, always, and (b) the
+  reasoning the provider makes available for the chosen model, when provider reasoning is
+  turned on (FR-085) and the provider gives any. At most one line of each is sent per step.
+- **FR-085**: Whether the backend asks providers for a summary of the model's reasoning, and
+  shows it in the feed, MUST be one setting of the shared configuration that applies to every
+  model, and MUST be off by default. The setting controls whether reasoning summaries are
+  requested and shown, not whether the model reasons: a model reasons, and is billed for it,
+  as its provider and its configured effort level decide. When the setting is off, the backend
+  MUST NOT request a summary from any provider and the feed's reasoning lines are the model's
+  notes only. The trace record states whether it was on.
 - **FR-039**: A note or reasoning line longer than its configured length MUST be shortened to
   it, visibly.
 - **FR-040**: Events MUST be numbered and delivered as the contract requires: from 1, rising
@@ -477,7 +546,7 @@ reason given when there is no proposal.
   configured retries; a model call that exceeds its timeout through the configured retries; a
   refusal by the provider; output that cannot be used after the configured number of
   corrections; the toolbox being unreachable or exceeding its timeout; the step limit being
-  reached; the most committed items being reached; or an unexpected error in the backend.
+  reached; the limit on total time being reached (FR-086); the most committed items being reached; or an unexpected error in the backend.
 - **FR-045**: The reason of a failed or capped trace MUST be plain language written by the
   backend for that kind of failure. It MUST NOT contain an API key, and MUST NOT contain text
   taken from a provider's error message.
@@ -485,6 +554,11 @@ reason given when there is no proposal.
   When the trace's cost has reached the configured budget cap, no further model call MUST be
   made, and the trace MUST end as stopped at the cap. The cap can be exceeded by at most the
   cost of one call.
+- **FR-086**: A trace MUST have one configured limit on its total running time, measured from
+  the moment the agent starts. When it is reached the trace MUST end as failed within 2
+  seconds, with a reason that says the trace took longer than allowed: a model call in
+  progress is abandoned, no further model call or toolbox call is made, and everything
+  committed is kept. The limit applies equally to a trace run from the command line.
 - **FR-047**: A trace MUST NOT produce more feed lines than the configured most, which
   defaults to what the screen was measured for (500). This MUST hold by construction: the
   step limit multiplied by the most feed lines one step can produce (one reasoning line, one
@@ -544,9 +618,11 @@ reason given when there is no proposal.
 
 #### Cost and records
 
-- **FR-066**: The cost of a model call MUST be calculated from the tokens in and out that the
-  provider reports for it and the prices configured for that model. The cost of a trace is the
-  sum over its calls, in the one configured currency.
+- **FR-066**: The cost of a model call MUST be estimated from the tokens in and out that the
+  provider reports for it and the list prices configured for that model. The cost of a trace is
+  the sum over its calls, in the one configured currency. It is an estimate, not the provider's
+  invoice: a price the provider applies that the configuration does not hold is not modelled.
+  The budget cap stops a trace on this estimate.
 - **FR-067**: Every model call MUST be recorded with the model, tokens in and out, latency,
   cost and outcome, including calls that were retried, failed or abandoned.
 - **FR-068**: Every toolbox call MUST be recorded with the tool, a summary of the request, its
@@ -556,6 +632,12 @@ reason given when there is no proposal.
   provider; the map's file name and sizes; the confirmed grid; the committed geometry; the
   phases reached; the ending with its reason; the counts, elapsed time and cost; whether the
   result is partial; and the settings that governed the trace.
+- **FR-083**: The record of each trace MUST hold the toolbox's grid measurement of the map:
+  whether a grid was found, its source, its cell size and its offset from the map's top-left
+  corner. When the offset is not zero, the record MUST say that the measured grid does not
+  start at the corner the confirmed grid starts at, so that a poor result can be traced to a
+  misaligned grid. The command-line run takes the measurement for the record too. A
+  measurement that could not be taken is recorded as such and stops nothing.
 - **FR-070**: A record MUST be self-contained and in a documented, structured form that a
   program can read and that can be shipped to an observability tool without conversion by
   hand. Shipping it anywhere is out of scope.
@@ -563,6 +645,9 @@ reason given when there is no proposal.
   deletes them.
 
 #### Running without the screen
+
+> **Out of scope**: FR-072 to FR-075 were dropped by the project owner on 2026-12-13, with
+> User Story 5.
 
 - **FR-072**: The same trace MUST be runnable from a command line, given a map file, a number
   of columns and a model, and MUST produce the Universal VTT file and the trace record.
@@ -580,6 +665,10 @@ reason given when there is no proposal.
 
 - **FR-076**: The contract tests written for the stand-in MUST run unchanged against the real
   backend and pass. For them the real backend runs with recorded responses.
+- **FR-084**: Playing back recorded responses in place of a provider MUST be possible only
+  from the test suite. No setting of the shared configuration and no environment variable of
+  a started stack or of the command-line run MUST turn it on, so a backend a person uses
+  always calls a real provider and its "not simulated" report is always true.
 - **FR-077**: The agent MUST be tested against recorded responses of real models. The whole
   test suite MUST run offline, with no key, and MUST cost nothing.
 - **FR-078**: Tests that call a real provider MUST be marked as such, MUST NOT run by default,
@@ -596,8 +685,8 @@ reason given when there is no proposal.
 
 The feature description asks that anything contract 1.0.0 cannot do be stated here, not
 solved by changing the contract. Each question has the choice this specification makes so that
-work can proceed with the contract unchanged; the choice stands unless the project owner
-decides otherwise.
+work can proceed with the contract unchanged. All four choices were accepted by the project
+owner on 2026-12-12 (see Clarifications) and are now decisions.
 
 - **OQ-1 Reason kinds of a failed trace.** The contract names four known kinds
   (`provider_error`, `provider_unavailable`, `invalid_model_output`, `internal_error`) and
@@ -611,6 +700,7 @@ decides otherwise.
   | Model call timed out after retries                  | `provider_unavailable`  |
   | Output unusable after corrections                   | `invalid_model_output`  |
   | Step limit reached; most committed items reached    | `invalid_model_output`  |
+  | Limit on total time reached (added with FR-086)     | `invalid_model_output`  |
   | Toolbox unreachable or timed out; unexpected error  | `internal_error`        |
 
   *Alternative*: add kinds such as `step_limit_reached` and `toolbox_unreachable`. The screen
@@ -621,11 +711,12 @@ decides otherwise.
   export is marked through the contract, and the fact is written in the trace record
   (FR-054); the file itself does not say it. *Alternative*: record it inside the file, as the
   toolbox already does for an unconfirmed grid. That needs an addition to the toolbox's
-  contract (not the workspace contract) and is a decision for the project owner.
+  contract (not the workspace contract) and is not done in this feature.
 - **OQ-3 A grid measured with an offset.** The contract's proposal carries a source and a
   number of columns only. When the toolbox measures a grid that does not start at the map's
-  corner, the backend cannot say so to the screen. *Choice made*: propose the columns and say
-  nothing of the offset, in line with the recorded deviation on grid offsets.
+  corner, the backend cannot say so to the screen. *Choice made*: propose the columns and tell
+  the screen nothing of the offset, in line with the recorded deviation on grid offsets.
+  *Added by the project owner*: the trace record notes the measured offset (FR-083).
 - **OQ-4 Contract tests that depend on the stand-in.** The contract tests are to run
   unchanged. If one of them turns out to rely on something only the stand-in does (a scripted
   scenario, its pacing), that test is reported to the project owner with the reason; it is not
@@ -663,8 +754,8 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **Budget cap**: the most a trace may cost, in the configured currency.
 - **Model call record**: model, tokens in, tokens out, latency, cost and outcome of one call.
 - **Toolbox call record**: tool, request summary, outcome and duration of one call.
-- **Trace record**: the saved account of one trace: its calls, geometry, ending, totals and
-  governing settings.
+- **Trace record**: the saved account of one trace: its calls, geometry, ending, totals,
+  governing settings and the grid measurement of its map, with any offset.
 - **Export**: the Universal VTT file built by the toolbox from the working image, the
   confirmed grid and the committed items; complete or partial.
 - **Light source defaults / portal defaults**: the configured properties every exported light
@@ -703,10 +794,9 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **SC-009**: During a recorded trace with a model call that lasts 120 seconds, the screen
   shows the trace as running throughout and never shows "connection lost".
 - **SC-010**: No trace produces more than 500 feed lines under the shipped configuration, by
-  construction: the largest possible is 360 (see Assumptions). The recorded traces of the
-  three providers each produce between 30 and 200.
-- **SC-011**: For every recorded trace, the reported cost equals the hand-calculated cost from
-  its token counts and the configured prices, to one millionth of the currency unit.
+  construction: the largest possible is 480 (see Assumptions).
+- **SC-011**: For every recorded trace, the reported cost is an estimate made from the token
+  counts the provider reported and the configured list prices, and nothing else.
 - **SC-012**: For every trace that ended, however it ended, exactly one record is on disk, and
   the calls, counts, cost and ending in it equal those of the events the screen was sent.
 - **SC-013**: With a recognisable test value set as each provider's key, a search of every
@@ -728,7 +818,7 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **SC-019**: A search of the backend finds no fixed limit, default, price, model name or
   phase name; each is traced to the shared configuration, to the contract, or to the list of
   values fixed on purpose.
-- **SC-020**: The command-line run and the screen, given the same map, columns, model and
+- **SC-020** (**out of scope**, dropped by the project owner on 2026-12-13, with User Story 5): The command-line run and the screen, given the same map, columns, model and
   recorded responses, produce identical committed geometry and files with identical geometry.
 - **SC-021**: For the sample maps with drawn grid lines, the proposal is "Detected" and its
   columns equal the number that follows from the maps' recorded cell size. For the sample maps without grid lines,
@@ -743,13 +833,15 @@ and trace records make possible.
 
 ## Assumptions
 
-- **Suggested defaults**, all settings of the shared configuration, to be adjusted after the
-  first real traces:
+- **Suggested defaults**, all settings of the shared configuration. They and the other
+  assumptions of this section were accepted by the project owner on 2026-12-12 as
+  placeholders, to be tuned after the first real traces:
 
   | Setting                                   | Suggested default                                   |
   |-------------------------------------------|-----------------------------------------------------|
   | Budget cap per trace                      | 1.00, in USD                                        |
-  | Step limit                                | 60 steps                                            |
+  | Step limit                                | 80 steps                                            |
+  | Longest total time of a trace             | 10 minutes                                          |
   | Most actions in one step                  | 4                                                   |
   | Most feed lines in a trace                | 500                                                 |
   | Most committed items in a trace           | 2,000 (what the screen was measured for)            |
@@ -759,22 +851,28 @@ and trace records make possible.
   | Retries on a provider error or timeout    | 2                                                   |
   | Corrections of unusable output            | 2                                                   |
   | Quiet-stream interval                     | 15 seconds                                          |
+  | Provider reasoning, for all models        | off                                                 |
   | Light source                              | range 6 cells, white, full intensity                |
   | Portal                                    | closed                                              |
   | Phases, in order                          | Reading the map; Tracing walls; Placing portals; Placing light sources; Checking the result |
 
 - **Feed size**: with these defaults a step produces at most 6 feed lines (one reasoning line,
-  one note, four actions), so a trace produces at most 60 × 6 = 360, below the 500 the screen
-  was measured for. A normal trace is expected to take 15 to 40 steps and produce 30 to 200
-  feed lines. Every model call counts as a step, including one made to correct unusable
+  one note, four actions), so a trace produces at most 80 × 6 = 480, below the 500 the screen
+  was measured for. How many steps a normal trace takes, and whether it fits in the 10 minutes
+  of the default time limit, is not known before the first real traces; both values are
+  placeholders. Every
+  model call counts as a step, including one made to correct unusable
   output. A retry after a provider error produces no feed line.
 - **Phases describe, they do not restrict**: the phase is the stage of the pass the model is
   in. The model may still commit an item of another kind when it finds one late, for example
   a missed wall while placing portals. How the move from one phase to the next is decided is
   left to the plan, within FR-033 to FR-035.
-- **Reasoning differs by provider**: some models return a summary of their reasoning, some
-  return none. The feed shows what there is. The model's own notes are asked of every model,
-  so every trace has reasoning lines.
+- **Reasoning differs by provider**: provider reasoning is off by default (FR-085). When it is
+  turned on, some models return a summary of their reasoning and some return none; the feed
+  shows what there is. A model that reasons whether asked or not still does so and is billed
+  for it; the setting only governs whether a summary is requested and shown (FR-085). What
+  a model spends on reasoning is governed by its configured effort level. The model's own notes are asked
+  of every model, so every trace has reasoning lines.
 - **"Portal" in the model's own words**: the backend's texts always say "portal" (FR-032). The
   model is instructed to do the same in its notes. A note is not rewritten, so a note that
   describes a door drawn on the map may contain the word.
@@ -826,7 +924,9 @@ and trace records make possible.
   description, and are stated here as constraints, not as design.
 - **Dependencies**: the toolbox of Feature 1 (tool contract 0.1.0 and its store layout); the
   screen, the workspace contract 1.0.0, its contract tests and the stand-in of Feature 2; the
-  shared configuration file; an API key of at least one provider for real use.
+  shared configuration file; an API key of at least one provider for real use; and, to make
+  the recorded traces of FR-079 and to verify the model identifiers (FR-062), an API key of
+  each of the three providers, which the project owner has confirmed.
 - **Out of scope**: splitting the map into areas; several agents; a verification agent; a
   model per role; scoring against reference maps; editing geometry by hand; grid offsets;
   rejoining a trace's stream; showing a light source's range on the screen; saved jobs; user

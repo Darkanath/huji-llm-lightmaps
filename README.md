@@ -16,12 +16,19 @@ later feature.
 
 Feature 002, the workspace screen, is built: one page to upload a map, check its grid, start a
 trace and watch the walls, doors and lights appear. It talks to a stand-in backend that plays
-scripted scenarios; no model and no provider is called yet.
+scripted scenarios, and since Feature 003 to the real backend.
+
+Feature 003, the single-pass trace, is built: the `tracer` service is the real backend of the
+workspace screen. One model from Anthropic, OpenAI or Google looks at the map through the
+toolbox and places walls, portals and light sources; the screen shows them as they are placed
+and downloads the Universal VTT file. Running a trace from a command line was planned and
+not built.
 
 | Feature              | Spec                                                         | State     |
 |----------------------|--------------------------------------------------------------|-----------|
 | 001 Agent toolbox    | [specs/001-agent-toolbox/spec.md](specs/001-agent-toolbox/spec.md) | Implemented; import into a virtual tabletop being checked by hand |
 | 002 UI workspace     | [specs/002-ui-workspace/spec.md](specs/002-ui-workspace/spec.md) | Implemented; hand checks pending (T121) |
+| 003 Single-pass trace | [specs/003-single-pass-trace/spec.md](specs/003-single-pass-trace/spec.md) | Implemented and closed; the command line dropped, grid proposals on gridless maps deferred |
 
 What each tool does, accepts and returns, and every error it can give:
 [docs/tool-catalogue.md](docs/tool-catalogue.md).
@@ -76,13 +83,44 @@ from image to Universal VTT file, and shows how to run the tests.
 
 ## Starting the workspace
 
+The screen has two backends, and **only one of them may run at a time**: both answer to the
+name `backend`, which is where the frontend sends `/api/`. Stop one before starting the
+other (`docker compose down` stops everything).
+
+**The real backend**, the `tracer` service, which calls the model providers:
+
 ```bash
+cp .env.example .env        # once; then put the keys you have into .env
+mkdir -p data/records       # once, for the development override below
 docker compose up --build
 ```
 
-Open <http://localhost:8080>. This starts the toolbox, the stand-in backend and the frontend;
-the frontend waits until the stand-in is healthy and sends `/api/` to it. To start the
-workspace without the toolbox: `docker compose up --build frontend`.
+Open <http://localhost:8080>. This starts the toolbox, the tracer and the frontend.
+
+- **Keys** are read from `.env` at the repository root when the tracer starts:
+  `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`. The file is ignored by git and is
+  optional: a provider without a key is shown as having none, and its models cannot be
+  chosen. A key is never logged, recorded or sent anywhere but to its provider. After
+  changing `.env`, run `docker compose up -d --force-recreate tracer`.
+- **Records**: every trace that started leaves one file,
+  `<UTC start>-<trace id>.jsonl`, when it ends, however it ends. With the command above they
+  are in the Docker volume `lightmap-records`, at `/records` in the tracer's container
+  (`docker compose cp tracer:/records ./records` copies them out). Started with the
+  development override, `docker compose -f compose.yaml -f compose.dev.yaml up --build`,
+  they are in `./data/records`. They are kept until you delete them.
+- The models, their effort levels and prices, the cap on a trace's cost and its other limits
+  are in [`config/lightmaps.toml`](config/lightmaps.toml), under `[tracer]`.
+  [tracer/README.md](tracer/README.md) says more.
+
+**The stand-in**, which plays scripted scenarios and calls no provider; it needs no key:
+
+```bash
+docker compose down
+docker compose up --build toolbox standin frontend
+```
+
+The screen then shows a "Simulated" marker. The screen's end-to-end tests run against the
+stand-in and start it themselves, from a stopped stack.
 
 The stand-in ([`standin/`](standin/)) answers the workspace's contract from a scripted
 scenario. The scenario is a setting, not a control on the screen: in
@@ -184,5 +222,6 @@ The project follows spec-driven development with [Spec Kit](https://github.com/g
 
 ## API keys
 
-API keys are read from environment variables or entered in the UI for the session. They are
-never written to disk or logged. Do not commit `.env` files.
+API keys are read from environment variables, which Docker Compose takes from `.env` at the
+repository root (see [Starting the workspace](#starting-the-workspace)). They are never
+logged or written to a record. Do not commit `.env` files.

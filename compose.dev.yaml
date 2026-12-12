@@ -1,8 +1,17 @@
-# Development override: bind the store to ./data so the images tools return can be opened.
+# Development override: bind the store to ./data so the images tools return can be opened, and
+# the trace records to ./data/records so they can be read and compared.
 # Use with: docker compose -f compose.yaml -f compose.dev.yaml up
 # Runs as your own user so files in ./data are yours; set TOOLBOX_UID and TOOLBOX_GID if not 1000.
+# Create ./data/records first (mkdir -p data/records): Docker would otherwise create it owned by
+# root, and the tracer, running as you, could not write its records there.
 services:
   toolbox:
     user: "${TOOLBOX_UID:-1000}:${TOOLBOX_GID:-1000}"
     volumes:
       - ./data:/data
+  tracer:
+    user: "${TOOLBOX_UID:-1000}:${TOOLBOX_GID:-1000}"
+    volumes:
+      # The same store as the toolbox's, so that each reads what the other wrote.
+      - ./data:/data
+      - ./data/records:/records
