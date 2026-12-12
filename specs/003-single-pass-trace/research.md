@@ -164,7 +164,7 @@ failed, so a refusal is reported, not rerouted.
 | Claude Sonnet 5.5 | Only as `{"type": "between_tools"}` | same | Thinks; text omitted |
 | Claude Haiku 5.5 | `disabled` at effort `high` or below | same | Thinks; text omitted |
 | GPT-6.x Sol, Terra, Luna | `gpt-6.2-sol` rejects effort `none`; others model-dependent | `reasoning: {"summary": "auto"}` | Reasons at `medium`; no summary |
-| Gemini 4 Hydrogen, Neon | No; levels `low` to `xhigh`, default `high` | `thinking_summaries: "auto"` | Thinks at `high` |
+| Gemini 4 Hydrogen, Neon | No; levels `minimal`, `low`, `medium`, `high`, `xhigh` (as the installed SDK's types list them, and as the registry holds them), default `high` | `thinking_summaries: "auto"` | Thinks at `high` |
 
 **Finding that bears on FR-085.** A reasoning *summary* costs nothing extra: all three
 providers bill the full reasoning whether or not a summary is returned (Anthropic: "display
