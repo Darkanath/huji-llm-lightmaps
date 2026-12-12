@@ -130,13 +130,14 @@ uv sync --frozen
 uv run pytest      # the stand-in's tests; offline
 ```
 
-The end-to-end tests drive Chromium against the running containers, in four projects:
-`1280-dark`, `1280-light`, `768-dark` and `768-light` (width in pixels, theme). One run
+The end-to-end tests drive Chromium against the running containers, in two projects:
+`1280-dark` and `1280-light` (width in pixels, theme). Only laptop width is supported and
+tested; the drawer layout below 1024 px stays in the code, untested. One run
 takes about 55 minutes, 17 of them the performance test. Narrow it by passing arguments after
 `--`:
 
 ```bash
-npm run e2e -- --project=768-dark
+npm run e2e -- --project=1280-light
 npm run e2e -- --grep "us2-grid"
 npm run e2e -- --grep-invert performance
 npm run e2e -- --build          # builds the stand-in and frontend images first

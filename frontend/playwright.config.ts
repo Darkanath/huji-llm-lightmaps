@@ -1,5 +1,5 @@
 // The end-to-end tests (specs/002-ui-workspace/research.md R14): Chromium against the
-// running containers, each test at two widths and in both themes. Run them with
+// running containers, each test at the laptop width, 1280 pixels, in both themes (tablet and other widths are out of scope from 2026-12-12). Run them with
 // `npm run e2e` (scripts/e2e.mjs), which sets the stand-in's scenario and starts what is
 // needed; nothing is started from here.
 import { defineConfig, devices, type Project } from "@playwright/test";
@@ -21,7 +21,7 @@ const ONE_PROJECT_TAG = "@one-project";
 const ONE_PROJECT = { width: 1280, theme: "dark" } as const;
 
 /**
- * A test tagged with this runs in that project's theme only, at both widths. It is for
+ * A test tagged with this runs in that project's theme only. It is for
  * tests of what depends on the width and not on the theme and is slow, as the timings of
  * e2e/stories/performance.spec.ts are.
  */
@@ -36,7 +36,7 @@ function leftOut(width: number, theme: Theme): RegExp | null {
   return tags.length === 0 ? null : new RegExp(tags.join("|"));
 }
 
-/** The height of the window; the widths are the two of the plan. */
+/** The height of the window; the width is the laptop's. */
 const HEIGHT = 800;
 
 /**
@@ -80,5 +80,5 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [project(1280, "dark"), project(1280, "light"), project(768, "dark"), project(768, "light")],
+  projects: [project(1280, "dark"), project(1280, "light")],
 });

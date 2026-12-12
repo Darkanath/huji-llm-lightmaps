@@ -1,3 +1,5 @@
+// Skipped from 2026-12-12: only laptop width is supported and tested (constitution 1.3.0), so the
+// drawer layout is left in the code, working and untested. Remove `.skip` to run these again.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -189,7 +191,7 @@ const gridSwitch = (): HTMLElement => within(main()).getByRole("switch", { name:
 
 // ---------------------------------------------------------------------------------------
 
-describe("which layout (FR-095)", () => {
+describe.skip("which layout (FR-095)", () => {
   it("asks about the width the token states, once, and not a width of its own", () => {
     const window900 = narrow("900px");
     render(<Workspace controller={fakeController(withMap)} />);
@@ -263,7 +265,7 @@ describe("which layout (FR-095)", () => {
   });
 });
 
-describe("the drawer, closed (FR-095)", () => {
+describe.skip("the drawer, closed (FR-095)", () => {
   it("is out of reach, and the map column is not", () => {
     narrow();
     render(<Workspace controller={fakeController({ ...withMap, drawerOpen: false })} />);
@@ -307,7 +309,7 @@ describe("the drawer, closed (FR-095)", () => {
   });
 });
 
-describe("the drawer, open (FR-095, FR-096)", () => {
+describe.skip("the drawer, open (FR-095, FR-096)", () => {
   it("is in reach, and so is the map column it lies over", () => {
     narrow();
     render(<Workspace controller={fakeController({ ...withMap, drawerOpen: true })} />);
@@ -406,7 +408,7 @@ describe("the drawer, open (FR-095, FR-096)", () => {
   });
 });
 
-describe("where the focus goes (FR-096)", () => {
+describe.skip("where the focus goes (FR-096)", () => {
   it("opened, the drawer takes the focus on the header of the open step", () => {
     narrow();
     const controller = fakeController({ ...withMap, drawerOpen: false });

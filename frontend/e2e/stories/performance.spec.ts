@@ -52,7 +52,6 @@ const startButton = (page: Page) => modelStep(page).getByRole("button", { name: 
 const toolCalls = (page: Page) => modelStep(page).getByRole("checkbox", { name: "Show tool calls in the thinking feed" });
 const downloadButton = (page: Page) => exportStep(page).getByRole("button", { name: "Download Universal VTT file" });
 const geometrySwitch = (page: Page) => mapHeader(page).getByRole("switch", { name: "Traced geometry" });
-const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
 const feed = (page: Page) => page.getByRole("region", { name: "Model thinking" });
 const placed = (page: Page, map: GivenMap) => drawing(page, map.name).locator('[data-layer="geometry"] [data-shape]');
 const overlayCell = (page: Page, map: GivenMap) => drawing(page, map.name).locator('g[aria-hidden="true"] pattern').first();

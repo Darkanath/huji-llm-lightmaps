@@ -1,7 +1,7 @@
 // `npm run e2e`: the end-to-end tests, one scenario of the stand-in after another
 // (specs/002-ui-workspace/research.md R14).
 //
-//   npm run e2e                      every scenario that has tests, in all four projects
+//   npm run e2e                      every scenario that has tests, in both projects (1280 px, dark and light)
 //   npm run e2e -- --grep shell      anything after "--" goes to Playwright as it is
 //   npm run e2e -- --build           builds the two images first; without it nothing is built
 //

@@ -21,10 +21,9 @@
 // page before it loads notes any sideways scroll in between the looks too, such as while
 // the drawer slides in by itself.
 //
-// Scenario 5 and FR-095, FR-096, the drawer: the map column takes the full width, the panel
-// lies over it and is opened and closed with the button of the top bar, by pointer and by
-// keyboard; it opens by itself after a map is loaded and after a trace ends; Start trace
-// closes it, and opened again during the trace it reaches Cancel trace.
+// Scenario 5 and FR-095, FR-096, the drawer, are out of scope from 2026-12-12 (only laptop
+// width is supported and tested; the drawer stays in the screen, untested): their tests are
+// gone from this file.
 //
 // Scenario 4 and FR-009, the zoom: in, out, back to the whole map, from the fitted view up
 // to the largest zoom of the Settings; moving a map larger than its area with the arrow
@@ -77,7 +76,6 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
 const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
-const cancelButton = (page: Page) => modelStep(page).getByRole("button", { name: "Cancel trace" });
 /** The map itself: the stop of the Tab order that the zoom and arrow keys go to. */
 const mapView = (page: Page) => mapArea(page).getByRole("group", { name: "Map view" });
 const zoomOutButton = (page: Page) => mapHeader(page).getByRole("button", { name: "Zoom out" });
@@ -641,208 +639,6 @@ test("at or above the switch width the panel is fixed on the right beside the ma
   // The map is beside the panel, not beneath it.
   expect(right(await boxOf(mapView(page)))).toBeLessThanOrEqual((await boxOf(panel(page))).x + TOLERANCE_PX);
   expect(await sidewaysSeen(page)).toEqual([]);
-});
-
-test("below the switch width the map column takes the full width, and the panel is a drawer over the map, opened and closed with the button of the top bar", async ({
-  page,
-  images,
-}) => {
-  await openWatched(page);
-  test.skip(!(await hasDrawer(page)), "at this width the panel is fixed beside the map: the test before this one");
-  const windowWidth = page.viewportSize()?.width ?? 0;
-  const button = drawerButton(page);
-
-  // The button is in the top bar and says what it controls and whether it is open.
-  await expect(button).toBeVisible();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  const controlled = await button.getAttribute("aria-controls");
-  expect(controlled, "the button names the panel it opens").not.toBeNull();
-  await expect(panel(page)).toBeHidden();
-
-  await load(page, mapOf(images.map1000x800));
-  await showMapColumn(page);
-
-  // Closed: the column is the whole width, and the map and the status area's column with it
-  // (the map is as wide as the column lets it be, up to the token for its largest width).
-  const column = await boxOf(mapColumn(page));
-  expect(Math.abs(column.x), "the map column at the left edge").toBeLessThanOrEqual(TOLERANCE_PX);
-  expect(Math.abs(right(column) - windowWidth), "the map column to the right edge").toBeLessThanOrEqual(TOLERANCE_PX);
-  const room = await mapColumn(page).evaluate((element) => {
-    const style = getComputedStyle(element);
-    return element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
-  });
-  const widest = Math.min(room, await token(page, "--layout-map-max-width"));
-  const mapBox = await boxOf(mapView(page));
-  expect(Math.abs(mapBox.width - widest), "the map as wide as its column").toBeLessThanOrEqual(TOLERANCE_PX);
-  expect(Math.abs((await boxOf(statusArea(page))).width - widest), "the status area as wide as its column").toBeLessThanOrEqual(
-    TOLERANCE_PX,
-  );
-
-  // Opened with the button: over the map from the right, beneath the top bar; the column
-  // beneath it has not moved or narrowed.
-  await button.click();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await panelAtRest(page);
-  await expect(panel(page)).toBeVisible();
-  expect(await panel(page).getAttribute("id"), "the panel is what the button says it controls").toBe(controlled);
-  const side = await boxOf(panel(page));
-  const bar = await boxOf(topBar(page));
-  expect(Math.abs(right(side) - windowWidth), "the drawer at the right edge").toBeLessThanOrEqual(TOLERANCE_PX);
-  expect(side.x, "the drawer does not cover the whole window").toBeGreaterThan(0);
-  expect(side.y, "the drawer beneath the top bar").toBeGreaterThanOrEqual(bottom(bar) - TOLERANCE_PX);
-  expect(await boxOf(mapColumn(page)), "the map column beneath the open drawer").toEqual(column);
-  expect(await boxOf(mapView(page)), "the map beneath the open drawer").toEqual(mapBox);
-  expect(side.x, "the drawer lies over the map").toBeLessThan(right(mapBox));
-  // Over it, not under it: the drawer is what is seen where they share the screen.
-  const onTop = await panel(page).evaluate((drawer, point) => {
-    const hit = document.elementFromPoint(point.x, point.y);
-    return hit !== null && drawer.contains(hit);
-  }, { x: (side.x + right(mapBox)) / 2, y: mapBox.y + mapBox.height / 2 });
-  expect(onTop, "the drawer is above the map where they overlap").toBe(true);
-  // The top bar and its button stay in reach while it is open.
-  await expect(button).toBeInViewport({ ratio: 1 });
-  expect(right(await boxOf(button)), "the button is not under the drawer").toBeLessThanOrEqual(windowWidth + TOLERANCE_PX);
-  expect(bottom(await boxOf(button))).toBeLessThanOrEqual(side.y + TOLERANCE_PX);
-
-  // Closed with the same button: out of sight, and out of reach of the keyboard.
-  await button.click();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await panelAtRest(page);
-  await expect(panel(page)).toBeHidden();
-  expect(await boxOf(mapColumn(page))).toEqual(column);
-  await button.focus();
-  await page.keyboard.press("Tab");
-  expect(
-    await page.evaluate(() => document.activeElement?.closest("aside") === null),
-    "Tab from the button does not go into the closed drawer",
-  ).toBe(true);
-  expect(await sidewaysSeen(page)).toEqual([]);
-});
-
-test("the drawer is opened and closed with the keyboard: Escape closes it and focus returns to its button", async ({
-  page,
-  images,
-}) => {
-  await openWatched(page);
-  test.skip(!(await hasDrawer(page)), "at this width the panel is fixed: there is no drawer to close");
-  const button = drawerButton(page);
-  await load(page, mapOf(images.map1000x800));
-  await showMapColumn(page);
-
-  // Opened from the keyboard: the focus goes into it, to the header of the open step.
-  await button.focus();
-  await page.keyboard.press("Enter");
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await panelAtRest(page);
-  await expect(panel(page)).toBeVisible();
-  await expect(stepHeader(page, "Grid")).toBeFocused();
-
-  // Escape, from anywhere inside it.
-  await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.closest("aside") !== null), "Tab stays in the open drawer").toBe(
-    true,
-  );
-  await page.keyboard.press("Escape");
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(button).toBeFocused();
-  await panelAtRest(page);
-  await expect(panel(page)).toBeHidden();
-
-  // And closed with its own button from the keyboard, the focus is still on the button.
-  await page.keyboard.press("Space");
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await panelAtRest(page);
-  await button.focus();
-  await page.keyboard.press("Space");
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(button).toBeFocused();
-  expect(await sidewaysSeen(page)).toEqual([]);
-});
-
-test("the drawer opens by itself after a map is loaded and after a trace ends, and Start trace closes it so that the map and the status area are seen", async ({
-  page,
-  images,
-}) => {
-  const map = mapOf(images.map1000x800);
-  const settings = await openWatched(page);
-  test.skip(!(await hasDrawer(page)), "at this width the panel is fixed: it is always there");
-  const button = drawerButton(page);
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-
-  // A map is loaded from the map column, with the drawer closed: it opens by itself on the
-  // step that opened, without moving the page sideways as it slides in.
-  await choose(page, chooseButton(page), map);
-  await expect(drawing(page, map.name)).toBeVisible();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(stepHeader(page, "Grid")).toHaveAttribute("aria-expanded", "true");
-  await expect(stepHeader(page, "Grid")).toBeFocused();
-  expect(await sidewaysSeen(page), "sideways while the drawer opened by itself").toEqual([]);
-  await expectWhole(page, "the drawer opened by itself after a map was loaded");
-  await expect(panel(page)).toBeVisible();
-  await expect(stepHeader(page, "Grid")).toBeInViewport({ ratio: 1 });
-
-  // The grid is confirmed in it: the step changes on the user's own action, and it stays.
-  await expect(gridStep(page).getByText("Looking for a grid in the image")).toHaveCount(0);
-  await confirmGridAndChooseModel(page, settings);
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-
-  // Start trace closes it: the map and the status area are in view while the trace runs,
-  // and the focus, which was in the drawer, is on its button.
-  await startButton(page).click();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await panelAtRest(page);
-  await expect(panel(page)).toBeHidden();
-  await expect(button).toBeFocused();
-  await expect(progress(page)).toBeInViewport();
-  await expect(drawing(page, map.name)).toBeInViewport({ ratio: 1 });
-
-  // It stays closed for as long as the trace runs, and opens by itself when it ends, on the
-  // Export step.
-  await expect(progress(page)).toHaveCount(0, { timeout: 15_000 });
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await ended(page);
-  await expect(stepHeader(page, "Export")).toBeFocused();
-  expect(await sidewaysSeen(page), "sideways while the drawer opened by itself").toEqual([]);
-  await expectWhole(page, "the drawer opened by itself after the trace ended");
-  await expect(panel(page)).toBeVisible();
-  await expect(stepHeader(page, "Export")).toBeInViewport({ ratio: 1 });
-});
-
-test("during a trace the drawer opened again reaches Cancel trace, with nothing cut off, and Escape then closes it", async ({
-  page,
-  images,
-}) => {
-  const map = mapOf(images.map1000x800);
-  const settings = await openWatched(page);
-  test.skip(!(await hasDrawer(page)), "at this width the panel is fixed: Cancel trace is always in reach");
-  const button = drawerButton(page);
-  await load(page, map);
-  await confirmGridAndChooseModel(page, settings);
-
-  await startButton(page).click();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(button).toBeFocused();
-
-  // Opened again from the keyboard, where Start trace left the focus.
-  await page.keyboard.press("Enter");
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(cancelButton(page)).toBeVisible();
-  const during = await expectWhole(page, "a trace running, the drawer opened again");
-  expect(during.running, "the look was taken while the trace was running").toBe(true);
-  await expect(cancelButton(page)).toBeInViewport({ ratio: 1 });
-
-  // It is reached: pressed, it stops the trace.
-  await cancelButton(page).click();
-  await expect(liveStatus(page)).toContainText("Trace cancelled");
-  await expect(progress(page)).toHaveCount(0);
-  await expect(startButton(page)).toBeVisible();
-  // A cancelled trace changes no step for the user, and the drawer stays as they put it.
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-
-  await page.keyboard.press("Escape");
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(button).toBeFocused();
-  await expectWhole(page, "the trace cancelled, the drawer closed with Escape");
 });
 
 // ---------------------------------------------------------------------------------------

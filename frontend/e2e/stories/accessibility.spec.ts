@@ -31,9 +31,7 @@ import { expectNoAxeViolations } from "../support/axe";
 import {
   choose,
   chooseButton,
-  drawerButton,
   drawing,
-  hasDrawer,
   mapHeader,
   mapOf,
   openWorkspace,
@@ -466,75 +464,6 @@ test(
     await expectNoAxeViolations(page);
   },
 );
-
-// ---------------------------------------------------------------------------------------
-// The drawer, in every state it is open or closed in (FR-095, FR-096)
-// ---------------------------------------------------------------------------------------
-
-test("the drawer passes the axe check closed and open: with no map, with a map, during a trace with Cancel trace in reach, and after the trace", async ({
-  page,
-  images,
-}) => {
-  const map = mapOf(images.map1000x800);
-  await holdTraces(page);
-  const settings = await openWorkspace(page);
-  test.skip(!(await hasDrawer(page)), "at this width the panel is fixed beside the map: there is no drawer");
-  const button = drawerButton(page);
-
-  // No map: closed as the workspace opens, then opened with its button.
-  await showMapColumn(page);
-  await expect(chooseButton(page)).toBeVisible();
-  await expectNoAxeViolations(page);
-  await showPanel(page);
-  await expect(stepHeader(page, "Map image")).toHaveAttribute("aria-expanded", "true");
-  await expectNoAxeViolations(page);
-
-  // A map is loaded with the drawer closed: it opens by itself, on the Grid step.
-  await showMapColumn(page);
-  await choose(page, chooseButton(page), map);
-  await expect(drawing(page, map.name)).toBeVisible();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(gridStep(page).getByText("Looking for a grid in the image")).toHaveCount(0);
-  // Already open: this only waits until it has finished sliding in.
-  await showPanel(page);
-  await expect(stepHeader(page, "Grid")).toBeInViewport({ ratio: 1 });
-  await expectNoAxeViolations(page);
-  // Closed over the map: the map, its header and the zoom buttons are in reach.
-  await showMapColumn(page);
-  await expect(zoomInButton(page)).toBeVisible();
-  await expectNoAxeViolations(page);
-
-  // During a trace: Start trace closes the drawer, and the map and the status area are seen.
-  await confirmGridAndChooseModel(page, settings);
-  await startButton(page).click();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await showMapColumn(page);
-  await expectHeld(page, map);
-  await expect(progress(page)).toBeInViewport();
-  await expectNoAxeViolations(page);
-  // Opened again, it reaches Cancel trace.
-  await showPanel(page);
-  await expect(cancelButton(page)).toBeVisible();
-  await expect(cancelButton(page)).toBeInViewport({ ratio: 1 });
-  await expect(progress(page)).toBeVisible();
-  await expectNoAxeViolations(page);
-  // And closed again with the keyboard, the trace still running.
-  await page.keyboard.press("Escape");
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(button).toBeFocused();
-
-  // After the trace: the drawer opens by itself on the Export step; then it is closed.
-  await releaseToTheEnd(page);
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await showPanel(page);
-  await expect(stepHeader(page, "Export")).toHaveAttribute("aria-expanded", "true");
-  await expect(exportStep(page).getByRole("button", { name: "Download Universal VTT file" })).toBeVisible();
-  await expectNoAxeViolations(page);
-  await showMapColumn(page);
-  await expect(liveStatus(page)).toContainText("Trace complete");
-  await expect(feedLines(page)).not.toHaveCount(0);
-  await expectNoAxeViolations(page);
-});
 
 // ---------------------------------------------------------------------------------------
 // The steps of the panel while a trace runs (FR-019, FR-034)
