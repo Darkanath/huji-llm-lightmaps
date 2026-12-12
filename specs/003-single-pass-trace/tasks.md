@@ -42,7 +42,7 @@ purpose: a task names its files and the documents that define it, not every case
 - [X] T002 [P] Add the `[tracer]` table to `config/lightmaps.toml` with every setting of DM section 1 at its placeholder value: the limits and timing table, `light.*`, `portal.state`, `phases`, `providers.<id>` and `models.<id>` with the identifiers and prices of research R4
 - [ ] T003 [P] Create `tracer/Dockerfile` after `standin/Dockerfile` (uid 10001, owning `/data` and `/records`), `.env.example` with the three key variables empty, and the `.env` entry in `.gitignore`
 - [ ] T004 Change `compose.yaml` and `compose.dev.yaml`: the `tracer` service with alias `backend`, its health check on `GET /api/v1/settings`, volumes `lightmap-data` and `lightmap-records`, optional `env_file`; profile `standin` on the stand-in; `frontend` no longer depending on it (research R10); records under `./data/records` in the development override
-- [ ] T005 [P] Generate `tracer/src/tracer/contract/models.py` from `contracts/workspace/v1/` with the `tracer contract` command in `tracer/src/tracer/cli.py`, and a test in `tracer/tests/contract/test_generated_models.py` that generates again and compares
+- [X] T005 [P] Generate `tracer/src/tracer/contract/models.py` from `contracts/workspace/v1/` with the `tracer contract` command in `tracer/src/tracer/cli.py`, and a test in `tracer/tests/contract/test_generated_models.py` that generates again and compares
 
 ---
 
