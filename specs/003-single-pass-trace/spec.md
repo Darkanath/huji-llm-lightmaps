@@ -392,8 +392,8 @@ reason given when there is no proposal.
   the budget cap per trace and its currency; the step limit; the longest a trace may run in total; the most actions in one step; the
   most committed items; the most feed lines a trace may produce; the longest note and the
   longest reasoning line; timeouts for model calls and toolbox calls; retry counts for provider
-  errors and for unusable output; the interval at which a quiet stream is kept open; whether provider reasoning is
-  requested; prices per
+  errors and for unusable output; the interval at which a quiet stream is kept open; whether reasoning summaries are
+  requested from providers; the effort level of each model; prices per
   model; the provider identifier of each model; the name of the environment variable that
   holds each provider's key; light source and portal defaults; phase names and their order;
   where trace records are saved.
@@ -493,10 +493,13 @@ reason given when there is no proposal.
 - **FR-038**: Reasoning lines MUST carry (a) the model's own notes, always, and (b) the
   reasoning the provider makes available for the chosen model, when provider reasoning is
   turned on (FR-085) and the provider gives any. At most one line of each is sent per step.
-- **FR-085**: Whether the backend asks providers for the model's reasoning MUST be one setting
-  of the shared configuration that applies to every model, and MUST be off by default. When it
-  is off, the backend MUST NOT request reasoning from any provider, where the provider lets it
-  be left out, so that no tokens are spent on it. The trace record states whether it was on.
+- **FR-085**: Whether the backend asks providers for a summary of the model's reasoning, and
+  shows it in the feed, MUST be one setting of the shared configuration that applies to every
+  model, and MUST be off by default. The setting controls whether reasoning summaries are
+  requested and shown, not whether the model reasons: a model reasons, and is billed for it,
+  as its provider and its configured effort level decide. When the setting is off, the backend
+  MUST NOT request a summary from any provider and the feed's reasoning lines are the model's
+  notes only. The trace record states whether it was on.
 - **FR-039**: A note or reasoning line longer than its configured length MUST be shortened to
   it, visibly.
 - **FR-040**: Events MUST be numbered and delivered as the contract requires: from 1, rising
@@ -760,8 +763,7 @@ No other part of this feature was found to need a change to contract 1.0.0.
 - **SC-009**: During a recorded trace with a model call that lasts 120 seconds, the screen
   shows the trace as running throughout and never shows "connection lost".
 - **SC-010**: No trace produces more than 500 feed lines under the shipped configuration, by
-  construction: the largest possible is 360 (see Assumptions). The recorded traces of the
-  three providers each produce between 30 and 200.
+  construction: the largest possible is 360 (see Assumptions).
 - **SC-011**: For every recorded trace, the reported cost equals the hand-calculated cost from
   its token counts and the configured prices, to one millionth of the currency unit.
 - **SC-012**: For every trace that ended, however it ended, exactly one record is on disk, and
@@ -825,9 +827,9 @@ and trace records make possible.
 
 - **Feed size**: with these defaults a step produces at most 6 feed lines (one reasoning line,
   one note, four actions), so a trace produces at most 60 × 6 = 360, below the 500 the screen
-  was measured for. A normal trace is expected to take 15 to 40 steps and produce 30 to 200
-  feed lines. Whether a trace of that length fits in the 4 minutes of the default
-  time limit is not known before the first real traces; both values are placeholders. Every
+  was measured for. How many steps a normal trace takes, and whether it fits in the 4 minutes
+  of the default time limit, is not known before the first real traces; both values are
+  placeholders. Every
   model call counts as a step, including one made to correct unusable
   output. A retry after a provider error produces no feed line.
 - **Phases describe, they do not restrict**: the phase is the stage of the pass the model is
@@ -837,7 +839,8 @@ and trace records make possible.
 - **Reasoning differs by provider**: provider reasoning is off by default (FR-085). When it is
   turned on, some models return a summary of their reasoning and some return none; the feed
   shows what there is. A model that reasons whether asked or not still does so and is billed
-  for it; the setting only governs what the backend requests. The model's own notes are asked
+  for it; the setting only governs whether a summary is requested and shown (FR-085). What
+  a model spends on reasoning is governed by its configured effort level. The model's own notes are asked
   of every model, so every trace has reasoning lines.
 - **"Portal" in the model's own words**: the backend's texts always say "portal" (FR-032). The
   model is instructed to do the same in its notes. A note is not rewritten, so a note that

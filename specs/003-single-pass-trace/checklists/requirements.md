@@ -67,3 +67,7 @@
   Added: FR-084 (recorded responses are played back only from the test suite), FR-085 (one
   setting for provider reasoning, off by default), FR-086 (a limit on a trace's total time,
   placeholder 4 minutes). Confirmed: keys of all three providers for the recordings of FR-079.
+- 2026-12-12, after `/speckit-analyze`: FR-085 reworded (the setting controls whether
+  reasoning summaries are requested and shown, not whether the model reasons); the per-model
+  effort level added to FR-004; the expected range of 30 to 200 feed lines removed from
+  SC-010 and the Assumptions, the limit of 500 by construction kept.
