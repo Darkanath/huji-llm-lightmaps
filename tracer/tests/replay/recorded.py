@@ -9,7 +9,8 @@ turns altered there (``Timed``, a ``ProviderFailure``, a turn cut short).
 """
 
 import asyncio
-from collections.abc import AsyncGenerator, AsyncIterator, Mapping
+import time
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ from fastapi import FastAPI
 from tests.conftest import RealToolbox
 from tests.replay.adapter import ReplayAdapter, Reply, Script, ScriptExhausted, Timed
 from tests.replay.clock import HandClock
+from tests.replay.kit import settle
 from tests.replay.recorder import Recording
 from tests.replay.service import (
     API,
@@ -152,20 +154,26 @@ def altered(recording: Recording, replacements: Mapping[int, Reply]) -> Script:
     return script
 
 
-def slow_once(recording: Recording, step: int, seconds: float) -> Script:
-    """The recording with the model call of ``step`` lasting ``seconds`` on the clock the
-    first time it is made, and as recorded after that."""
+def first_at(recording: Recording, step: int, replies: Sequence[Reply]) -> Script:
+    """The recording with ``replies`` given, in order, to the first calls made for ``step``,
+    and the recorded turn to every call after them: a call that fails and is tried again, a
+    call that is slow once."""
     turns = recording.turns
-    fired: list[int] = []
+    left = list(replies)
 
     def script(request: ModelRequest) -> Reply:
         at = step_of(request)
-        if at == step and not fired:
-            fired.append(at)
-            return Timed(seconds, turns[at])
+        if at == step and left:
+            return left.pop(0)
         return turns[at]
 
     return script
+
+
+def slow_once(recording: Recording, step: int, seconds: float) -> Script:
+    """The recording with the model call of ``step`` lasting ``seconds`` on the clock the
+    first time it is made, and as recorded after that."""
+    return first_at(recording, step, [Timed(seconds, recording.turns[step])])
 
 
 def committed_before(recording: Recording, step: int) -> dict[str, int]:
@@ -210,3 +218,76 @@ class Stream:
     async def rest(self) -> list[dict[str, Any]]:
         """The events up to the end of the stream."""
         return [item.data async for item in self._items if item.comment is None]
+
+
+# --- a replay on the hand clock ---------------------------------------------------------------
+
+MODEL_TOOLS = frozenset(
+    {
+        "crop_region",
+        "overlay_grid",
+        "overlay_geometry",
+        "convert_points",
+        "snap_points",
+        "detect_segments",
+        "merge_segments",
+        "join_endpoints",
+    }
+)
+"""The toolbox tools a model can ask for; the others are the service's own calls."""
+
+
+def hand(served: Replayed) -> HandClock:
+    """The clock of a replay over the fake toolbox."""
+    assert isinstance(served.clock, HandClock)
+    return served.clock
+
+
+def fake(served: Replayed) -> FakeToolbox:
+    """The toolbox of a replay without the real one."""
+    assert isinstance(served.toolbox, FakeToolbox)
+    return served.toolbox
+
+
+def toolbox_requests_before(recording: Recording, step: int) -> int:
+    """How many toolbox actions the turns before ``step`` ask for."""
+    return sum(
+        request.name in MODEL_TOOLS
+        for turn in recording.turns[:step]
+        for request in turn.tool_requests
+    )
+
+
+def model_toolbox_calls(served: Replayed) -> int:
+    """How many calls the toolbox was given on the model's behalf."""
+    return sum(call.tool in MODEL_TOOLS for call in fake(served).calls)
+
+
+async def read_to_end(
+    served: Replayed, stream: Stream, *, tick: float = 0.1, at_most: float = 60.0
+) -> tuple[list[dict[str, Any]], float, float]:
+    """Read the stream to its end, moving the hand clock on by ``tick`` whenever the trace
+    waits: the events, and the time that passed on the injected clock and in real time. The
+    test fails when ``at_most`` seconds pass on the clock without an ending."""
+    clock = hand(served)
+    clock_from, real_from = clock.now(), time.perf_counter()
+    rest = asyncio.ensure_future(stream.rest())
+    while not rest.done():
+        await settle()
+        if rest.done():
+            break
+        assert clock.now() - clock_from < at_most, "the trace did not end in time on the clock"
+        clock.advance(tick)
+        await asyncio.sleep(0.001)
+    return await rest, clock.now() - clock_from, time.perf_counter() - real_from
+
+
+async def nothing_starts_after(served: Replayed) -> None:
+    """SC-006: with the clock moved far past anything still waiting, no model call and no
+    toolbox call has been added, and none is in flight."""
+    model_calls, toolbox_calls = len(served.adapter.requests), len(fake(served).calls)
+    hand(served).advance(10_000.0)
+    await settle()
+    assert len(served.adapter.requests) == model_calls
+    assert len(fake(served).calls) == toolbox_calls
+    assert served.adapter.in_flight == 0 and fake(served).in_flight == 0

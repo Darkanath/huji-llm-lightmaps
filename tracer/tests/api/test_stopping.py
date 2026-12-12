@@ -27,20 +27,22 @@ from typing import Any
 
 import pytest
 
-from tests.replay.clock import HandClock
-from tests.replay.kit import settle, until
+from tests.replay.kit import until
 from tests.replay.recorded import (
     ANTHROPIC,
     Replayed,
     Stream,
     committed_before,
+    fake,
     first_step_calling,
+    hand,
+    nothing_starts_after,
+    read_to_end,
     replayed,
     slow_once,
 )
 from tests.replay.recorder import load
 from tests.replay.service import API
-from tests.replay.toolbox import FakeToolbox
 from tracer.api.app import session_of
 from tracer.fixed import STOP_DEADLINE_SECONDS
 from tracer.trace.calls import CANCELLED, READER_WENT_AWAY
@@ -54,40 +56,10 @@ TOOLS = ("crop_region", "detect_segments", "overlay_geometry")
 """The toolbox tools the recorded trace calls."""
 
 
-def hand(served: Replayed) -> HandClock:
-    assert isinstance(served.clock, HandClock)
-    return served.clock
-
-
-def fake(served: Replayed) -> FakeToolbox:
-    assert isinstance(served.toolbox, FakeToolbox)
-    return served.toolbox
-
-
 async def ended(served: Replayed, stream: Stream) -> tuple[list[dict[str, Any]], float, float]:
-    """Read the stream to its end, moving the clock on a tenth of a second at a time: the
-    events, and the time that passed on the injected clock and in real time."""
-    clock = hand(served)
-    clock_from, real_from = clock.now(), time.perf_counter()
-    rest = asyncio.ensure_future(stream.rest())
-    while not rest.done():
-        await settle()
-        if rest.done():
-            break
-        assert clock.now() - clock_from < CALL_SECONDS, "the stop waited for the call to end"
-        clock.advance(0.1)
-        await asyncio.sleep(0.001)
-    return await rest, clock.now() - clock_from, time.perf_counter() - real_from
-
-
-async def nothing_starts_after(served: Replayed) -> None:
-    """SC-006: with the clock moved far on, no model call and no toolbox call was added."""
-    model_calls, toolbox_calls = len(served.adapter.requests), len(fake(served).calls)
-    hand(served).advance(10_000.0)
-    await settle()
-    assert len(served.adapter.requests) == model_calls
-    assert len(fake(served).calls) == toolbox_calls
-    assert served.adapter.in_flight == 0 and fake(served).in_flight == 0
+    """Read the stream to its end, moving the clock on a tenth of a second at a time; the
+    test fails if the stop waits for the call it was made during."""
+    return await read_to_end(served, stream, tick=0.1, at_most=CALL_SECONDS)
 
 
 # --- the recording itself, over the fake toolbox ----------------------------------------------
