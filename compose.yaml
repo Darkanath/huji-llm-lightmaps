@@ -23,10 +23,53 @@ services:
       retries: 3
       start_period: 10s
 
+  # The real backend of the workspace screen (specs/003-single-pass-trace/plan.md,
+  # "Containers"). It answers the workspace contract by running one model over the map through
+  # the toolbox, and starts with the stack. "backend" is the name the frontend sends /api/ to.
+  # It holds that alias together with the stand-in, so the two never run together: stop one
+  # before starting the other (specs/003-single-pass-trace/research.md R10).
+  tracer:
+    build: ./tracer
+    networks:
+      default:
+        aliases:
+          - backend
+    environment:
+      # The shared configuration, read once at startup.
+      LIGHTMAPS_CONFIG: /config/lightmaps.toml
+    # The API keys, from a git-ignored .env at the repository root (copy .env.example). The file
+    # is optional: without it the stack starts and every provider is shown as having no key.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # The store shared with the toolbox, and the trace records.
+      - lightmap-data:/data
+      - lightmap-records:/records
+      - ./config:/config:ro
+    depends_on:
+      toolbox:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl; its own Python asks for the settings, which answers 200 when serving.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/settings', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
   # The stand-in backend of the workspace screen (specs/002-ui-workspace/plan.md). It answers
   # the workspace contract from scripted scenarios and calls no provider and no other service.
-  # "backend" is the name the frontend sends /api/ to; the real backend takes that alias later.
+  # It has a profile, so `docker compose up` does not start it; naming it on the command line
+  # does (`docker compose up toolbox standin frontend`), which is how the screen's end-to-end
+  # scripts start it. It shares the alias "backend" with tracer: never run both.
   standin:
+    profiles:
+      - standin
     build: ./standin
     networks:
       default:
@@ -51,13 +94,15 @@ services:
       start_period: 5s
 
   # The workspace screen: static files and the /api/ proxy. Open http://localhost:8080.
+  # It does not wait for a backend: the backend is the tracer or the stand-in, and a service
+  # cannot depend on one that is in a profile. Its proxy looks "backend" up again every few
+  # seconds, so it finds whichever starts (specs/003-single-pass-trace/research.md R10).
   frontend:
     build: ./frontend
     ports:
       - "8080:80"
-    depends_on:
-      standin:
-        condition: service_healthy
 
 volumes:
   lightmap-data:
+  # Trace records, one file per trace, kept until the user deletes them.
+  lightmap-records:
