@@ -106,5 +106,6 @@ order.
 - At most {max_committed_items} items can be committed in all.
 
 When a limit is reached the trace stops where it is, and the user keeps what was committed
-until then. So pace yourself: on a large map, do not spend many steps looking at one room,
-and commit each part of the map when it is ready instead of keeping everything for the end.
+until then. A careful trace of a normal map is expected to use 30 to 60 steps: the steps are
+there to be used for looking closely. Commit each part of the map when it is ready instead
+of keeping everything for the end.
