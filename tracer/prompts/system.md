@@ -70,8 +70,8 @@ do not repeat the same request.
 
 - A wall is a straight piece between two points. A bent or curved wall is several straight
   pieces, each ending where the next begins.
-- Put a wall along the middle of the drawn wall's thickness, or along the face that the room
-  is seen from when the wall is thick; be consistent across the map.
+- Put a wall along the middle of the drawn wall's thickness, always, however thick the wall
+  is drawn.
 - Walls must meet. Where two walls form a corner, they share that end point exactly. A gap of
   a tenth of a cell lets light through.
 - Most walls of a drawn building lie on grid lines or halfway between them. Snap to the grid
