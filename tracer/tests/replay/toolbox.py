@@ -71,9 +71,16 @@ class FakeToolbox:
     )
     """The tools the service can call: the eight offered and its own three."""
 
-    def __init__(self, store: Store, clock: Clock) -> None:
+    def __init__(
+        self, store: Store, clock: Clock, *, refuse_forbidden_inputs: bool = False
+    ) -> None:
+        """``refuse_forbidden_inputs``: answer an input the tool contract forbids with
+        ``invalid_input``, as the real toolbox does, in place of failing the test. For the
+        replay of a recorded trace, which holds the model's own mistakes (a scale below 1);
+        everywhere else a forbidden input is a fault of the service and fails the test."""
         self._store = store
         self._clock = clock
+        self._refuse_forbidden_inputs = refuse_forbidden_inputs
         self._validators = {tool: _validator(tool) for tool in self.TOOLS}
         self._answers: defaultdict[str, list[ToolOutcome | ToolboxError]] = defaultdict(list)
         self._delays: defaultdict[str, list[float]] = defaultdict(list)
@@ -105,7 +112,7 @@ class FakeToolbox:
             raise AssertionError(f"{tool} is not a tool the service may call")
         given: dict[str, Any] = json.loads(json.dumps(arguments))
         faults = [error.message for error in cast(Any, self._validators[tool]).iter_errors(given)]
-        if faults:
+        if faults and not self._refuse_forbidden_inputs:
             raise AssertionError(f"{tool} was given an input the tool contract forbids: {faults}")
         self.calls.append(Call(tool, given, self._clock.now()))
         if self._delays[tool]:
@@ -117,6 +124,8 @@ class FakeToolbox:
                 raise
             finally:
                 self.in_flight -= 1
+        if faults:
+            return ToolFailed("invalid_input", None, faults[0], None, None)
         if self._answers[tool]:
             answer = self._answers[tool].pop(0)
             if isinstance(answer, ToolboxError):

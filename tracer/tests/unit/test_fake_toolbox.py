@@ -17,6 +17,7 @@ from PIL import Image
 
 from tests.replay.abandon import abandon
 from tests.replay.clock import HandClock
+from tests.replay.service import image_bytes
 from tests.replay.toolbox import FakeToolbox
 from tracer.agent.actions import (
     ConvertPoints,
@@ -334,3 +335,36 @@ async def test_a_closed_fake_takes_no_call(fake: FakeToolbox, supplied: Supplied
 
     with pytest.raises(RuntimeError, match="closed"):
         await fake.call("propose_grids", {"image_id": supplied.working_image_id})
+
+
+# --- a model's own mistake, in a replayed recording (task T036) -------------------------------
+
+
+async def test_asked_to_it_answers_a_forbidden_input_as_the_real_toolbox_does(
+    tmp_path: Path,
+) -> None:
+    """A recorded trace holds the model's mistakes too (a scale below 1). The real toolbox
+    answers such a call with ``invalid_input``; the fake does the same when told to."""
+    store = Store(tmp_path)
+    toolbox = FakeToolbox(store, HandClock(), refuse_forbidden_inputs=True)
+    image_id = store.write_image(image_bytes(400, 300))
+
+    outcome = await toolbox.call("crop_region", {"image_id": image_id, "scale": 0.5})
+
+    assert isinstance(outcome, ToolFailed)
+    assert outcome.code == "invalid_input"
+    assert [call.tool for call in toolbox.calls] == ["crop_region"]
+
+
+async def test_a_forbidden_input_is_refused_only_after_the_calls_delay(tmp_path: Path) -> None:
+    store = Store(tmp_path)
+    clock = HandClock()
+    toolbox = FakeToolbox(store, clock, refuse_forbidden_inputs=True)
+    toolbox.delay_next("crop_region", 5.0)
+
+    call = asyncio.ensure_future(toolbox.call("crop_region", {"image_id": "x", "scale": 0.5}))
+    await asyncio.sleep(0)
+    assert toolbox.in_flight == 1 and not call.done()
+    clock.advance(5.0)
+
+    assert isinstance(await call, ToolFailed)
