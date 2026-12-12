@@ -8,17 +8,18 @@ The values come from the shared configuration file named by ``$LIGHTMAPS_CONFIG`
 ``load`` refuses, with ``ConfigError`` naming the file and the setting, for every check of
 "Checks at startup": a setting missing, unknown, of the wrong type or outside its range; a
 provider or a model of ``[workspace]`` without its table, or the reverse; an adapter not in the
-registry; no phases, a phase without a name, a prompt file or ``system.md`` that does not exist;
-a feed too short for the step limit; a currency that is not three capital letters; a records
-folder that cannot be written. Nothing is converted: a whole number written as ``60.0`` or
-``"60"`` is the wrong type, a ``bool`` is not a number, and money is text holding a decimal
-(research R13), parsed to ``Decimal``. Every fault of the file is reported in one error, one
-per line.
+registry; an effort level the model's adapter does not accept; no phases, a phase without a
+name, a prompt file or ``system.md`` that does not exist; a feed too short for the step limit; a
+currency that is not three capital letters; a records folder that cannot be written. Nothing is
+converted: a whole number written as ``60.0`` or ``"60"`` is the wrong type, a ``bool`` is not a
+number, and money is text holding a decimal (research R13), parsed to ``Decimal``. Every fault
+of the file is reported in one error, one per line.
 
 Three things are parameters of ``load``, not settings and not constants: the environment, the
-folder of the prompts, and the names of the adapters in the registry, so that tests point them
-at their own. A provider's API key is never read here: the file holds only the name of its
-variable, and a key that is absent is not an error.
+folder of the prompts, and the adapters of the registry, each name with the effort levels that
+adapter accepts (``tracer.adapters.registry.effort_levels``), so that tests point them at their
+own. This module names no adapter and imports none. A provider's API key is never read here:
+the file holds only the name of its variable, and a key that is absent is not an error.
 """
 
 import tempfile
@@ -84,7 +85,8 @@ class ModelSettings:
     provider_model: str
     """The provider's own identifier of the model."""
     effort: str
-    """The level the adapter passes in its provider's own parameter. The adapter checks it."""
+    """The level the adapter passes in its provider's own parameter. ``load`` checked that it is
+    one of the levels the adapter accepts; whether this model takes it is the provider's answer."""
     prices: Prices
     long_context: LongContext | None
     """The prices above a threshold, or None when the provider has no such tier."""
@@ -386,12 +388,15 @@ class _File(BaseModel):
     tracer: _TracerTable
 
 
-def load(environ: Mapping[str, str], prompts_dir: Path, adapters: Collection[str]) -> Settings:
+def load(
+    environ: Mapping[str, str], prompts_dir: Path, adapters: Mapping[str, Collection[str]]
+) -> Settings:
     """The settings of the file ``environ`` names, or ``ConfigError``.
 
-    ``prompts_dir`` is where the prompt files and ``system.md`` are, and ``adapters`` the names
-    of the adapters in the registry; neither is read beyond checking the files exist and the
-    names are known.
+    ``prompts_dir`` is where the prompt files and ``system.md`` are. ``adapters`` is the
+    registry as this module needs it: each adapter's name and the effort levels it accepts.
+    Neither is read beyond checking that the files exist, the names are known and each model's
+    effort is a level of its provider's adapter.
     """
     location = environ.get(CONFIG_VARIABLE, "").strip()
     if not location:
@@ -567,7 +572,7 @@ def _unique_ids(providers: list[_WorkspaceProviderTable], faults: list[str]) -> 
 def _providers_and_models(
     tracer: _TracerTable,
     workspace: _WorkspaceTable,
-    adapters: Collection[str],
+    adapters: Mapping[str, Collection[str]],
     faults: list[str],
 ) -> None:
     """A table for each provider and model of ``[workspace]``, and for no others."""
@@ -597,6 +602,32 @@ def _providers_and_models(
                 f"[tracer].providers.{provider_id}.adapter is {provider.adapter!r}, "
                 f"not the name of an adapter (the registry holds: {known})"
             )
+    _efforts(tracer, workspace, adapters, faults)
+
+
+def _efforts(
+    tracer: _TracerTable,
+    workspace: _WorkspaceTable,
+    adapters: Mapping[str, Collection[str]],
+    faults: list[str],
+) -> None:
+    """Each model's effort is a level its provider's adapter accepts.
+
+    A model whose table, provider table or adapter is missing or unknown is not judged here:
+    that fault is already reported, and there is nothing to compare the level with.
+    """
+    for workspace_provider in workspace.providers:
+        provider = tracer.providers.get(workspace_provider.id)
+        if provider is None or provider.adapter not in adapters:
+            continue
+        accepted = adapters[provider.adapter]
+        for workspace_model in workspace_provider.models:
+            model = tracer.models.get(workspace_model.id)
+            if model is not None and model.effort not in accepted:
+                faults.append(
+                    f"[tracer].models.{workspace_model.id}.effort is {model.effort!r}, not a "
+                    f"level the adapter {provider.adapter!r} accepts: {', '.join(accepted)}"
+                )
 
 
 def _prompts(tracer: _TracerTable, prompts_dir: Path, faults: list[str]) -> None:

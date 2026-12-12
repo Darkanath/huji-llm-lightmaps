@@ -73,7 +73,7 @@ One sub-table per provider of `[workspace]`, by its `id`, and one per model, by 
 | `providers.<id>.adapter` | the name of an adapter in the registry | `"anthropic"` |
 | `providers.<id>.key_variable` | the name of an environment variable | `"ANTHROPIC_API_KEY"` |
 | `models.<id>.provider_model` | the provider's identifier | `"claude-haiku-5-5"` |
-| `models.<id>.effort` | a level the adapter accepts | `"low"` |
+| `models.<id>.effort` | a level the adapter of the model's provider accepts | `"low"` |
 | `models.<id>.prices.input` | decimal as text, per million tokens | `"0.10"` |
 | `models.<id>.prices.cached_input` | same | `"0.01"` |
 | `models.<id>.prices.cache_write` | same | `"0.125"` |
@@ -90,7 +90,9 @@ The service refuses to start, naming the setting, when:
 - a provider of `[workspace]` has no `providers.<id>`, or the reverse; its `adapter` is not
   in the registry;
 - a model of `[workspace]` has no `models.<id>`, or the reverse; it lacks an identifier, an
-  effort or any of the four prices;
+  effort or any of the four prices; its effort is not a level the adapter of its provider
+  accepts (the registry states each adapter's levels; whether one model takes a level is
+  found by the live identifier check, not at startup);
 - `phases` is empty, a phase has no name, or its prompt file does not exist; `system.md`
   does not exist;
 - `step_limit * (2 + max_actions_per_step) > max_feed_lines` (FR-047). With the placeholders
@@ -191,9 +193,20 @@ The graph's state, a `TypedDict`. Everything the graph routes on is here.
 | `AssistantEntry` | the adapter's opaque continuation for that turn, and the tool requests it made |
 | `ToolResultEntry` | the request's id, text (for a picture, the range of cells it covers), images, and whether it failed |
 
+The entries are defined with the adapter interface, in `adapters/base.py`. An image is a
+`Picture`: a media type (PNG, JPEG or WebP) and the bytes. A conversation is well formed, and
+only then can a `ModelRequest` be made from it (`check_conversation`), when: it begins with a
+`UserEntry`; every tool request of an `AssistantEntry` is answered by a `ToolResultEntry`
+directly after it, each exactly once, carried out or not; a `ToolResultEntry` stands nowhere
+else; two `AssistantEntry` never follow each other; and it ends with a `UserEntry` or a
+`ToolResultEntry`. These are the rules all three providers share.
+
 ## 4. The adapter interface
 
-One protocol, three implementations. Nothing outside `adapters/` imports a provider's SDK.
+One protocol, `ModelAdapter`, three implementations. Nothing outside `adapters/` imports a
+provider's SDK. It has two methods: `call(request)`, which returns a `ModelTurn` or raises
+`ProviderFailure` and never retries, and `aclose()`. A call is abandoned by cancelling the
+task that awaits it.
 
 **`ModelRequest`**
 
@@ -216,10 +229,22 @@ One protocol, three implementations. Nothing outside `adapters/` imports a provi
 | `reasoning` | the summary, or none |
 | `stop` | `actions`, `end`, `truncated`, `refused` |
 | `usage` | `input_tokens`, `cached_input_tokens`, `cache_write_tokens`, `output_tokens`: four **disjoint** counts, so `input_tokens` excludes cached and cache-write tokens; an adapter whose provider counts cached tokens inside its input total subtracts them (`Usage` in `trace/cost.py`) |
-| `continuation` | opaque; stored and handed back unchanged |
+| `continuation` | opaque; stored and handed back unchanged. It is plain JSON, so that a recorded trace can be written to a file and no SDK object outlives its call |
 
-**`ProviderFailure`**: `unavailable`, `rejected` or `refused`, with nothing of the
-provider's message.
+`tool_requests` lists every request the continuation holds; a request cut short by the output
+limit is left out of both. `stop` is `refused` when the provider reports a refusal as an
+answer (with usage); a refusal reported as an error is a `ProviderFailure`.
+
+**`ProviderFailure`**: its `kind` is `unavailable`, `rejected` or `refused`, with nothing of
+the provider's message. Two facts go with the kind, because section 6 has a reason of its own
+for each: `timed_out` (with `unavailable`) and `key_not_accepted` (with `rejected`). Only
+`unavailable` is tried again.
+
+**The registry** (`adapters/registry.py`) maps the adapter name of `providers.<id>.adapter`
+to an entry: `efforts`, the levels its provider's parameter takes, and `build`, which makes
+the adapter from an API key. The provider's SDK is imported when the adapter is built. The
+configuration loader is given the registry's names and levels; `create_app` is given the
+entries, and tests give it entries of their own under the configured names.
 
 ## 5. Actions and commits
 

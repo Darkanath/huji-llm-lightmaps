@@ -9,18 +9,22 @@ import dataclasses
 import os
 import re
 import tomllib
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from tracer import config
+from tracer.adapters.registry import effort_levels
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 COMMITTED = REPOSITORY / "config" / "lightmaps.toml"
-ADAPTERS = {"alpha", "beta"}
-"""The adapter names the registry would hold, passed to ``load`` by the tests."""
+ADAPTERS: Mapping[str, Collection[str]] = {
+    "alpha": ("low", "medium", "high"),
+    "beta": ("low", "medium"),
+}
+"""What the registry would give ``load``: each adapter's name and the effort levels it accepts."""
 
 VALID = """
 [toolbox]
@@ -203,7 +207,7 @@ def text(records: Path) -> str:
 
 
 def attempt(
-    tmp_path: Path, prompts: Path, document: str, adapters: Collection[str] = ADAPTERS
+    tmp_path: Path, prompts: Path, document: str, adapters: Mapping[str, Collection[str]] = ADAPTERS
 ) -> config.Settings:
     path = tmp_path / "lightmaps.toml"
     path.write_text(document, encoding="utf-8")
@@ -211,7 +215,7 @@ def attempt(
 
 
 def refusal(
-    tmp_path: Path, prompts: Path, document: str, adapters: Collection[str] = ADAPTERS
+    tmp_path: Path, prompts: Path, document: str, adapters: Mapping[str, Collection[str]] = ADAPTERS
 ) -> str:
     with pytest.raises(config.ConfigError) as raised:
         attempt(tmp_path, prompts, document, adapters)
@@ -381,6 +385,7 @@ def test_a_key_in_the_environment_is_not_read(tmp_path: Path, prompts: Path, tex
 def test_the_committed_file_loads_and_agrees_with_the_workspace(
     tmp_path: Path, prompts: Path, records: Path
 ) -> None:
+    """Loaded as the service loads it: with the registry's own adapters and effort levels."""
     document = COMMITTED.read_text(encoding="utf-8")
     raw = tomllib.loads(document)["tracer"]
     for phase in raw["phases"]:
@@ -389,7 +394,7 @@ def test_the_committed_file_loads_and_agrees_with_the_workspace(
     document = document.replace('records_dir = "/records"', f'records_dir = "{records}"')
     assert str(records) in document
 
-    settings = attempt(tmp_path, prompts, document, {"anthropic", "openai", "google"})
+    settings = attempt(tmp_path, prompts, document, effort_levels())
 
     workspace_models = [m.id for p in settings.workspace.providers for m in p.models]
     assert len(settings.models) == 8
@@ -711,11 +716,42 @@ def test_a_provider_table_the_workspace_does_not_list_is_refused(
 def test_an_adapter_that_is_not_in_the_registry_is_refused(
     tmp_path: Path, prompts: Path, text: str
 ) -> None:
-    message = refusal(tmp_path, prompts, text, adapters={"alpha"})
+    message = refusal(tmp_path, prompts, text, adapters={"alpha": ADAPTERS["alpha"]})
 
     assert "[tracer].providers.second.adapter" in message
     assert "beta" in message
     assert "providers.first.adapter" not in message
+
+
+def test_an_effort_its_adapter_does_not_accept_is_refused(
+    tmp_path: Path, prompts: Path, text: str
+) -> None:
+    """The level is checked at startup against what the model's adapter says it accepts."""
+    message = refusal(tmp_path, prompts, text.replace('effort = "high"', 'effort = "extreme"'))
+
+    assert "[tracer].models.first-large.effort is 'extreme'" in message
+    assert "the adapter 'alpha' accepts: low, medium, high" in message
+    assert "first-small" not in message
+
+
+def test_an_effort_is_checked_against_the_adapter_of_its_own_provider(
+    tmp_path: Path, prompts: Path, text: str
+) -> None:
+    """``high`` is a level of alpha, not of beta, the adapter of the provider ``second``."""
+    changed = text.replace('effort = "medium"', 'effort = "high"')
+
+    message = refusal(tmp_path, prompts, changed)
+
+    assert "[tracer].models.second-only.effort is 'high'" in message
+    assert "the adapter 'beta' accepts: low, medium" in message
+
+
+def test_an_effort_is_not_judged_when_its_adapter_is_unknown(
+    tmp_path: Path, prompts: Path, text: str
+) -> None:
+    message = refusal(tmp_path, prompts, text, adapters={"alpha": ADAPTERS["alpha"]})
+
+    assert ".effort" not in message
 
 
 def test_a_model_of_the_workspace_without_a_table_is_refused(

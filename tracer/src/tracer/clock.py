@@ -1,9 +1,9 @@
 """The clock everything that waits is given (T007; research R14).
 
 The quiet-stream interval, the call timeouts and the limit on total time all wait through a
-``Clock``, so a test passes one it advances by hand (``tests/replay/clock.py``) and a stop
-within 2 seconds, a 120-second model call and a 4-minute limit take milliseconds. Times are
-seconds on a monotonic scale whose zero means nothing: only differences do.
+``Clock``, so a test passes one it advances by hand, and a stop within 2 seconds, a 120-second
+model call and a 4-minute limit take milliseconds. Times are seconds on a monotonic scale whose
+zero means nothing: only differences do.
 """
 
 import asyncio
