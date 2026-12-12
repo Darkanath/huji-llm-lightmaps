@@ -105,12 +105,6 @@ input = "0.10"
 cached_input = "0.01"
 cache_write = "0.125"
 output = "0.50"
-[tracer.models.first-small.long_context]
-above_input_tokens = 100000
-input = "0.50"
-cached_input = "0.05"
-cache_write = "0.625"
-output = "2.50"
 
 [tracer.models.first-large]
 provider_model = "large-1"
@@ -295,17 +289,8 @@ def test_providers_and_models_carry_their_settings(
         cache_write=Decimal("0.125"),
         output=Decimal("0.50"),
     )
-    assert small.long_context == config.LongContext(
-        above_input_tokens=100000,
-        prices=config.Prices(
-            input=Decimal("0.50"),
-            cached_input=Decimal("0.05"),
-            cache_write=Decimal("0.625"),
-            output=Decimal("2.50"),
-        ),
-    )
+    assert not hasattr(small, "long_context"), "a model has one set of prices and no other"
     large = settings.models[1]
-    assert large.long_context is None
     assert large.prices.input == Decimal("2")
     assert isinstance(large.prices.output, Decimal)
     assert settings.models[2].provider_id == "second"
@@ -406,11 +391,7 @@ def test_the_committed_file_loads_and_agrees_with_the_workspace(
     assert settings.phases[0].name == "Reading the map"
     assert settings.workspace.max_columns == 60
     assert settings.workspace.max_input_image_px == 8192
-    haiku = settings.model("claude-haiku")
-    assert haiku is not None and haiku.long_context is not None
-    assert haiku.long_context.above_input_tokens == 100000
-    sonnet = settings.model("claude-sonnet")
-    assert sonnet is not None and sonnet.long_context is None
+    assert "long_context" not in document
     assert len(settings.phases) == 5
 
 
@@ -538,19 +519,6 @@ PRICES = [
     )
     for key in PRICE_KEYS
 ]
-LONG_PRICES = [
-    (
-        "[tracer.models.first-small.long_context]",
-        key,
-        f"[tracer].models.first-small.long_context.{key}",
-    )
-    for key in PRICE_KEYS
-]
-LONG_THRESHOLD: Setting = (
-    "[tracer.models.first-small.long_context]",
-    "above_input_tokens",
-    "[tracer].models.first-small.long_context.above_input_tokens",
-)
 OTHERS = [
     ("[toolbox]", "max_input_image_px", "[toolbox].max_input_image_px"),
     *(
@@ -573,8 +541,6 @@ EVERY_SETTING = [
     *PROVIDER,
     *MODEL,
     *PRICES,
-    LONG_THRESHOLD,
-    *LONG_PRICES,
     *OTHERS,
 ]
 
@@ -606,7 +572,6 @@ UNKNOWN_IN = [
     ("[tracer.providers.first]", "[tracer].providers.first.bogus"),
     ("[tracer.models.first-small]", "[tracer].models.first-small.bogus"),
     ("[tracer.models.first-small.prices]", "[tracer].models.first-small.prices.bogus"),
-    ("[tracer.models.first-small.long_context]", "[tracer].models.first-small.long_context.bogus"),
     ("[workspace]", "[workspace].bogus"),
 ]
 
@@ -626,12 +591,11 @@ WRONG_TEXT = ["5", "true", "[]"]
 CASES_FROM_1 = with_values(WHOLE_FROM_1, ["0", "-1", *WRONG_WHOLE])
 CASES_FROM_0 = with_values(WHOLE_FROM_0, ["-1", *WRONG_WHOLE])
 CASES_NUMBER = with_values(NUMBER_ABOVE_0, ["0", "-1", "0.0", *WRONG_NUMBER])
-CASES_TOKENS = with_values([LONG_THRESHOLD], ["0", "-5", *WRONG_WHOLE])
 CASES_MONEY = [
     *with_values(
         [top("budget_cap")[0]], ["1.00", "1", '"0"', '"0.00"', '"-1"', '"abc"', '"1e3"', '""']
     ),
-    *with_values([*PRICES, *LONG_PRICES], ["1.0", "1", '"abc"', '"-1"', '"1e3"', '""', '" 1"']),
+    *with_values(PRICES, ["1.0", "1", '"abc"', '"-1"', '"1e3"', '""', '" 1"']),
 ]
 CASES_TEXT = [
     *with_values(top("currency"), ['"usd"', '"US"', '"USDX"', '"US1"', '""', "5"]),
@@ -652,7 +616,6 @@ BAD_VALUES = [
     *CASES_FROM_1,
     *CASES_FROM_0,
     *CASES_NUMBER,
-    *CASES_TOKENS,
     *CASES_MONEY,
     *CASES_TEXT,
 ]
@@ -913,3 +876,14 @@ def test_checking_the_records_folder_leaves_nothing_in_it(
     attempt(tmp_path, prompts, text)
 
     assert list(records.iterdir()) == []
+
+
+def test_prices_above_a_threshold_are_no_setting(tmp_path: Path, prompts: Path, text: str) -> None:
+    """Cost is an estimate from one set of prices; a setting that is not applied does not exist."""
+    table = (
+        '[tracer.models.first-small.long_context]\nabove_input_tokens = 100000\ninput = "0.50"\n'
+    )
+
+    message = refusal(tmp_path, prompts, text + "\n" + table)
+
+    assert "[tracer].models.first-small.long_context is unknown" in message

@@ -115,7 +115,9 @@ USD per million tokens, standard tier.
   table, which agree.
 - Prices change with the size of the prompt: Claude Haiku 5.5 costs 0.50 / 2.50 above
   100,000 prompt tokens; every OpenAI model above doubles its input price and raises its
-  output price by half above 272,000 input tokens. Gemini 4 has no threshold.
+  output price by half above 272,000 input tokens. Gemini 4 has no threshold. These
+  higher prices are not modelled: the cost shown is an estimate from the standard prices
+  (owner's decision, 2026-12-12; FR-066).
 - Anthropic cache writes cost 1.25 times the input price. From 2027-01-12 Gemini 4 cache
   writes cost 1.25 times input and reads 0.05 times.
 - **This is verification by documentation only.** The check the spec requires (FR-062),
@@ -442,8 +444,9 @@ runs; it is rounded once, to six places, when it becomes the contract's `amount`
 number (a float): the rounded value prints back as the same six places, but a consumer that does
 float arithmetic on it may drift.
 
-**Rationale**: SC-011 compares the reported cost with a hand calculation to a millionth of
-the currency unit. Binary floating point does not promise that.
+**Rationale**: a running total in binary floating point drifts, and a call that costs less
+than the last reported place must still count toward the budget cap. The cost itself is an
+estimate (FR-066, SC-011): it is not compared with a hand calculation or with an invoice.
 
 ## R14. Time in tests
 
@@ -459,7 +462,7 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 | Open point | Closed by |
 |------------|-----------|
 | The eight model identifiers against the providers themselves (FR-062) | The marked check, step 2 and step 4 |
-| The cache prices marked "to confirm", and Anthropic's price for cache writes on each model | Step 2, from the pricing page and a real call's usage |
+| The input and output price of each model | Confirmed against the pricing page at T032 and T042. Cached and cache-write prices are not checked further: the cost is an estimate |
 | Whether `generate_content` still serves Gemini 4; the plan uses the Interactions API, which the documentation uses throughout | Step 4 |
 | The exact shape of usage in an Interactions response | Step 4 |
 | The per-image limit of Anthropic's many-image requests | Step 2 |

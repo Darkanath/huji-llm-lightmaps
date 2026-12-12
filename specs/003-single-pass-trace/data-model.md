@@ -78,7 +78,6 @@ One sub-table per provider of `[workspace]`, by its `id`, and one per model, by 
 | `models.<id>.prices.cached_input` | same | `"0.01"` |
 | `models.<id>.prices.cache_write` | same | `"0.125"` |
 | `models.<id>.prices.output` | same | `"0.50"` |
-| `models.<id>.long_context` | optional: `above_input_tokens` and the same four prices | `100000`, `"0.50"`, ... |
 
 The eight identifiers and their prices are in research R4.
 
@@ -111,7 +110,7 @@ scans the source for other bare limits (SC-019).
 |-------|-----------------|
 | The contract version, `1.0.0` | It is what the code implements |
 | Port 8000 and the address prefix `/api/v1` | The contract and the frontend's proxy name them |
-| Six decimal places for a reported cost | SC-011's precision |
+| Six decimal places for a reported cost | The places an estimate is reported with (FR-046) |
 | The store's paths and the 16 hexadecimal digits of an identifier | The store layout contract |
 | The pattern of an item's identifier | The toolbox's tool contract |
 | The stop deadline of 2 seconds in tests | The spec's own number (FR-043) |

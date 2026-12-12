@@ -67,14 +67,6 @@ class Prices:
 
 
 @dataclass(frozen=True, slots=True)
-class LongContext:
-    """The prices that apply to a call above ``above_input_tokens`` input tokens."""
-
-    above_input_tokens: int
-    prices: Prices
-
-
-@dataclass(frozen=True, slots=True)
 class ModelSettings:
     """``models.<id>``: one model of ``[workspace]``."""
 
@@ -88,8 +80,7 @@ class ModelSettings:
     """The level the adapter passes in its provider's own parameter. ``load`` checked that it is
     one of the levels the adapter accepts; whether this model takes it is the provider's answer."""
     prices: Prices
-    long_context: LongContext | None
-    """The prices above a threshold, or None when the provider has no such tier."""
+    """The list prices the cost estimate is made from (FR-066)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,7 +216,7 @@ class Settings:
 
 
 # The file as written. Each class states each setting's type and rule; none has a default,
-# except that a model's long_context and a workspace model's description may be left out.
+# except that a workspace model's description may be left out.
 
 _STRICT: Final = ConfigDict(strict=True, extra="forbid", frozen=True)
 _LENIENT: Final = ConfigDict(strict=True, extra="ignore", frozen=True)
@@ -265,17 +256,12 @@ class _PricesTable(BaseModel):
     output: _Price
 
 
-class _LongContextTable(_PricesTable):
-    above_input_tokens: _Whole1
-
-
 class _ModelTable(BaseModel):
     model_config = _STRICT
 
     provider_model: _Text
     effort: _Text
     prices: _PricesTable
-    long_context: _LongContextTable | None = None
 
 
 class _ProviderTable(BaseModel):
@@ -511,16 +497,12 @@ def _prices(table: _PricesTable) -> Prices:
 
 
 def _model(model_id: str, provider_id: str, table: _ModelTable) -> ModelSettings:
-    long = table.long_context
     return ModelSettings(
         id=model_id,
         provider_id=provider_id,
         provider_model=table.provider_model,
         effort=table.effort,
         prices=_prices(table.prices),
-        long_context=None
-        if long is None
-        else LongContext(above_input_tokens=long.above_input_tokens, prices=_prices(long)),
     )
 
 

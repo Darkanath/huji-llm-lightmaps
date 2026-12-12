@@ -236,8 +236,8 @@ its outcome, grouped under that trace. Records of different traces can be compar
 have a cap. The cap is part of User Story 2; the cost shown and the record on disk make spending
 explainable and are what the evaluation feature will read.
 
-**Independent Test**: Run recorded traces with known token counts and check the reported cost
-against a hand calculation from the configured prices. Open the record of each trace and check
+**Independent Test**: Run recorded traces with known token counts and check that the reported
+cost is the estimate the configured prices give for them. Open the record of each trace and check
 that its calls, totals and ending match the events the screen received.
 
 **Acceptance Scenarios**:
@@ -592,9 +592,11 @@ reason given when there is no proposal.
 
 #### Cost and records
 
-- **FR-066**: The cost of a model call MUST be calculated from the tokens in and out that the
-  provider reports for it and the prices configured for that model. The cost of a trace is the
-  sum over its calls, in the one configured currency.
+- **FR-066**: The cost of a model call MUST be estimated from the tokens in and out that the
+  provider reports for it and the list prices configured for that model. The cost of a trace is
+  the sum over its calls, in the one configured currency. It is an estimate, not the provider's
+  invoice: a price the provider applies that the configuration does not hold is not modelled.
+  The budget cap stops a trace on this estimate.
 - **FR-067**: Every model call MUST be recorded with the model, tokens in and out, latency,
   cost and outcome, including calls that were retried, failed or abandoned.
 - **FR-068**: Every toolbox call MUST be recorded with the tool, a summary of the request, its
@@ -764,8 +766,8 @@ No other part of this feature was found to need a change to contract 1.0.0.
   shows the trace as running throughout and never shows "connection lost".
 - **SC-010**: No trace produces more than 500 feed lines under the shipped configuration, by
   construction: the largest possible is 360 (see Assumptions).
-- **SC-011**: For every recorded trace, the reported cost equals the hand-calculated cost from
-  its token counts and the configured prices, to one millionth of the currency unit.
+- **SC-011**: For every recorded trace, the reported cost is an estimate made from the token
+  counts the provider reported and the configured list prices, and nothing else.
 - **SC-012**: For every trace that ended, however it ended, exactly one record is on disk, and
   the calls, counts, cost and ending in it equal those of the events the screen was sent.
 - **SC-013**: With a recognisable test value set as each provider's key, a search of every

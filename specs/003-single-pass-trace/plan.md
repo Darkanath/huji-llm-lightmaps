@@ -350,15 +350,14 @@ the result it gets back, both inside the conversation. The backend keeps no list
 
 After each model call the adapter's usage, as four counts (input, cached input, cache write,
 output), is priced with the model's configured prices, in `Decimal`, per million tokens
-(research R13). A model may have a second set of prices above a configured number of input
-tokens (research R4). The sum is compared with the cap after every call; at or above it, no
+(research R13). The sum is compared with the cap after every call; at or above it, no
 further call is made.
 
-The prices in `config/lightmaps.toml` marked as derived are placeholders: the long-context
-prices and the cached prices of the long-context sets were scaled from the input price (research
-R4 gives only input and output above the threshold), and cache-write prices of OpenAI and
-Google are the input price. They are checked against the pricing pages at T032 for Anthropic and
-T042 for OpenAI and Google.
+The cost is an estimate (FR-066): reported tokens times configured list prices. A provider's
+higher price for a very long prompt is not modelled, and no setting for it exists. The price
+check is reduced to confirming each model's input and output price against its pricing page,
+at T032 for Anthropic and T042 for OpenAI and Google; the cached and cache-write prices stay
+as configured.
 
 ### Export
 
@@ -387,7 +386,7 @@ between trace and download costs nothing.
 | How the move from one phase to the next is decided (Assumptions) | By the model's `end_phase` action; `finish` reports phases not yet reached |
 | Where a note comes from | The required `note` of each action; the first among a step's toolbox actions and commits is shown, never that of `end_phase` or `finish` |
 | The stated subset of the toolbox (FR-023) | The eight tools above |
-| How a discounted kind of token is priced (Assumptions) | Four prices per model, and an optional second set above a threshold |
+| How a discounted kind of token is priced (Assumptions) | Four prices per model; a second set above a prompt-length threshold is not modelled (the cost is an estimate) |
 | The record's form (FR-070) | JSON Lines with OpenTelemetry's attribute names where they exist |
 | What the model is shown for a large map | The whole working image reduced to the configured size, with the grid and numbered edges, then closer views with their range of cells stated |
 | The exit status of the command (FR-075) | 0 completed, 2 refused before any model call, 3 cancelled, 4 failed, 5 stopped at the cap |
@@ -436,8 +435,8 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 3. **Record that trace** for the tests. Then cancel, each failure, the cap, the time limit
    and a dropped stream.
 4. **OpenAI and Google**, each with its recorded trace and identifier check.
-5. **Cost, records and the command line**, complete: long-context prices, the record's
-   schema test, the exit statuses.
+5. **Records and the command line**, complete: the record's schema test, the exit
+   statuses. Cost stays the estimate of step 1.
 6. **Grid proposal quality** on the maps without a visible grid.
 
 ## Risks
@@ -447,7 +446,7 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 | A real trace does not fit in 4 minutes, 60 steps or the cap | Step 2 measures before anything else is built; all three are settings |
 | A model places geometry poorly | Out of this feature's criteria (the evaluation feature measures it); step 2's Roll20 check shows whether the result is usable at all |
 | A provider changes a model or an SDK | Versions pinned; identifiers and prices are configuration; the live check names what broke |
-| The history grows until a request is refused or costly | The step limit, the image size setting, prompt caching; long-context prices are modelled |
+| The history grows until a request is refused or costly | The step limit, the image size setting, prompt caching. The cost shown is an estimate and does not model a provider's higher price for a very long prompt |
 | The stand-in and the real backend are started together | They share one alias; the README and quickstart say to stop one first |
 | Most cancel tests of the stand-in's suite are skipped against another backend | This service has its own cancel, drop and pacing tests |
 | The Google adapter is built on the newer Interactions API, read but not run | Step 4 starts with one live call; the adapter is the only code that would change |
@@ -462,7 +461,7 @@ The spec wins where they conflict. These are the points to know about.
 | 2 | **"Prompts ... one per phase."** The current Claude models may reject a request whose system prompt changed after a thinking block was produced | One fixed system prompt, and one prompt file per phase appended as a message |
 | 3 | **"Receive text, reasoning, tool requests and usage."** Text between tool calls is not reliably returned by current Claude models | The note is an argument of every action. The adapters still return text; it is not what the feed shows |
 | 4 | **"Called through MCP, with the confirmed grid supplied."** | Done, and in addition the model names regions in cells, not pixels; the backend converts. The model never handles a pixel of a reduced picture |
-| 5 | **FR-066, "tokens in and out".** | Four prices per model (input, cached input, cache write, output) and optional prices above a threshold, as the spec's Assumptions allow. Without them the cost shown would be several times too high for a long trace, and too low for a long prompt |
+| 5 | **FR-066, "tokens in and out".** | Four prices per model (input, cached input, cache write, output), as the spec's Assumptions allow. Without the cached price the cost shown would be several times too high for a long trace. It remains an estimate: prices above a prompt-length threshold are not modelled |
 | 6 | **"Compose profiles choose the real backend or the stand-in."** | Only the stand-in has a profile; the real backend starts by default. The end-to-end scripts run unchanged, but from a stopped stack |
 | 7 | **"The stand-in's contract tests run against this service ... through CONTRACT_BASE_URL."** | Done. By the suite's own code, every test that chooses a scenario or a duration is then skipped, which is most of the cancel tests. This service tests those behaviours itself |
 | 8 | **"Each at its latest available version."** | OpenAI's latest differs by tier: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`. All eight identifiers are verified against documentation only until a key is used |

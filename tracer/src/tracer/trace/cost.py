@@ -1,12 +1,13 @@
 """The cost of a trace, in ``Decimal`` (task T014; data-model.md sections 2 and 4; research R13).
 
-A model call's usage is four counts, priced with the model's four prices (per million tokens)
-and added to a running total. The total is never rounded while it runs: a call that costs less
-than the sixth place still counts toward the budget cap (FR-066). Only what is reported is
-rounded, to ``COST_DECIMAL_PLACES`` places, half up (SC-011, FR-046).
+The cost is an estimate: the tokens the provider reported, times the list prices configured
+for the model (FR-066, SC-011). A model call's usage is four counts, priced with the model's
+four prices (per million tokens) and added to a running total. The total is never rounded
+while it runs: a call that costs less than the sixth place still counts toward the budget
+cap, which stops a trace on this estimate. Only what is reported is rounded, to
+``COST_DECIMAL_PLACES`` places, half up (FR-046).
 
-The functions take the model's ``Prices`` as a parameter, never a currency or a model name, so
-that the long-context prices of research R4 (task T044) can be chosen by the caller.
+The functions take the model's ``Prices`` as a parameter, never a currency or a model name.
 """
 
 from dataclasses import dataclass, field

@@ -90,7 +90,7 @@ the screen showed.
 - [ ] T024 [US1] The trace routes and the stream in `tracer/src/tracer/api/routes.py` and `tracer/src/tracer/api/stream.py`: start a trace (refused for a model whose provider has no key), the agent started when the stream is opened, a second opening refused, comment lines after `quiet_stream_seconds`, cancel; tests in `tracer/tests/api/test_stream.py` with the injected clock; settle whether FastAPI sends keep-alive comments itself (research R15)
 - [ ] T025 [US1] The export in `tracer/src/tracer/export.py` and its route: geometry from committed items only, `assemble_uvtt`, `validate_uvtt`, the document read from the store, the completeness header, `export_unavailable` otherwise, "nothing to export"; tests in `tracer/tests/api/test_export.py` against the real toolbox
 - [ ] T026 [US1] Drafts never reach the screen or the export: a test in `tracer/tests/agent/test_drafts.py` running a trace whose model drafts, previews and never commits, expecting no placed event and "nothing to export"
-- [ ] T027 [US1] The stand-in's contract tests against this service in `tracer/tests/contract/test_workspace_contract.py`: the service under Uvicorn in the test process with the replay adapter, `uv run --project ../standin pytest tests/contract` with `CONTRACT_BASE_URL` and `LIGHTMAPS_CONFIG` (research R11). **Report to the project owner**: tests run, tests skipped by the suite itself, and any test that depends on the stand-in, unedited (OQ-4)
+- [ ] T027 [US1] The stand-in's contract tests against this service in `tracer/tests/contract/test_workspace_contract.py`: the service under Uvicorn in the test process with the replay adapter, `uv run --project ../standin pytest tests/contract` with `CONTRACT_BASE_URL` and `LIGHTMAPS_CONFIG` (research R11). **Report to the project owner**: tests run, tests skipped by the suite itself, and any test that depends on the stand-in, unedited (OQ-4). The stand-in's test that compares the ending cost with the stand-in's own `success.json` does not apply to this service, whose cost is an estimate from real token counts (FR-066): it is left untouched and listed by name as not applicable, with that reason
 - [ ] T028 [US1] Replay is test code only (FR-084): a test in `tracer/tests/unit/test_no_replay_in_package.py` that `tracer/src/` has no reference to replay and that no setting, environment variable, compose file or command-line option names it
 - [ ] T029 [US1] A minimal trace record in `tracer/src/tracer/trace/record.py`: the `trace`, `model_call` and `summary` lines of contracts/trace-record.schema.json, written once at the end by a temporary file and a rename; enough to read each step's duration and cost; and the `commit` lines, so that refused commits and their reasons can be reported at T034
 
@@ -100,9 +100,9 @@ the screen showed.
 
 - [ ] T030 [US1] The Anthropic adapter in `tracer/src/tracer/adapters/anthropic.py`: images, strict tool definitions with `tool_choice` auto, adaptive thinking with summaries per `provider_reasoning`, `models.<id>.effort`, usage to the four counts, the opaque continuation, refusal as a stop reason, failures classed as unavailable, rejected or refused, `max_retries=0`, no fallback model (research R4); tests in `tracer/tests/agent/test_anthropic_adapter.py` against a local fake server
 - [ ] T031 [US1] `tracer serve` in `tracer/src/tracer/cli.py`, the image built and the stack started as quickstart.md section 2; the checks of quickstart.md section 3 that need no key
-- [ ] T032 [US1] The live check of the three Claude identifiers in `tracer/tests/live/test_identifiers.py` (FR-062), run once with a key, its date and outcome written in `tracer/MODELS.md`; the open points of research R15 for Anthropic settled (cache prices, the many-image limit, whether the model reads the numbered edges). **Calls a real provider**
+- [ ] T032 [US1] The live check of the three Claude identifiers in `tracer/tests/live/test_identifiers.py` (FR-062), run once with a key, its date and outcome written in `tracer/MODELS.md`; the input and output prices of the three models confirmed against the pricing page, and no other price check; the open points of research R15 for Anthropic settled (the many-image limit, whether the model reads the numbered edges). **Calls a real provider**
 - [ ] T033 [US1] One real trace of a small sample map with the Sonnet model (`claude-sonnet`) in the existing screen, to a downloaded file (quickstart.md section 4); the prompts in `tracer/prompts/` revised until it completes, within a limit of ten real traces or 5 USD in total, whichever comes first. If the trace still does not complete, **stop and report** what the model does wrong, with the trace records, instead of trying further. Once the sample map completes, **ask the project owner which of their own maps to trace**, and trace it with Sonnet to a second downloaded file; then run the Opus model (`claude-opus`) once on the owner's map. **Calls a real provider**
-- [ ] T034 [US1] **STOP for the project owner**: hand over both files, the sample map's and the owner's map's, for import into Roll20 (SC-004). Report from the trace records, for each trace (Sonnet on the sample map, Sonnet on the owner's map, Opus on the owner's map, the last two side by side): the duration of each step, the number of steps in total and in each phase, the total time against the 4-minute limit, the cost, how many walls, portals and light sources were committed, and how many commits were refused and why. Report also how many real traces and how much money T033 used. Nothing after this task is built until the owner answers; the placeholder limits in `config/lightmaps.toml` are then set from these numbers
+- [ ] T034 [US1] **STOP for the project owner**: hand over both files, the sample map's and the owner's map's, for import into Roll20 (SC-004). Report from the trace records, for each trace (Sonnet on the sample map, Sonnet on the owner's map, Opus on the owner's map, the last two side by side): the duration of each step, the number of steps in total and in each phase, the total time against the 4-minute limit, the estimated cost (FR-066), how many walls, portals and light sources were committed, and how many commits were refused and why. Report also how many real traces and how much money T033 used. Nothing after this task is built until the owner answers; the placeholder limits in `config/lightmaps.toml` are then set from these numbers
 
 **Checkpoint**: User Story 1 works with a real model; the owner has imported a file
 
@@ -135,7 +135,7 @@ same flow gives a valid export; no code outside the adapters differs.
 
 - [ ] T040 [P] [US3] The OpenAI adapter in `tracer/src/tracer/adapters/openai.py`: the Responses API with `store=False`, images, function tools, reasoning items passed back, summaries per `provider_reasoning`, `models.<id>.effort`, usage with cached tokens (research R4); tests in `tracer/tests/agent/test_openai_adapter.py` against a local fake server
 - [ ] T041 [P] [US3] The Google adapter in `tracer/src/tracer/adapters/google.py`: the Interactions API with `store=False`, every model step resent unchanged, images in function results, thinking level and summaries, usage (research R4); begins with one live call to settle the open points of research R15; tests in `tracer/tests/agent/test_google_adapter.py`
-- [ ] T042 [US3] The live identifier check for the five OpenAI and Google models in `tracer/tests/live/test_identifiers.py`, outcomes in `tracer/MODELS.md`; one real trace each, recorded in `tracer/tests/recordings/openai/` and `tracer/tests/recordings/google/` with replayed tests beside the Anthropic one. **Calls real providers**
+- [ ] T042 [US3] The live identifier check for the five OpenAI and Google models in `tracer/tests/live/test_identifiers.py`, outcomes in `tracer/MODELS.md`; the input and output prices of the five models confirmed against their pricing pages, and no other price check; one real trace each, recorded in `tracer/tests/recordings/openai/` and `tracer/tests/recordings/google/` with replayed tests beside the Anthropic one. **Calls real providers**
 - [ ] T043 [US3] A test in `tracer/tests/unit/test_provider_isolation.py` that no file outside `tracer/src/tracer/adapters/` imports a provider SDK or names a provider, and that adding a model is a configuration change only
 
 **Checkpoint**: All eight configured models can be chosen
@@ -144,13 +144,14 @@ same flow gives a valid export; no code outside the adapters differs.
 
 ## Phase 6: User Story 4 - Know what a trace cost and keep its record (Priority: P2)
 
-**Goal**: The reported cost is exact, and every trace leaves a complete record.
+**Goal**: The reported cost is the estimate FR-066 describes, and every trace leaves a
+complete record.
 
-**Independent Test**: Recorded traces with known token counts give the hand-calculated cost
-to a millionth; each ended trace has one record that passes its schema and holds no key.
+**Independent Test**: Each ended trace has one record that passes its schema and holds no key;
+its cost is the one the stream reported.
 
-- [ ] T044 [P] [US4] Long-context prices in `tracer/src/tracer/trace/cost.py`, tests first in `tracer/tests/unit/test_cost.py`: `models.<id>.long_context` applied above its threshold; a hand calculation for one recorded trace per provider (SC-011)
-- [ ] T045 [US4] The complete record in `tracer/src/tracer/trace/record.py`, tests first in `tracer/tests/contract/test_trace_record.py`: every line of DM section 8 (`toolbox_call`, `commit`, the full `trace` settings and grid measurement with its offset, the full `summary`), validated against contracts/trace-record.schema.json for each ending; a failure to write changes nothing else; for each ending, the record's calls, counts, cost and ending compared with the events sent on the stream (SC-012)
+- T044 **Dropped** (owner's decision, 2026-12-12): cost is an estimate from the reported tokens and the configured list prices, as T014 built it. No long-context prices, no hand calculations; the `long_context` setting is removed so that no setting exists that is not applied
+- [ ] T045 [US4] The complete record in `tracer/src/tracer/trace/record.py`, tests first in `tracer/tests/contract/test_trace_record.py`: every line of DM section 8 (`toolbox_call`, `commit`, the full `trace` settings and grid measurement with its offset, the full `summary`), validated against contracts/trace-record.schema.json for each ending; a failure to write changes nothing else; for each ending, the record's calls, counts and ending compared with the events sent on the stream, and its cost the same estimate the stream reported (SC-012)
 - [ ] T046 [US4] No key and no image data anywhere: a test in `tracer/tests/api/test_no_secrets.py` that sets each provider's variable to a recognisable value, runs traces to every ending, and searches logs, records, responses and events for it (SC-013); scans every record for image data (base64 image content or an image's bytes); and scans every model request the adapters were given for the key value (FR-063, FR-071)
 
 ---
@@ -199,7 +200,7 @@ structure are usable columns marked Estimated, or "not available" with a reason.
 - **Everything after T034 waits for the project owner's answer**
 - **US2 (Phase 4)**: after US1 (it records US1's trace and stops US1's run)
 - **US3 (Phase 5)**: after US1; independent of US2
-- **US4 (Phase 6)**: after US1; T044's hand calculations for OpenAI and Google need US3
+- **US4 (Phase 6)**: after US1
 - **US5 (Phase 7)**: after US1; its exit statuses for endings need US2
 - **US6 (Phase 8)**: after T021; independent of the rest
 - **Polish (Phase 9)**: after the stories wanted
@@ -215,7 +216,7 @@ structure are usable columns marked Estimated, or "not available" with a reason.
 - T002, T003, T005 after T001
 - All of T006 to T016: different files, no dependency on each other
 - T040 and T041: one adapter each
-- T044 beside T045; T051 beside T052
+- T051 beside T052
 - US3, US4, US5 and US6 can proceed side by side once US1 is accepted
 
 ## Parallel Example: Foundational
