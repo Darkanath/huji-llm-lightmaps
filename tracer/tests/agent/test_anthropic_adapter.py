@@ -175,44 +175,67 @@ async def test_no_fallback_model_is_ever_named() -> None:
     assert "fallback" not in json.dumps(sent.body).lower()
 
 
-async def test_every_tool_is_strict_and_the_model_chooses_freely() -> None:
+STRICT = {"commit_walls", "commit_portals", "commit_lights", "end_phase", "finish"}
+"""The actions that write the result or end work. The provider refuses all thirteen tools as
+strict ("the compiled grammar is too large", read at the live check of T032)."""
+
+
+def keywords(value: Any, found: set[str]) -> set[str]:
+    """Every keyword of the schema; the names under ``properties`` are not keywords."""
+    if isinstance(value, dict):
+        for key, item in cast(dict[str, Any], value).items():
+            if key == "properties":
+                for schema in cast(dict[str, Any], item).values():
+                    keywords(schema, found)
+            else:
+                found.add(key)
+                keywords(item, found)
+    elif isinstance(value, list):
+        for item in cast(list[Any], value):
+            keywords(item, found)
+    return found
+
+
+async def test_every_tool_is_offered_as_it_is_defined_and_the_model_chooses_freely() -> None:
     _, sent = await call([message(FINISH)])
 
     tools = sent.body["tools"]
     assert [tool["name"] for tool in tools] == [tool.name for tool in offered_tools()]
     assert sent.body["tool_choice"] == {"type": "auto"}
     for tool, offered in zip(tools, offered_tools(), strict=True):
-        assert tool["strict"] is True
         assert tool["description"] == offered.description
         assert tool["input_schema"]["type"] == "object"
         assert tool["input_schema"]["additionalProperties"] is False
         assert "note" in tool["input_schema"]["required"]
 
 
+async def test_the_actions_that_write_the_result_or_end_work_are_strict() -> None:
+    _, sent = await call([message(FINISH)])
+
+    assert {tool["name"] for tool in sent.body["tools"] if tool.get("strict")} == STRICT
+    assert {tool.name for tool in offered_tools()} >= STRICT
+
+
 async def test_a_strict_schema_holds_no_keyword_the_provider_refuses() -> None:
-    """Numeric bounds are not accepted in a strict schema; the service checks them itself."""
+    """Bounds are not accepted in a strict schema; the service checks them itself."""
     _, sent = await call([message(FINISH)])
 
     refused = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"}
     refused |= {"minLength", "maxLength", "default"}
-
-    def keywords(value: Any, found: set[str]) -> set[str]:
-        """Every keyword of the schema; the names under ``properties`` are not keywords."""
-        if isinstance(value, dict):
-            for key, item in cast(dict[str, Any], value).items():
-                if key == "properties":
-                    for schema in cast(dict[str, Any], item).values():
-                        keywords(schema, found)
-                else:
-                    found.add(key)
-                    keywords(item, found)
-        elif isinstance(value, list):
-            for item in cast(list[Any], value):
-                keywords(item, found)
-        return found
-
     for tool in sent.body["tools"]:
-        assert not keywords(tool["input_schema"], set()) & refused, tool["name"]
+        if tool["name"] in STRICT:
+            assert not keywords(tool["input_schema"], set()) & refused, tool["name"]
+
+
+async def test_a_tool_that_is_not_strict_has_no_strict_field_and_its_schema_as_defined() -> None:
+    _, sent = await call([message(FINISH)])
+
+    defined = {tool.name: tool.schema for tool in offered_tools()}
+    loose = [tool for tool in sent.body["tools"] if tool["name"] not in STRICT]
+    assert len(loose) == len(defined) - len(STRICT)
+    for tool in loose:
+        assert "strict" not in tool
+        assert tool["input_schema"] == defined[tool["name"]]
 
 
 async def test_thinking_is_adaptive_and_no_summary_is_asked_for_by_default() -> None:

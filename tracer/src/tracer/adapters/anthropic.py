@@ -3,13 +3,20 @@
 One call to the Messages API per ``call``, not streamed, with the request's timeout.
 
 **What is sent.** The system prompt and the tools as they are, the same on every call of a
-trace; ``tool_choice`` ``auto``, since the current models refuse a forced call; every tool
-``strict``, with its schema passed through the SDK's own ``transform_schema``, which moves the
-bounds a strict schema may not hold (``minimum``, ``default`` and the like) into the
-description, where the model still reads them. The service checks every answer itself
-(``tracer.agent.actions``), so nothing is lost. Thinking is adaptive, with a summary asked for
-only when the request asks for reasoning; the effort is the request's. The whole request is
-cached from the top level (``cache_control``), which is why cached tokens are priced.
+trace; ``tool_choice`` ``auto``, since the current models refuse a forced call. Thinking is
+adaptive, with a summary asked for only when the request asks for reasoning; the effort is the
+request's. The whole request is cached from the top level (``cache_control``), which is why
+cached tokens are priced.
+
+**Strict tools.** The provider refuses all thirteen tools as strict: "the compiled grammar is
+too large ... reduce the number of strict tools" (read at the live check of T032, 2026-12-12;
+six passed, seven did not). So the tools that are strict are the five that write the result
+or end work, ``STRICT_TOOLS``: what reaches the map is then always of its shape. Their schemas
+pass through the SDK's own ``transform_schema``, which moves the bounds a strict schema may
+not hold (``minimum``, ``default`` and the like) into the description, where the model still
+reads them. The other tools are sent with their schemas as defined. The service checks every
+answer itself (``tracer.agent.actions``) and asks again for one it cannot use, so nothing
+rests on the provider's check.
 
 **The conversation** is rendered the same way every time, so that what was sent before is sent
 again byte for byte. Entries that the provider reads as the user's (user entries and tool
@@ -60,6 +67,11 @@ _KEY_STATUSES: Final = frozenset({401, 403})
 """The key is missing, wrong, or not allowed what was asked."""
 _UNAVAILABLE_STATUSES: Final = frozenset({409, 429})
 """Below 500, the statuses that may pass if the same call is made again."""
+
+STRICT_TOOLS: Final = frozenset(
+    {"commit_walls", "commit_portals", "commit_lights", "end_phase", "finish"}
+)
+"""The tools sent as strict: those that write the result or end work (module docstring)."""
 
 _CUT_SHORT: Final = frozenset({"max_tokens", "model_context_window_exceeded"})
 
@@ -116,12 +128,13 @@ def _messages(conversation: Sequence[Entry]) -> list[dict[str, Any]]:
 
 
 def _tool(definition: ToolDefinition) -> dict[str, Any]:
-    return {
-        "name": definition.name,
-        "description": definition.description,
-        "input_schema": anthropic.transform_schema(definition.schema),
-        "strict": True,
-    }
+    tool: dict[str, Any] = {"name": definition.name, "description": definition.description}
+    if definition.name in STRICT_TOOLS:
+        tool["input_schema"] = anthropic.transform_schema(definition.schema)
+        tool["strict"] = True
+    else:
+        tool["input_schema"] = definition.schema
+    return tool
 
 
 def _count(usage: Mapping[str, Any], name: str, *, required: bool = False) -> int:

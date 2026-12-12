@@ -130,7 +130,7 @@ USD per million tokens, standard tier.
 |---|---|---|---|
 | Call | `messages.create` | `responses.create`, `store=False` | `interactions.create`, `store=False` |
 | Image in a user turn | `{"type": "image", "source": {"type": "base64", "media_type", "data"}}` | `{"type": "input_image", "image_url": "data:<type>;base64,<data>", "detail"}` | an image block with base64 `data` |
-| Tool definition | `name`, `description`, `input_schema`, `strict: true` | `{"type": "function", "name", "description", "parameters", "strict": true}` | `{"type": "function", "name", "description", "parameters"}` |
+| Tool definition | `name`, `description`, `input_schema`; `strict: true` on the five tools that write the result or end work (below) | `{"type": "function", "name", "description", "parameters", "strict": true}` | `{"type": "function", "name", "description", "parameters"}` |
 | Tool request in the answer | `tool_use` block: `id`, `name`, `input` | `function_call` output item: `call_id`, `name`, `arguments` (JSON text) | `function_call` step: `id`, `name`, `arguments` |
 | Tool result, with images | `tool_result` block; `content` takes text and image blocks; `is_error` | `function_call_output`; `output` takes text and `input_image` items (SDK type confirmed) | `function_result`; `result` takes text and image blocks (PNG, JPEG, WebP) |
 | Forcing a tool call | Not possible on Opus 5.5 and Sonnet 5.5 (`tool_choice` `any`/`tool` is a 400) | Not used | `tool_choice` modes exist; not used |
@@ -151,6 +151,15 @@ reasoning items and thought steps to be resent exactly as received. So:
 - Nothing is ever removed from the history, images included. The step limit and the image
   size (R7) bound its growth; prompt caching (automatic on OpenAI, `cache_control` at the
   top level on Anthropic) makes resending it cheap, which is why cached tokens are priced.
+
+**Not every Anthropic tool can be strict** (found at T032, 2026-12-12). With all thirteen
+tools strict the provider answers 400, "The compiled grammar is too large ... Simplify your
+tool schemas or reduce the number of strict tools"; the first six tools passed, the first
+seven did not, and making every property required did not help. The adapter therefore sends
+as strict only `commit_walls`, `commit_portals`, `commit_lights`, `end_phase` and `finish`,
+with the bounds a strict schema may not hold moved into the description by the SDK's
+`transform_schema`; the other tools go with their schemas as defined. The service checks
+every answer itself (FR-025), so nothing rests on the provider's check.
 
 **Fallback models are not used.** Anthropic recommends a server-side fallback on refusal.
 The spec says the model is the one the user chose and that a refusal ends the trace as
@@ -305,8 +314,10 @@ Read in each provider's documentation.
   to pixels by this service (a multiplication by the whole-pixel cell size), so no position
   ever depends on the pixels of a reduced picture.
 - A trace of 80 steps with up to 4 actions a step can put over 20 images in a request,
-  which is why the setting is chosen under Anthropic's stricter limit. The exact value of
-  that limit is stated only in the error message; it is to be read in step 2.
+  which is why the setting is chosen under Anthropic's stricter limit. Read in step 2
+  (T032, 2026-12-12): a request with 21 images of 2000 px is answered, and no stricter
+  limit was met at all: 21 images of 2001 px, 21 of 2600 px and 101 of 2600 px were
+  answered too, each image counting about 4,760 to 5,100 tokens.
 
 ### Reading cell coordinates off a picture
 
@@ -482,12 +493,12 @@ Nothing here blocks the plan; each is closed by a named step of the order of wor
 
 | Open point | Closed by |
 |------------|-----------|
-| The eight model identifiers against the providers themselves (FR-062) | The marked check, step 2 and step 4 |
-| The input and output price of each model | Confirmed against the pricing page at T032 and T042. Cached and cache-write prices are not checked further: the cost is an estimate |
+| The eight model identifiers against the providers themselves (FR-062) | The three Claude identifiers settled at T032, 2026-12-12: all offered (`tracer/MODELS.md`). The other five: step 4 |
+| The input and output price of each model | The three Claude models confirmed against the pricing page at T032, 2026-12-12; the others at T042. Cached and cache-write prices are not checked further: the cost is an estimate |
 | Whether `generate_content` still serves Gemini 4; the plan uses the Interactions API, which the documentation uses throughout | Step 4 |
 | The exact shape of usage in an Interactions response | Step 4 |
-| The per-image limit of Anthropic's many-image requests | Step 2 |
-| Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Step 2 and step 4, by asking for the cell of a known feature |
+| The per-image limit of Anthropic's many-image requests | Settled at T032: none was met. 21 images of 2000 px, the configured size, are answered, and so were 101 images of 2600 px (R8, `tracer/MODELS.md`) |
+| Whether each model reads the numbered edges correctly; legibility was judged by reading the rendered pictures, not by a model | Anthropic settled at T032: Haiku 5.5, Sonnet 5.5 and Opus 5.5 each gave the cells of a known feature of a sample map exactly (`tracer/MODELS.md`). OpenAI and Google: step 4 |
 | Whether `EventSourceResponse` sends keep-alive comments by itself | Settled at T024: yes, every 15 s of real time, for a route that yields; this service's route returns the response itself, so only its own comment lines are sent (R9) |
 | How long a real step takes, how many steps a real map needs, and what it costs | Step 2, reported before anything else is built |
 | Which of the stand-in's contract tests run, which are skipped, and whether any depends on the stand-in | Settled at T027: of 404 tests, 197 run and pass, 204 are skipped by the suite itself, and 3 depend on the stand-in's own data (its `success.json` cost, its sample file's bytes, its scenario's grid proposal) and are not applicable; `tracer/tests/contract/test_workspace_contract.py` holds the sorting |
