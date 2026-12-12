@@ -236,7 +236,7 @@ output = "0.50"
 
 [tracer.models.claude-sonnet]
 provider_model = "claude-sonnet-5-5"
-effort = "low"
+effort = "medium"
 [tracer.models.claude-sonnet.prices]
 input = "2.00"
 cached_input = "0.10"
