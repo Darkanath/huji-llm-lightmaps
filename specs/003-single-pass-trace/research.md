@@ -236,6 +236,9 @@ user as the toolbox. The toolbox does not change.
   and documents. That is this service.
 - The toolbox's image runs as uid 10001 and owns `/data`. Files it writes are readable by
   all and writable by their owner.
+- Two writers of identical bytes may both find the file absent and both rename. The second
+  rename replaces the file with the same content under the same name, so it is harmless; the
+  rule "never changed" holds in effect, not strictly (the inode may change).
 
 **How this service uses it**:
 
@@ -303,17 +306,23 @@ The whole picture, margins included, stays within the size setting.
 | 60 by 34 (a wide map) | 2000 px | 32.7 px | 12 px, on every line | Legible |
 | 60 by 60 | 1600 px | 26.0 px | 12 px, on every line | Legible; two-digit numbers sit clear of each other |
 | 60 by 60 | 1000 px | 16.1 px | 9 px, on every line | Legible but close: neighbouring two-digit numbers nearly touch |
-| 60 by 245 (a very tall map) | 1600 px | 6.4 px | 9 px, on every fifth line | Numbers legible; single cells are not: the lines fill the picture |
+| 60 by 245 (a very tall map) | 1600 px | 6.4 px | 9 px, on every fifth line | Numbers legible; single cells are not: the lines fill the picture. Orientation only (cells under 8 px) |
 
 - **At the maximum columns and the placeholder size, numbered edges stay legible**, with
   every line numbered. The number of columns is bounded at 60, so across the width a cell
   is never drawn under about 32 px at 2000 px.
-- The rule that keeps it so: the numbers are never drawn smaller than a fixed least size;
-  when a cell is narrower than a number, every 2nd, 5th or 10th line is numbered and drawn
-  darker, the others lighter.
+- The rule that keeps it so, as built: numbers start at 12 px and shrink to the fixed least
+  size, 9 px, before the step between numbered lines grows; only when a label no longer fits
+  at the least size is every 2nd, then 5th, then 10th line numbered and drawn darker, the
+  others lighter. In the first four rows each step is 1 (every line) at 12 px, 12 px, 12 px
+  and 9 px; in the last, 9 px at step 5.
+- **Orientation only** is defined by size: the view is orientation only when a cell is drawn
+  narrower than `VIEW_ORIENTATION_CELL_PX`, 8 px (a fixed value: 6.4 px was not legible, 16 px
+  was), or when even step 10 at 9 px does not fit. The picture's sentence then says so.
 - Rows are not bounded as columns are. A map much taller than it is wide is drawn with
-  small cells, and its first view serves for orientation only; the model then reads
-  positions from closer views. This is said in the picture's sentence when it applies.
+  small cells, and its first view serves for orientation only (the definition above); the
+  model then reads positions from closer views. This is said in the picture's sentence when
+  it applies.
 - **What "legible" means here**: I rendered the pictures and read them. No provider model
   has been shown one. Whether each model reads the numbers correctly is checked in step 2
   (Anthropic) and step 4, by asking for the cell of a known feature.
@@ -404,7 +413,10 @@ and a collector format for something that is read by a script).
 ## R13. Money
 
 **Decision**: `decimal.Decimal` for every price and cost; prices in the configuration as
-strings per million tokens; the contract's `amount` is the total rounded to six places.
+strings per million tokens. Cost is computed in `Decimal` and kept unrounded while a trace
+runs; it is rounded once, to six places, when it becomes the contract's `amount`, which is a
+number (a float): the rounded value prints back as the same six places, but a consumer that does
+float arithmetic on it may drift.
 
 **Rationale**: SC-011 compares the reported cost with a hand calculation to a millionth of
 the currency unit. Binary floating point does not promise that.

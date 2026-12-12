@@ -264,7 +264,8 @@ What the model-facing shape of a toolbox action changes, all in `toolbox_actions
 - A light source has no range: the backend fills it from the configuration when drawing a
   preview and when exporting.
 - Every action has a required `note`: one short sentence on what the model is doing. The
-  first note of a step is that step's note line in the feed (research R4).
+  first note among a step's toolbox actions and commits is that step's note line in the feed
+  (research R4); the note of `end_phase` or `finish` is never shown.
 
 **Every picture lets the model read cell coordinates without counting** (research R8):
 
@@ -350,6 +351,12 @@ output), is priced with the model's configured prices, in `Decimal`, per million
 tokens (research R4). The sum is compared with the cap after every call; at or above it, no
 further call is made.
 
+The prices in `config/lightmaps.toml` marked as derived are placeholders: the long-context
+prices and the cached prices of the long-context sets were scaled from the input price (research
+R4 gives only input and output above the threshold), and cache-write prices of OpenAI and
+Google are the input price. They are checked against the pricing pages at T032 for Anthropic and
+T042 for OpenAI and Google.
+
 ### Export
 
 `export.py` builds the toolbox's geometry from the committed items (portals as doors with
@@ -375,7 +382,7 @@ between trace and download costs nothing.
 | Spec left open | Decided here |
 |----------------|--------------|
 | How the move from one phase to the next is decided (Assumptions) | By the model's `end_phase` action; `finish` reports phases not yet reached |
-| Where a note comes from | The required `note` of each action; the first of a step is shown |
+| Where a note comes from | The required `note` of each action; the first among a step's toolbox actions and commits is shown, never that of `end_phase` or `finish` |
 | The stated subset of the toolbox (FR-023) | The eight tools above |
 | How a discounted kind of token is priced (Assumptions) | Four prices per model, and an optional second set above a threshold |
 | The record's form (FR-070) | JSON Lines with OpenTelemetry's attribute names where they exist |

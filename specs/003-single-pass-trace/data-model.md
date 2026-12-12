@@ -13,6 +13,11 @@ A new table `[tracer]` in `config/lightmaps.toml`. Every setting is required. Th
 shown are the placeholders the spec's Assumptions give, to be tuned after the first real
 traces. `[workspace]` and `[toolbox] max_input_image_px` are read unchanged.
 
+The contract's largest image dimension (`Limit` name `max_image_dimension_px`) is the value of
+`[toolbox] max_input_image_px`, applied to the longer side; `[workspace]` has no setting of that
+name. The store is mounted at `/data` in this service, as in the toolbox (`STORE_ROOT` in
+`fixed.py`).
+
 ### Limits and timing
 
 | Setting | Type | Placeholder | Spec |
@@ -124,6 +129,10 @@ One `Session`, one of each below, replaced as the contract's rule CR-004 says.
 | `original_image_id` | the original in the store |
 | `measurement` | see below; absent until the proposal is asked for or the trace starts |
 
+Image checks run in this order: file size, a full decode, the format, then the longer side
+against the dimension limit. An image Pillow flags as a decompression bomb is refused as
+`dimension_too_large`, since the contract has no kind for it.
+
 **Grid measurement** (FR-011, FR-083)
 
 | Field | Notes |
@@ -206,7 +215,7 @@ One protocol, three implementations. Nothing outside `adapters/` imports a provi
 | `text` | any visible text; not shown in the feed |
 | `reasoning` | the summary, or none |
 | `stop` | `actions`, `end`, `truncated`, `refused` |
-| `usage` | `input_tokens`, `cached_input_tokens`, `cache_write_tokens`, `output_tokens` |
+| `usage` | `input_tokens`, `cached_input_tokens`, `cache_write_tokens`, `output_tokens`: four **disjoint** counts, so `input_tokens` excludes cached and cache-write tokens; an adapter whose provider counts cached tokens inside its input total subtracts them (`Usage` in `trace/cost.py`) |
 | `continuation` | opaque; stored and handed back unchanged |
 
 **`ProviderFailure`**: `unavailable`, `rejected` or `refused`, with nothing of the
@@ -218,7 +227,9 @@ The shapes offered to the model are in [contracts/model-actions.md](contracts/mo
 
 **An answer is usable** when `stop` is `actions`, it has at least one tool request, every
 request names an offered action and its arguments fit the action's shape. Otherwise no part
-of it is acted on (FR-025). More requests than `max_actions_per_step` is not unusable: the
+of it is acted on (FR-025). Positions in an action are `{x, y}` objects. The action schemas
+(`agent/actions.py`) are not OpenAI-strict as they stand (optional fields are not all required,
+some use `anyOf` with null), so the OpenAI adapter adapts them. More requests than `max_actions_per_step` is not unusable: the
 first ones are carried out and the rest are answered as not carried out.
 
 **Committed item**
@@ -237,8 +248,11 @@ model can act on, when any item:
 - has a point outside `0 <= x <= columns`, `0 <= y <= rows`;
 - is a wall or portal whose two ends are the same point.
 
-Coordinates are kept exactly as the model gave them. A commit that would take the trace
-past `max_committed_items` is refused and the trace then ends as failed.
+Coordinates are kept exactly as the model gave them. An empty batch is refused. The items are
+checked first, and an invalid item outranks the item limit: a batch with a bad item is refused
+as bad even when it would also pass `max_committed_items`. A commit that would take the trace
+past `max_committed_items` is refused and the trace then ends as failed; reaching it exactly is
+accepted.
 
 ## 6. The trace's states and endings
 
@@ -272,12 +286,15 @@ configured limit.
 | Anything unexpected | `internal_error` | The trace stopped because of an internal error. |
 | The cap (the `capped` event) | none | The trace reached its budget of {n}. |
 
+`{n}` carries its unit: for the total time, seconds ("longer than the 240 seconds allowed"); for the
+cap, the amount with its currency ("budget of 1.00 USD"); for the step and item limits, the number.
+
 ## 7. Feed lines
 
 | Line | Event | Made from | At most per step |
 |------|-------|-----------|------------------|
 | Provider reasoning | `reasoning` | `ModelTurn.reasoning`, shortened to `max_reasoning_chars` | 1, and only with `provider_reasoning` on |
-| Note | `reasoning` | the `note` of the step's first action, shortened to `max_note_chars` | 1 |
+| Note | `reasoning` | the `note` of the step's first toolbox action or commit, shortened to `max_note_chars`; never that of `end_phase` or `finish` | 1 |
 | Tool call | `tool_call` | a toolbox action and its result; a refused commit; an action not carried out | `max_actions_per_step` |
 
 Accepted commits, `end_phase` and `finish` make no feed line. Shortening ends the text with

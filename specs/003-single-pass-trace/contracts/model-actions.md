@@ -9,9 +9,12 @@ and an answer is acted on only if every request fits its shape (FR-025).
 
 - **Units**: every position, length and region is in grid cells of the confirmed grid, from
   the top-left corner of the working image, x to the right and y down. A position may be
-  fractional. Nothing is in pixels.
-- **`note`**: required on every action. One short sentence saying what the model is doing.
-  The first note of a step is shown in the feed.
+  fractional. The model gives no pixels: `convert_points` is the one action that takes a
+  unit (`from_unit`, `px` or `grid`), so that it can turn a position read in pixels into cells.
+- **`note`**: required on every action, so that every action has the same shape. One short
+  sentence saying what the model is doing. The step's note line in the feed is the first note
+  among its toolbox actions and commits. The note of `end_phase` or `finish` is never shown:
+  a step with only those shows no note line.
 - **Identifiers**: a wall, portal or light source has an identifier the model chooses: 1 to
   64 letters, digits, `_`, `.`, `:` or `-`.
 - **What the model cannot say**: the grid, the image, a stored file's identifier, a light
