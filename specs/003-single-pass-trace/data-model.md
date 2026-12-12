@@ -292,7 +292,9 @@ started ──(stream opened)──▶ running ──▶ completed
 ```
 
 - `started`: created by "start a trace"; no work is done and nothing is spent. A cancel
-  here ends it as cancelled, reported when the stream is opened.
+  here ends it as cancelled, reported when the stream is opened. Such a trace never began:
+  its `cancelled` event carries the counts only (no elapsed time, no cost) and it leaves no
+  trace record.
 - `running`: the graph's task exists. "A trace is running" in the contract's refusals means
   this state.
 - The four endings are final. Exactly one ending event is emitted, by the runner.

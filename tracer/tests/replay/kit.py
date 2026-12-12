@@ -7,7 +7,7 @@ runs the graph to its end, moving the clock on whenever the graph waits on it.
 
 import asyncio
 import io
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn
@@ -23,11 +23,15 @@ from tracer.agent.graph import Agent, Halted, read_prompts
 from tracer.agent.toolbox_actions import Supplied
 from tracer.config import Settings
 from tracer.contract.models import Reasoning, ToolCall
+from tracer.maps.grid import ConfirmedGrid
+from tracer.maps.proposal import GridMeasurement
+from tracer.session import HeldGrid, HeldMap
 from tracer.store import Store
 from tracer.trace.calls import Calls, Ending
 from tracer.trace.committed import CommittedItems
 from tracer.trace.cost import CostMeter
 from tracer.trace.events import Event, EventQueue
+from tracer.trace.run import TraceRun
 
 WIDTH, HEIGHT, COLUMNS, ROWS, CELL = 400, 300, 4, 3, 100
 """The map of these tests: four columns and three rows of 100 pixels."""
@@ -140,3 +144,112 @@ async def play[T](work: Awaitable[T], clock: HandClock, *, tick: float = 1.0) ->
 
 def picture_size(picture: Picture) -> tuple[int, int]:
     return Image.open(io.BytesIO(picture.data)).size
+
+
+# --- a whole trace run (T023) -----------------------------------------------------------------
+
+
+@dataclass
+class RunKit:
+    """A trace run and what a test looks at afterwards."""
+
+    run: TraceRun
+    adapter: ReplayAdapter
+    toolbox: FakeToolbox
+    clock: HandClock
+    store: Store
+    settings: Settings
+    records: list[TraceRun] = field(default_factory=list[TraceRun])
+    """Every run the record's writer was given."""
+    measured: list[GridMeasurement] = field(default_factory=list[GridMeasurement])
+
+    @property
+    def events(self) -> tuple[Event, ...]:
+        return self.run.events.events
+
+    def of[T](self, kind: type[T]) -> list[T]:
+        return [event for event in self.events if isinstance(event, kind)]
+
+    @property
+    def types(self) -> list[str]:
+        return [event.type for event in self.events]
+
+
+FOUND = GridMeasurement("found", "detected", 100.0, (0.0, 0.0), (0.0, 0.0), False, 0.9)
+"""A measurement already made, so that a run asks the toolbox for none."""
+
+
+def build_run(
+    tmp_path: Path,
+    script: Script,
+    *,
+    measurement: GridMeasurement | None = FOUND,
+    record: Callable[[TraceRun], None] | None = None,
+    **changes: object,
+) -> RunKit:
+    """A trace run for ``script`` over the map of these tests, not yet opened."""
+    clock = HandClock()
+    entries, adapter = replay_entries(script, clock)
+    settings = settings_for(tmp_path, entries, prompts_dir=None, **changes)
+    store = Store(tmp_path / "store")
+    image_id = store.write_image(image_bytes(WIDTH, HEIGHT))
+    toolbox = FakeToolbox(store, clock)
+    model = settings.models[0]
+    records: list[TraceRun] = []
+    measured: list[GridMeasurement] = []
+    run = TraceRun(
+        trace_id="trace-of-the-test",
+        source="screen",
+        settings=settings,
+        model=model,
+        model_name="The model's name",
+        prompts=read_prompts(settings),
+        adapter=adapter,
+        toolbox=toolbox,
+        store=store,
+        clock=clock,
+        map=HeldMap("map-1", "hall.png", "png", WIDTH, HEIGHT, image_id),
+        grid=HeldGrid(ConfirmedGrid(COLUMNS, ROWS, CELL, 0, 0), image_id),
+        measurement=measurement,
+        record=records.append if record is None else record,
+        on_measured=measured.append,
+    )
+    return RunKit(run, adapter, toolbox, clock, store, settings, records, measured)
+
+
+async def settle(turns: int = 50) -> None:
+    """Let every task that can run without the clock run."""
+    for _ in range(turns):
+        await asyncio.sleep(0)
+
+
+async def until(condition: Callable[[], bool], *, seconds: float = 10.0) -> None:
+    """Wait, in real time, until ``condition()``; fail the test when it never holds."""
+    loop = asyncio.get_running_loop()
+    give_up = loop.time() + seconds
+    while not condition():
+        if loop.time() > give_up:
+            raise AssertionError("the condition never held")
+        await asyncio.sleep(0.001)
+
+
+async def play_run(kit: RunKit, *, tick: float = 1.0) -> None:
+    """Open the run and let it go to its end, moving the clock on by ``tick`` seconds
+    whenever the run waits on it. The limit on total time always waits on the clock, so the
+    clock moves only when something besides it waits."""
+    kit.run.open()
+    ended = asyncio.ensure_future(kit.run.wait())
+    loop = asyncio.get_running_loop()
+    give_up = loop.time() + 60.0
+    while not ended.done():
+        await settle(20)
+        if ended.done():
+            break
+        if kit.clock.sleepers > 1:
+            kit.clock.advance(tick)
+        else:
+            await asyncio.sleep(0.001)
+        if loop.time() > give_up:
+            ended.cancel()
+            raise AssertionError("the run did not end")
+    await ended
