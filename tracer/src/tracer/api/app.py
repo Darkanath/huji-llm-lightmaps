@@ -47,9 +47,14 @@ from tracer.fixed import STORE_ROOT
 from tracer.session import Session
 from tracer.store import Store
 from tracer.toolbox import Toolbox
+from tracer.trace.record import write_record
 from tracer.trace.run import TraceRun
 
 log = logging.getLogger("tracer.requests")
+
+
+def _write_record(run: TraceRun) -> None:
+    write_record(run)
 
 
 def create_app(
@@ -65,7 +70,8 @@ def create_app(
     """The application for these settings, with one session.
 
     ``store`` is the shared store; left out, the one mounted at ``STORE_ROOT``. ``record``
-    writes an ended trace's record. The prompt files are read here, once: a prompt that
+    writes an ended trace's record; left out, the writer of ``trace/record.py``, into the
+    configured records folder. The prompt files are read here, once: a prompt that
     cannot be used stops the service at its start, not a trace in its middle.
     """
     # FastAPI's own description and its pages are not requests of the contract.
@@ -85,7 +91,7 @@ def create_app(
         store=Store(STORE_ROOT) if store is None else store,
         session=Session[TraceRun](),
         prompts=read_prompts(settings),
-        record=(lambda run: None) if record is None else record,
+        record=_write_record if record is None else record,
     )
     app.state.deps = deps
     routes.add_routes(app, deps)

@@ -346,3 +346,19 @@ One file per trace; the schema is
 
 Never in a record: an API key, a variable's value, image data, a provider's error text, the
 conversation.
+
+As built (T029, the minimal record of the skeleton):
+
+- The file is `<records_dir>/<start, UTC, as 20260304T050607Z>-<trace id>.jsonl`. It is
+  written once, when the trace has ended and after its ending event: whole into a temporary
+  file in the same folder, then renamed. A record that cannot be written is logged by the
+  kind of the error and changes nothing else; the temporary file is removed.
+- A trace cancelled before its stream was opened never started and has no record.
+- Lines are ordered by step: a step's `model_call` lines (its retries in order), then the
+  `commit` lines of its answer. The `toolbox_call` lines are not written yet.
+- Times are the date of the start plus seconds of the injected clock, to the millisecond.
+- `settings` holds, beside what the schema requires, the currency, the other limits and
+  timeouts of `[tracer]` that governed the trace, and the names of the phases; `budget_cap`
+  and the four prices are text, as configured.
+- In `summary`, `cause` is written for a capped trace too (`cap`), with its `reason`;
+  `reason_kind` only for a failed one. `partial_because` is the ending when not completed.

@@ -9,6 +9,7 @@ import asyncio
 import io
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NoReturn
 
@@ -185,6 +186,7 @@ def build_run(
     *,
     measurement: GridMeasurement | None = FOUND,
     record: Callable[[TraceRun], None] | None = None,
+    wall_clock: Callable[[], datetime] | None = None,
     **changes: object,
 ) -> RunKit:
     """A trace run for ``script`` over the map of these tests, not yet opened."""
@@ -213,6 +215,7 @@ def build_run(
         measurement=measurement,
         record=records.append if record is None else record,
         on_measured=measured.append,
+        wall_clock=(lambda: datetime.now(UTC)) if wall_clock is None else wall_clock,
     )
     return RunKit(run, adapter, toolbox, clock, store, settings, records, measured)
 
