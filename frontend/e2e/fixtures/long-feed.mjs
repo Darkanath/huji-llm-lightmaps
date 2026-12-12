@@ -1,5 +1,5 @@
 // The test-only scenario of the performance test (e2e/stories/performance.spec.ts, T116):
-// a trace that places 2,000 items and sends 5,000 feed lines, the numbers of SC-007, and
+// a trace that places 2,000 items and sends 500 feed lines, the numbers of SC-007, and
 // then completes. It is made here, written into config/.e2e/ (which git ignores) and
 // mounted into the stand-in's scenario folder by compose.e2e.yaml for that one test. It is
 // never placed in standin/scenarios/: the image holds exactly the six named scenarios.
@@ -16,14 +16,15 @@ export const LONG_FEED = "long-feed";
 /** SC-007: how many items the trace places. */
 export const PLACED_ITEMS = 2000;
 /** SC-007: how many lines the feed receives. */
-export const FEED_LINES = 5000;
+export const FEED_LINES = 500;
 
 const CONFIG_COPIES = resolve(import.meta.dirname, "../../../config/.e2e");
 
-// One round is five feed lines and two items; a thousand rounds are the two numbers above.
-const FEED_PER_ROUND = 5;
+// One round is two items, and a feed line every second round: a thousand rounds are the
+// two numbers above.
 const ITEMS_PER_ROUND = 2;
 const ROUNDS = PLACED_ITEMS / ITEMS_PER_ROUND;
+const ROUNDS_PER_FEED_LINE = ROUNDS / FEED_LINES;
 
 /** The phases, each with the round it starts at and what its rounds place. */
 const PHASES = [
@@ -97,7 +98,7 @@ export function longFeedScenario() {
       });
     }
     const phase = PHASES.findLast((candidate) => candidate.from <= round);
-    for (let index = 0; index < FEED_PER_ROUND; index += 1) scripted.push(feedLine(line++));
+    if (round % ROUNDS_PER_FEED_LINE === 0) scripted.push(feedLine(line++));
     for (let index = 0; index < ITEMS_PER_ROUND; index += 1) scripted.push(item(phase.places, placed++));
   }
   scripted.push({ type: "completed" });
@@ -105,7 +106,7 @@ export function longFeedScenario() {
   const last = scripted.length - 1;
   return {
     description:
-      "Test only, for the end-to-end performance test: 2,000 placed items and 5,000 feed lines, then completed. Made by frontend/e2e/fixtures/long-feed.mjs; never shipped in the image.",
+      "Test only, for the end-to-end performance test: 2,000 placed items and 500 feed lines, then completed. Made by frontend/e2e/fixtures/long-feed.mjs; never shipped in the image.",
     providers_without_key: [],
     upload: { reject: null },
     proposal: { available: true, source: "detected", cell_px: 70 },

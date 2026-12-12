@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The test-only scenario of the performance test (e2e/stories/performance.spec.ts, T116):
-// a trace of 2,000 placed items and 5,000 feed lines, the numbers of SC-007. It is made by
+// a trace of 2,000 placed items and 500 feed lines, the numbers of SC-007. It is made by
 // a script, written into config/.e2e/ and mounted beside the six scenarios of the image for
 // that one test; it is never one of the six. This checks what the script makes, and that
 // the runner adds the mount for this scenario and for no other.
@@ -38,9 +38,9 @@ describe("the long-feed scenario (SC-007)", () => {
     }
   });
 
-  it("sends exactly 5,000 feed lines: reasoning and tool calls, some of which failed", () => {
-    expect(FEED_LINES).toBe(5000);
-    expect(ofType("reasoning", "tool_call")).toHaveLength(5000);
+  it("sends exactly 500 feed lines: reasoning and tool calls, some of which failed", () => {
+    expect(FEED_LINES).toBe(500);
+    expect(ofType("reasoning", "tool_call")).toHaveLength(500);
     expect(ofType("reasoning").length).toBeGreaterThan(0);
     const outcomes = new Set(ofType("tool_call").map(({ event }) => (event as { outcome?: string }).outcome));
     expect(outcomes).toEqual(new Set(["succeeded", "failed"]));

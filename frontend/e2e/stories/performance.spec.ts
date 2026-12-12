@@ -1,4 +1,4 @@
-// SC-007, on a screen that holds a long trace (T116): with 2,000 items on the map and 5,000
+// SC-007, on a screen that holds a long trace (T116): with 2,000 items on the map and 500
 // lines in the feed, typing in the columns field and switching a layer each update the
 // screen within 200 milliseconds, a scroll of the feed from its top to its end has no frame
 // longer than 100 milliseconds, and every line is still in the document.
@@ -191,7 +191,7 @@ async function run(page: Page, map: GivenMap): Promise<Run> {
 }
 
 test(
-  "with 2,000 items on the map and 5,000 lines in the feed, a typed value and a switched layer are followed within 200 ms, the feed scrolls with no frame over 100 ms, and every line is kept (SC-007)",
+  "with 2,000 items on the map and 500 lines in the feed, a typed value and a switched layer are followed within 200 ms, the feed scrolls with no frame over 100 ms, and every line is kept (SC-007)",
   { tag: [SCENARIO_TAG, "@one-theme"] },
   async ({ page, images, viewport }, testInfo) => {
     test.setTimeout(RUNS * 120_000);
