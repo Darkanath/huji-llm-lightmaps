@@ -57,6 +57,7 @@ import {
   toolCallMessage,
   traceCancellingMessage,
   traceIdleMessage,
+  tracingIdleMessage,
   traceNotCancelledProblem,
   traceNotCancelledTitle,
   traceNotStartedProblem,
@@ -522,6 +523,11 @@ describe("the trace", () => {
   it("says what to do while there is no trace", () => {
     expect(traceIdleMessage()).toMatch(/no trace/i);
     expect(traceStartingMessage()).toMatch(/starting/i);
+  });
+
+  it("says what step 5 is for while no trace has begun", () => {
+    expect(tracingIdleMessage()).toMatch(/what the model writes/i);
+    expect(tracingIdleMessage()).toMatch(/trace starts|starts/i);
   });
 
   it("states a phase's position among the phases, from the numbers given", () => {

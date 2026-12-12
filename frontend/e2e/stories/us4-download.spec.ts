@@ -43,7 +43,7 @@ const SAMPLE_NOTICE = /fixed sample file: it does not contain the walls, portals
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
 const downloadButton = (page: Page) => exportStep(page).getByRole("button", { name: "Download Universal VTT file" });

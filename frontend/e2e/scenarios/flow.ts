@@ -43,7 +43,7 @@ export const TRACE_ENDS_WITHIN = { timeout: 15_000 } as const;
 // ---------------------------------------------------------------------------------------
 
 export const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-export const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+export const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 export const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 export const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
 export const cancelButton = (page: Page) => modelStep(page).getByRole("button", { name: "Cancel trace" });
@@ -53,7 +53,7 @@ export const statusArea = (page: Page) => page.getByRole("region", { name: "Trac
 export const liveStatus = (page: Page) => statusArea(page).getByRole("status");
 export const progress = (page: Page) => statusArea(page).getByRole("progressbar", { name: "Trace progress" });
 export const feedLines = (page: Page) =>
-  statusArea(page).getByRole("region", { name: "Model thinking" }).getByRole("listitem");
+  page.getByRole("region", { name: "Model thinking" }).getByRole("listitem");
 /** The warning of the Export step after a trace that was stopped. */
 export const incompleteWarning = (page: Page) =>
   exportStep(page).locator('[data-tone="warning"]').filter({ hasText: "Incomplete trace" });

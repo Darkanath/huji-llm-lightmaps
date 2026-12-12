@@ -34,12 +34,10 @@ function after(events: readonly TraceEvent[], count = events.length, ...more: Tr
   return reduceTraceBatch(idleTrace, [started, ...inputs, ...more]);
 }
 
-const show = (trace: TraceState, showToolCalls = true) =>
-  render(<StatusArea trace={trace} showToolCalls={showToolCalls} />);
+const show = (trace: TraceState) => render(<StatusArea trace={trace} />);
 
 const status = (): HTMLElement => screen.getByRole("status");
-const feedLines = (): HTMLElement[] =>
-  within(screen.getByRole("region", { name: "Model thinking" })).queryAllByRole("listitem");
+const feed = (): HTMLElement | null => screen.queryByRole("region", { name: "Model thinking" });
 
 describe("StatusArea", () => {
   describe("no trace", () => {
@@ -106,10 +104,10 @@ describe("StatusArea", () => {
       expect(status().textContent).not.toMatch(/wall segment|portal|light source|complete/i);
     });
 
-    it("shows the feed beneath, with the lines received so far", () => {
+    it("holds no feed: the lines received are step 5 of the panel, not part of the status", () => {
       show(after(COMPLETED, 7));
-      expect(feedLines()).toHaveLength(3);
-      expect(feedLines()[0]?.textContent).toContain("A stone hall");
+      expect(feed()).toBeNull();
+      expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     });
   });
 
@@ -220,12 +218,6 @@ describe("StatusArea", () => {
       expect(screen.queryByRole("progressbar")).toBeNull();
     });
 
-    it("keeps the feed, complete (FR-044)", () => {
-      // One line of reasoning and two tool calls were recorded.
-      show(after(COMPLETED));
-      expect(feedLines()).toHaveLength(3);
-    });
-
     it("marks the outcome with a badge that has a mark and words, not colour alone", () => {
       show(after(COMPLETED));
       const badge = status().querySelector("[data-tone]");
@@ -245,7 +237,7 @@ describe("StatusArea", () => {
       expect(text).toContain("0 portals");
       expect(text).not.toContain("$");
       expect(screen.queryByRole("progressbar")).toBeNull();
-      expect(feedLines()).toHaveLength(3);
+      expect(feed()).toBeNull();
     });
 
     it("gives each outcome a badge of its own", () => {
@@ -335,12 +327,9 @@ describe("StatusArea", () => {
       expect(status().textContent).toContain("The Chosen Model · $0.17");
     });
 
-    it.each(STOPPED)("$name keeps the feed, and shows no progress bar", ({ name }) => {
-      const events = recorded(name);
-      const lines = events.filter((event) => event.type === "reasoning" || event.type === "tool_call").length;
-      expect(lines).toBeGreaterThan(0);
-      show(after(events));
-      expect(feedLines()).toHaveLength(lines);
+    it.each(STOPPED)("$name shows no progress bar and no feed", ({ name }) => {
+      show(after(recorded(name)));
+      expect(feed()).toBeNull();
       expect(screen.queryByRole("progressbar")).toBeNull();
     });
   });
@@ -356,10 +345,9 @@ describe("StatusArea", () => {
       expect(text).not.toContain("Tracing walls");
     });
 
-    it("is still running: the bar is there, the feed is kept, and no outcome is shown", () => {
+    it("is still running: the bar is there, and no outcome is shown", () => {
       show(cancelling());
       expect(screen.getByRole("progressbar", { name: "Trace progress" })).not.toBeNull();
-      expect(feedLines().length).toBeGreaterThan(0);
       expect(status().querySelector("[data-tone]")).toBeNull();
       expect(status().textContent).not.toContain(traceOutcomeLabel("cancelled"));
     });
@@ -367,7 +355,7 @@ describe("StatusArea", () => {
     it("is announced: the sentence is in the live region", () => {
       const view = show(after(COMPLETED, 6));
       const region = status();
-      view.rerender(<StatusArea trace={cancelling()} showToolCalls />);
+      view.rerender(<StatusArea trace={cancelling()} />);
       expect(status()).toBe(region);
       expect(region.textContent).toContain(traceCancellingMessage());
     });
@@ -380,38 +368,28 @@ describe("StatusArea", () => {
     });
   });
 
-  describe("the tool-call setting", () => {
-    it("is passed on to the feed", () => {
-      const trace = after(COMPLETED);
-      const { rerender } = show(trace, false);
-      expect(feedLines()).toHaveLength(1);
-      rerender(<StatusArea trace={trace} showToolCalls />);
-      expect(feedLines()).toHaveLength(3);
-    });
-  });
-
   describe("for assistive technology (FR-069)", () => {
     it("announces the phase, the outcome and the reason through one live region", () => {
       const { rerender } = show(after(COMPLETED, 1));
       const region = status();
       expect(region.textContent).toContain("Reading the map");
 
-      rerender(<StatusArea trace={after(COMPLETED, 4)} showToolCalls />);
+      rerender(<StatusArea trace={after(COMPLETED, 4)} />);
       expect(status()).toBe(region);
       expect(region.textContent).toContain("Tracing walls");
 
-      rerender(<StatusArea trace={after(COMPLETED)} showToolCalls />);
+      rerender(<StatusArea trace={after(COMPLETED)} />);
       expect(status()).toBe(region);
       expect(region.textContent).toContain("Trace complete");
 
-      rerender(<StatusArea trace={after(COMPLETED, 7, { kind: "stream_lost" })} showToolCalls />);
+      rerender(<StatusArea trace={after(COMPLETED, 7, { kind: "stream_lost" })} />);
       expect(region.textContent).toContain(connectionLostMessage());
     });
 
     it("is there before a trace starts, so that the first phase is announced", () => {
       const { rerender } = show(idleTrace);
       const region = status();
-      rerender(<StatusArea trace={after(COMPLETED, 1)} showToolCalls />);
+      rerender(<StatusArea trace={after(COMPLETED, 1)} />);
       expect(status()).toBe(region);
     });
 

@@ -47,7 +47,7 @@ const STEPS = ["Map image", "Grid", "Model", "Export"] as const;
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const columnsField = (page: Page) => gridStep(page).getByRole("textbox", { name: "Columns" });
 const replaceButton = (page: Page) => panel(page).getByRole("button", { name: "Replace image" });
@@ -57,7 +57,7 @@ const downloadButton = (page: Page) => exportStep(page).getByRole("button", { na
 const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
 const liveStatus = (page: Page) => statusArea(page).getByRole("status");
 const progress = (page: Page) => statusArea(page).getByRole("progressbar", { name: "Trace progress" });
-const feed = (page: Page) => statusArea(page).getByRole("region", { name: "Model thinking" });
+const feed = (page: Page) => page.getByRole("region", { name: "Model thinking" });
 const feedLines = (page: Page) => feed(page).getByRole("listitem");
 const dialog = (page: Page) => page.getByRole("dialog");
 const geometry = (page: Page, map: GivenMap) => drawing(page, map.name).locator('[data-layer="geometry"] [data-shape]');

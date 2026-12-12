@@ -8,7 +8,7 @@ import { Message } from "../design/components/Message/Message";
 import { Progress } from "../design/components/Progress/Progress";
 import { Switch } from "../design/components/Switch/Switch";
 import { calculateGrid, parseColumns, type UsableGrid } from "../grid/grid";
-import { isRunning, shownCounts, type TraceState } from "../trace/machine";
+import { isEnded, isRunning, shownCounts, type TraceState } from "../trace/machine";
 import type { Controller } from "../workspace/controller";
 import {
   gridLockedMessage,
@@ -16,6 +16,7 @@ import {
   notAFileMessage,
   problemMessage,
   tooManyFilesMessage,
+  tracingIdleMessage,
 } from "../workspace/messages";
 import {
   exportState,
@@ -33,6 +34,7 @@ import { GeometryLayer } from "./map/GeometryLayer";
 import { GridLayer } from "./map/GridLayer";
 import { MapView } from "./map/MapView";
 import { canZoomIn, canZoomOut, shownView, zoomedIn, zoomedOut, type Size } from "./map/view";
+import { Feed } from "./Feed";
 import { StatusArea } from "./StatusArea";
 import { ExportStep, exportStepSummary } from "./steps/ExportStep";
 import { GridStep, gridStepSummary } from "./steps/GridStep";
@@ -66,7 +68,14 @@ const STEPS: readonly { readonly step: Step; readonly title: string }[] = [
   { step: 4, title: "Export" },
 ];
 
-/** Why steps 2 to 4 cannot be opened while no map is loaded (FR-004). */
+/**
+ * Step 5, Tracing: the model's thinking, line by line (FR-002). It is the last step, below
+ * Export, and is open beside the accordion, not in it: Cancel trace is in the Model step, and
+ * the feed is watched while that step is open.
+ */
+const TRACING = { step: 5, title: "Tracing" } as const;
+
+/** Why steps 2 to 5 cannot be opened while no map is loaded (FR-004). */
 const NO_MAP_REASON = "Load a map first.";
 
 /**
@@ -89,6 +98,13 @@ function stepState(step: Step, workspace: WorkspaceState, trace: TraceState): Ac
   if (isDone(step, workspace, trace)) return "done";
   const current = STEPS.find((candidate) => !isDone(candidate.step, workspace, trace))?.step;
   return step === current ? "current" : "not_reached";
+}
+
+/** The state step 5's number shows: unavailable without a map, current while a trace runs, done once it has ended. */
+function tracingState(workspace: WorkspaceState, trace: TraceState): AccordionStepState {
+  if (workspace.map === null) return "unavailable";
+  if (isRunning(trace)) return "current";
+  return isEnded(trace) ? "done" : "not_reached";
 }
 
 /**
@@ -463,11 +479,7 @@ export function Workspace({ controller }: WorkspaceProps) {
               Trace status
             </h2>
             <div className={styles.statusBox}>
-              <StatusArea
-                trace={trace}
-                // Until the settings are loaded there is no trace, and so no feed to filter.
-                showToolCalls={workspace.showToolCalls ?? true}
-              />
+              <StatusArea trace={trace} />
             </div>
           </section>
         </main>
@@ -576,6 +588,21 @@ export function Workspace({ controller }: WorkspaceProps) {
               </AccordionStep>
             );
           })}
+          <AccordionStep
+            number={TRACING.step}
+            title={TRACING.title}
+            state={tracingState(workspace, trace)}
+            unavailableReason={workspace.map === null ? NO_MAP_REASON : undefined}
+            open={workspace.tracingOpen}
+            // Beside the accordion: opening or closing it leaves the open step as it is.
+            onToggle={controller.toggleTracing}
+          >
+            {trace.status === "idle" ? (
+              <p className={styles.tracingIdle}>{tracingIdleMessage()}</p>
+            ) : (
+              <Feed entries={trace.feed} showToolCalls={workspace.showToolCalls ?? true} />
+            )}
+          </AccordionStep>
         </aside>
       </div>
 

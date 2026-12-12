@@ -383,6 +383,11 @@ export function traceIdleMessage(): string {
   return "No trace yet. Confirm the grid, choose a model and start the trace: its progress appears here.";
 }
 
+/** What step 5, Tracing, says while no trace has begun: what it will hold. */
+export function tracingIdleMessage(): string {
+  return "What the model writes, line by line, appears here once a trace starts.";
+}
+
 /** What the status area says between the start of a trace and its first phase. */
 export function traceStartingMessage(): string {
   return "Starting the trace";

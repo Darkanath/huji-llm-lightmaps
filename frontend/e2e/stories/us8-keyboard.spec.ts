@@ -56,7 +56,7 @@ const SETTLE_MS = 3_000;
 
 const mapStep = (page: Page) => panel(page).getByRole("region", { name: "Map image" });
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const replaceButton = (page: Page) => mapStep(page).getByRole("button", { name: "Replace image" });
 const columnsField = (page: Page) => gridStep(page).getByRole("textbox", { name: "Columns" });
@@ -614,7 +614,7 @@ test("us8-keyboard: with a result on the screen, Tab goes once round every contr
     ["the Grid switch", mapHeader(page).getByRole("switch", { name: "Grid" })],
     ["the Traced geometry switch", mapHeader(page).getByRole("switch", { name: "Traced geometry" })],
     ["the map", page.getByRole("group", { name: "Map view" })],
-    ["the thinking feed", statusArea(page).getByRole("region", { name: "Model thinking" })],
+    ["the thinking feed", page.getByRole("region", { name: "Model thinking" })],
   ];
 
   const stops: JSHandle[] = [await page.evaluateHandle(() => document.activeElement)];

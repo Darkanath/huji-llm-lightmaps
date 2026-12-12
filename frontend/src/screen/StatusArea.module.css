@@ -1,7 +1,7 @@
 /*
  * The status area's content (research R16): one line for a running trace with its bar
  * beneath; for an ended one the badge, the counts with their numbers in the heading face,
- * and the model, time and cost at the right; then a line, and the feed. Tokens only.
+ * and the model, time and cost at the right; Tokens only.
  */
 
 .area {
@@ -78,10 +78,4 @@
 
 .reason {
   color: var(--color-text);
-}
-
-/* The feed is set off from what is above it by a line. */
-.area > :last-child:not(:first-child) {
-  padding-block-start: var(--space-3);
-  border-block-start: var(--border-width) solid var(--color-line);
 }

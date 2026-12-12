@@ -84,6 +84,7 @@ function fakeController(changes: Partial<WorkspaceState>): FakeController {
     download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
+    toggleTracing: () => undefined,
   };
 }
 

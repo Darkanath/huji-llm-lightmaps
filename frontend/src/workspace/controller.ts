@@ -265,6 +265,8 @@ export interface Controller {
   setLayer(layer: Layer, shown: boolean): void;
   /** Opens a step of the panel, which closes the others. An unavailable step stays closed. */
   openStep(step: Step): void;
+  /** Opens or closes the Tracing step, step 5, which is open beside the accordion, not in it. */
+  toggleTracing(): void;
   /**
    * What the map area shows (FR-009): fitted, or a zoom about a centre, as the zoom controls
    * and the map ask for it. Held as asked; the map holds it inside its limits when it draws.
@@ -1063,6 +1065,10 @@ export function createController(dependencies: ControllerDependencies = {}): Con
 
     openStep(step) {
       dispatch({ type: "step_opened", step });
+    },
+
+    toggleTracing() {
+      dispatch({ type: "tracing_toggled" });
     },
 
     setView(view) {

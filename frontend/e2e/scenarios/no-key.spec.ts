@@ -51,7 +51,7 @@ function providersWithoutKey(name: string): readonly string[] {
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const modelList = (page: Page) => modelStep(page).getByRole("radiogroup", { name: "Model" });
 const groups = (page: Page) => modelList(page).getByRole("group");

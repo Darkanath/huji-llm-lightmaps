@@ -720,7 +720,7 @@ test("while the grid is not confirmed, Start trace in the Model step is unavaila
   await load(page, map);
 
   await stepHeader(page, "Model").click();
-  const start = panel(page).getByRole("region", { name: "Model" }).getByRole("button", { name: "Start trace" });
+  const start = panel(page).getByRole("region", { name: "Model", exact: true }).getByRole("button", { name: "Start trace" });
   await expect(start).toHaveAttribute("aria-disabled", "true");
   await expect(start).toHaveAccessibleDescription("Confirm the grid before starting a trace.");
   await expectNoAxeViolations(page);

@@ -68,7 +68,7 @@ const fillsExactly = (map: GivenMap, grid: Grid): boolean =>
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const columnsField = (page: Page) => gridStep(page).getByRole("textbox", { name: "Columns" });
 const confirmButton = (page: Page) => gridStep(page).getByRole("button", { name: "Confirm grid" });

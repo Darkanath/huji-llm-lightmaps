@@ -59,7 +59,7 @@ const SAMPLE_NOTICE = /fixed sample file/;
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const columnsField = (page: Page) => gridStep(page).getByRole("textbox", { name: "Columns" });
 const confirmButton = (page: Page) => gridStep(page).getByRole("button", { name: "Confirm grid" });
@@ -69,7 +69,7 @@ const downloadButton = (page: Page) => exportStep(page).getByRole("button", { na
 const loadAgainButton = (page: Page) => panel(page).getByRole("button", { name: "Load the map again" });
 const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
 const liveStatus = (page: Page) => statusArea(page).getByRole("status");
-const feedLines = (page: Page) => statusArea(page).getByRole("region", { name: "Model thinking" }).getByRole("listitem");
+const feedLines = (page: Page) => page.getByRole("region", { name: "Model thinking" }).getByRole("listitem");
 const dialog = (page: Page) => page.getByRole("dialog");
 const drawn = (page: Page, map: GivenMap, kind: "wall" | "portal" | "light") =>
   drawing(page, map.name).locator(`[data-layer="geometry"] [data-shape="${kind}"]`);
@@ -680,7 +680,7 @@ test("the feed follows the lines of a trace as they arrive, whether or not they 
   const map = mapOf(images.map1000x800);
   await prepare(page, map);
   await startButton(page).click();
-  const box = statusArea(page).getByRole("region", { name: "Model thinking" });
+  const box = page.getByRole("region", { name: "Model thinking" });
   const fromEnd = () => box.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
 
   // While the lines arrive, and the user leaves the feed alone, its end stays in view.
@@ -726,7 +726,7 @@ test("a feed of more than a thousand lines keeps every line, can be scrolled, an
   await expect(feedLines(page).filter({ hasText: `Added line 1 of ${LONG}.` })).toHaveCount(1);
   await expect(feedLines(page).filter({ hasText: `Added line ${LONG} of ${LONG}.` })).toHaveCount(1);
 
-  const box = statusArea(page).getByRole("region", { name: "Model thinking" });
+  const box = page.getByRole("region", { name: "Model thinking" });
   const place = () =>
     box.evaluate((element) => ({
       fromEnd: element.scrollHeight - element.scrollTop - element.clientHeight,

@@ -145,8 +145,9 @@ npm run e2e -- --build          # builds the stand-in and frontend images first
 Without `--build` nothing is built, so after a change under `frontend/src` or `standin/`
 rebuild first. The images are not rebuilt otherwise.
 
-- Run one suite at a time, and keep no browser open on the workspace while it runs: the
-  stand-in holds one map and a second page replaces it.
+- Run one suite at a time.
+  The stand-in holds a single map, so the workspace must not be open in a browser while the end-to-end suite runs.
+  A second page replaces the map of the test that is running.
 - `frontend/scripts/e2e.mjs` plays the scenarios one after another. It writes a copy of the
   configuration for each into `config/.e2e/` (ignored by git), recreates the stand-in on it,
   and at the end puts the stand-in back on the committed configuration. If the run is killed,

@@ -146,3 +146,10 @@
   box-shadow: none;
   transition-delay: 0s, var(--motion-duration-slow);
 }
+
+/* Step 5 before any trace: what it is for, in the voice of the status area's idle sentence. */
+.tracingIdle {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: var(--line-height-base);
+}

@@ -13,14 +13,11 @@ import {
   traceReasonMessage,
   traceStartingMessage,
 } from "../workspace/messages";
-import { Feed } from "./Feed";
 import styles from "./StatusArea.module.css";
 
 export type StatusAreaProps = {
   /** The trace: everything shown here comes from it (FR-005). */
   trace: TraceState;
-  /** The tool-call checkbox of the Model step, for the feed (FR-038). */
-  showToolCalls: boolean;
 };
 
 /** The tone of each outcome's badge. The badge says the outcome in words as well. */
@@ -115,13 +112,12 @@ function Ended({ trace }: { trace: EndedTrace }) {
  * The status area (FR-005, FR-041 to FR-049): which phase a running trace is in and how far
  * it has come; how an ended one ended (complete, cancelled, failed or stopped at the budget
  * cap), why when the backend says why, what it placed, and how long it took and what it
- * cost where those are reported; and beneath, the thinking feed. It renders from the trace state and holds nothing itself.
+ * cost where those are reported. The thinking feed is not here: it is step 5 of the panel. It renders from the trace state and holds nothing itself.
  *
  * The phase, the outcome and the reason are one live region, there from the start, so each
- * change of them is announced (FR-069). The bar and the feed are outside it: a feed line is
- * not read out as it arrives.
+ * change of them is announced (FR-069). The bar is outside it.
  */
-export function StatusArea({ trace, showToolCalls }: StatusAreaProps) {
+export function StatusArea({ trace }: StatusAreaProps) {
   return (
     <div className={styles.area}>
       {/* An <output> is a live region of itself (role status). It holds phrasing only. */}
@@ -135,7 +131,6 @@ export function StatusArea({ trace, showToolCalls }: StatusAreaProps) {
         )}
       </output>
       {isRunning(trace) ? <Progress label="Trace progress" labelHidden value={progressOf(trace)} active /> : null}
-      {trace.status === "idle" ? null : <Feed entries={trace.feed} showToolCalls={showToolCalls} />}
     </div>
   );
 }

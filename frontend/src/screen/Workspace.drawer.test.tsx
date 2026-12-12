@@ -97,6 +97,7 @@ function fakeController(changes: Partial<WorkspaceState>, trace: TraceState = id
     download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
+    toggleTracing: () => undefined,
     setView: () => undefined,
   };
 }

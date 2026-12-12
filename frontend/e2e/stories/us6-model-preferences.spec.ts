@@ -40,7 +40,7 @@ const FIRST_VISIT = { cookies: [], origins: [] };
 const html = (page: Page) => page.locator("html");
 const themeSwitch = (page: Page) => page.getByRole("switch", { name: "Dark theme" });
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const modelList = (page: Page) => modelStep(page).getByRole("radiogroup", { name: "Model" });
 const groups = (page: Page) => modelList(page).getByRole("group");
@@ -288,7 +288,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   expect((await stored(page)).preferences?.["lastModelId"] ?? null).toBeNull();
   await trace(page, model.name);
   expect(await drawn(page, map).count()).toBeGreaterThan(0);
-  await expect(statusArea(page).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Model thinking" }).getByRole("listitem").first()).toBeVisible();
   await expectNoAxeViolations(page);
 
   // Exactly three things are kept, under one key (FR-089).
@@ -309,7 +309,7 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   await expect(statusArea(page)).toContainText("No trace yet");
   await expect(statusArea(page)).not.toContainText("Trace complete");
   await expect(statusArea(page)).not.toContainText(model.name);
-  await expect(statusArea(page).getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Model thinking" }).getByRole("listitem")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Model thinking" })).toHaveCount(0);
   await expect(page.locator('[data-layer="geometry"]')).toHaveCount(0);
   await showPanel(page);

@@ -49,7 +49,7 @@ const CANCEL_MS = 2_000;
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
 const cancelButton = (page: Page) => modelStep(page).getByRole("button", { name: "Cancel trace" });
@@ -57,7 +57,7 @@ const downloadButton = (page: Page) => exportStep(page).getByRole("button", { na
 const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
 const liveStatus = (page: Page) => statusArea(page).getByRole("status");
 const progress = (page: Page) => statusArea(page).getByRole("progressbar", { name: "Trace progress" });
-const feedLines = (page: Page) => statusArea(page).getByRole("region", { name: "Model thinking" }).getByRole("listitem");
+const feedLines = (page: Page) => page.getByRole("region", { name: "Model thinking" }).getByRole("listitem");
 const dialog = (page: Page) => page.getByRole("dialog");
 const drawn = (page: Page, map: GivenMap, kind: "wall" | "portal" | "light") =>
   drawing(page, map.name).locator(`[data-layer="geometry"] [data-shape="${kind}"]`);

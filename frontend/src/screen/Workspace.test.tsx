@@ -50,6 +50,7 @@ import {
   connectionLostMessage,
   traceCancellingMessage,
   traceIdleMessage,
+  tracingIdleMessage,
   traceNotCancelledProblem,
   traceNotCancelledTitle,
   traceOutcomeLabel,
@@ -132,6 +133,7 @@ function fakeController(settingsState: SettingsState, theme: Theme | null = null
     download: () => Promise.resolve(),
     setLayer: () => undefined,
     openStep: () => undefined,
+    toggleTracing: () => undefined,
     setView: () => undefined,
     setDrawerOpen: () => undefined,
   };
@@ -169,7 +171,7 @@ describe("the five regions (FR-001)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "VTT Lightmap Tracer" })).not.toBeNull();
     const second = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(second).toEqual(["Map details", "Map", "Legend", "Trace status", "Steps"]);
-    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4);
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(5);
   });
 
   it("the legend names walls, portals and light sources beneath the map (FR-010)", () => {
@@ -303,18 +305,19 @@ describe("the panel (FR-002, FR-004)", () => {
   const steps = (): HTMLElement[] =>
     within(screen.getByRole("complementary", { name: "Steps" })).getAllByRole("button");
 
-  it("holds the four steps in order, the first current and open", () => {
+  it("holds the five steps in order, the first current and open", () => {
     render(<Workspace controller={loaded()} />);
     expect(steps().map((step) => step.textContent.replace(/\s+/g, " ").trim())).toEqual([
       "1Map image (current)",
       "2Grid (unavailable)",
       "3Model (unavailable)",
       "4Export (unavailable)",
+      "5Tracing (unavailable)",
     ]);
     expect(steps()[0]?.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("steps 2 to 4 are unavailable, closed, and say why in plain words", async () => {
+  it("steps 2 to 5 are unavailable, closed, and say why in plain words", async () => {
     const user = userEvent.setup();
     render(<Workspace controller={loaded()} />);
     for (const step of steps().slice(1)) {
@@ -695,8 +698,8 @@ const stepHeaders = (): HTMLElement[] =>
   within(panel())
     .getAllByRole("button")
     .filter((button) => button.hasAttribute("aria-controls"));
-const stepHeader = (number: 1 | 2 | 3 | 4): HTMLElement => stepHeaders()[number - 1] as HTMLElement;
-const stepText = (number: 1 | 2 | 3 | 4): string => stepHeader(number).textContent.replace(/\s+/g, " ").trim();
+const stepHeader = (number: 1 | 2 | 3 | 4 | 5): HTMLElement => stepHeaders()[number - 1] as HTMLElement;
+const stepText = (number: 1 | 2 | 3 | 4 | 5): string => stepHeader(number).textContent.replace(/\s+/g, " ").trim();
 const mapDetails = (): HTMLElement => screen.getByRole("region", { name: "Map details" });
 /** The map: the drawing, named by the file. */
 const drawing = (name: string): HTMLElement => within(mapArea()).getByRole("img", { name });
@@ -1506,8 +1509,10 @@ describe("US2: while a trace is running (FR-034)", () => {
 const TRACE_ID = recordedEvents[0]?.trace_id ?? "";
 const statusArea = (): HTMLElement => screen.getByRole("region", { name: "Trace status" });
 const liveStatus = (): HTMLElement => within(statusArea()).getByRole("status");
+/** The feed is the body of step 5, Tracing, in the panel; the status area holds none. */
+const feedRegion = (): HTMLElement | null => within(panel()).queryByRole("region", { name: "Model thinking" });
 const feedLines = (): string[] =>
-  within(within(statusArea()).getByRole("region", { name: "Model thinking" }))
+  within(within(panel()).getByRole("region", { name: "Model thinking" }))
     .queryAllByRole("listitem")
     .map(textOf);
 const geometry = (): Element | null => drawing("crypt.png").querySelector('[data-layer="geometry"]');
@@ -1745,7 +1750,7 @@ describe("US3: starting again (FR-051)", () => {
 });
 
 describe("US3: progress and outcome are shown beneath the map (FR-005)", () => {
-  it("has nothing of phase, progress, outcome or feed in the panel, during a trace and after it; of the counts, only what the file will contain, in the Export step", async () => {
+  it("has nothing of phase, progress or outcome in the panel, during a trace and after it; of the counts, only what the file will contain, in the Export step; the feed is there, in step 5", async () => {
     const { story, user } = await tracing();
     story.events(recordedEvents.slice(0, 7));
     const contents = exportContentsMessage({ walls: 2, portals: 1, lights: 1 });
@@ -1755,7 +1760,7 @@ describe("US3: progress and outcome are shown beneath the map (FR-005)", () => {
       expect(within(panel()).queryByRole("progressbar")).toBeNull();
       expect(within(panel()).queryAllByRole("status").map(textOf).join("")).toBe("");
       const text = panelText().replace(contents, "");
-      for (const words of ["Tracing walls", "A stone hall", "crop_region", traceOutcomeLabel("completed"), itemCountLabel("walls", 2)]) {
+      for (const words of ["Tracing walls", traceOutcomeLabel("completed"), itemCountLabel("walls", 2)]) {
         expect(text).not.toContain(words);
       }
     };
@@ -1775,7 +1780,50 @@ describe("US3: progress and outcome are shown beneath the map (FR-005)", () => {
     await withGrid();
     expect(textOf(liveStatus())).toBe(traceIdleMessage());
     expect(within(statusArea()).queryByRole("region", { name: "Model thinking" })).toBeNull();
+    expect(feedRegion()).toBeNull();
     expect(geometry()).toBeNull();
+  });
+});
+
+describe("step 5, Tracing: the feed, below Export", () => {
+  it("is the fifth step, after Export, and holds the feed and not the status area", async () => {
+    const { story } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    expect(stepHeaders()).toHaveLength(5);
+    expect(stepText(5)).toContain("Tracing");
+    expect(stepNumber(5)).not.toBeNull();
+    const feed = feedRegion();
+    expect(feed).not.toBeNull();
+    expect(statusArea().contains(feed)).toBe(false);
+    expect(feedLines()).toHaveLength(3);
+    expect(feedLines()[0]).toContain("A stone hall");
+    // Below Export in the panel's order.
+    expect(stepHeader(4).compareDocumentPosition(stepHeader(5)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("before any trace says what it is for, with no feed", async () => {
+    await withGrid();
+    expect(stepHeader(5).getAttribute("aria-expanded")).toBe("true");
+    expect(feedRegion()).toBeNull();
+    expect(panelText()).toContain(tracingIdleMessage());
+  });
+
+  it("is opened and closed by its own header, and leaves the step that is open alone", async () => {
+    const { story, user } = await tracing();
+    story.events(recordedEvents.slice(0, 7));
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    expect(stepHeader(5).getAttribute("aria-expanded")).toBe("true");
+    await user.click(stepHeader(5));
+    expect(stepHeader(5).getAttribute("aria-expanded")).toBe("false");
+    expect(feedRegion()).toBeNull();
+    expect(stepHeader(3).getAttribute("aria-expanded")).toBe("true");
+    await user.click(stepHeader(5));
+    expect(feedLines()).toHaveLength(3);
+  });
+
+  it("is unavailable while no map is loaded", () => {
+    render(<Workspace controller={loaded()} />);
+    expect(stepHeader(5).getAttribute("aria-disabled")).toBe("true");
   });
 });
 
@@ -1785,7 +1833,7 @@ describe("US3: progress and outcome are shown beneath the map (FR-005)", () => {
 
 const downloadButton = (): HTMLElement => within(panel()).getByRole("button", { name: "Download Universal VTT file" });
 const queryDownloadButton = (): HTMLElement | null => within(panel()).queryByRole("button", { name: /download/i });
-const stepNumber = (number: 1 | 2 | 3 | 4): string | null =>
+const stepNumber = (number: 1 | 2 | 3 | 4 | 5): string | null =>
   stepHeader(number).querySelector("[data-state]")?.getAttribute("data-state") ?? null;
 const exportedFile = (fileName = "crypt.dd2vtt"): ExportAnswer => ({
   outcome: "ok",

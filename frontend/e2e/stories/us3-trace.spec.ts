@@ -51,7 +51,7 @@ const MAP_LOCKED = "The map cannot be replaced while a trace is running. Cancel 
 // ---------------------------------------------------------------------------------------
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const modelList = (page: Page) => modelStep(page).getByRole("radiogroup");
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
 const cancelButton = (page: Page) => modelStep(page).getByRole("button", { name: "Cancel trace" });
@@ -59,7 +59,7 @@ const toolCallsBox = (page: Page) => modelStep(page).getByRole("checkbox", { nam
 const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
 const liveStatus = (page: Page) => statusArea(page).getByRole("status");
 const progress = (page: Page) => statusArea(page).getByRole("progressbar", { name: "Trace progress" });
-const feed = (page: Page) => statusArea(page).getByRole("region", { name: "Model thinking" });
+const feed = (page: Page) => page.getByRole("region", { name: "Model thinking" });
 const feedLines = (page: Page) => feed(page).getByRole("listitem");
 const legend = (page: Page) => page.getByRole("region", { name: "Legend" });
 const gridSwitch = (page: Page) => mapHeader(page).getByRole("switch", { name: "Grid" });
@@ -138,10 +138,13 @@ async function record(page: Page): Promise<void> {
     const text = (element: Element | null): string => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
     const look = (): void => {
       const status = document.querySelector('section[aria-labelledby="status-heading"]');
+      // The feed is the body of step 5, in the panel, not in the status area.
+      const feedBox =
+        [...document.querySelectorAll("aside h3")].find((heading) => text(heading) === "Model thinking")?.parentElement ?? null;
       const now: Shown = {
         at: performance.now(),
         items: document.querySelectorAll('[data-layer="geometry"] [data-shape]').length,
-        feed: [...(status?.querySelectorAll("li") ?? [])].map(text),
+        feed: [...(feedBox?.querySelectorAll("li") ?? [])].map(text),
         status: text(status?.querySelector("output") ?? null),
         running: (status?.querySelector('progress, [role="progressbar"]') ?? null) !== null,
         button: [...document.querySelectorAll("aside button")].map(text).find((name) => /trace$/i.test(name)) ?? "",
@@ -435,7 +438,7 @@ test("with the tool-call checkbox off the feed shows reasoning only; turned on d
   await stepHeader(page, "Model").click();
   await toolCallsBox(page).uncheck();
   await expect(feedLines(page)).toHaveCount(reasoning.length);
-  const without = await feedLines(page).allInnerTexts();
+  const without = await feedLines(page).allTextContents();
   reasoning.forEach((text, index) => expect(without[index] ?? "").toContain(text));
   await expectNoAxeViolations(page);
 });

@@ -160,6 +160,12 @@ export interface WorkspaceState {
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly theme: Theme | null;
   readonly openStep: Step;
+  /**
+   * Whether the Tracing step, step 5, shows its body. It is not part of the accordion: one of
+   * steps 1 to 4 is open at a time, and this one is open or closed beside them, so that the
+   * feed can be watched while the Model step shows Cancel trace.
+   */
+  readonly tracingOpen: boolean;
   readonly drawerOpen: boolean;
   readonly layers: Layers;
   readonly view: MapViewState;
@@ -232,6 +238,7 @@ export type WorkspaceAction =
   // The rest of the screen.
   | { readonly type: "theme_changed"; readonly theme: Theme }
   | { readonly type: "step_opened"; readonly step: Step }
+  | { readonly type: "tracing_toggled" }
   | { readonly type: "drawer_opened" }
   | { readonly type: "drawer_closed" }
   | { readonly type: "layer_switched"; readonly layer: Layer; readonly shown: boolean }
@@ -278,6 +285,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     showToolCalls: remembered?.showToolCalls ?? null,
     theme: remembered?.theme ?? null,
     openStep: 1,
+    tracingOpen: true,
     drawerOpen: false,
     layers: { grid: true, geometry: true },
     view: fitView,
@@ -534,6 +542,9 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       // Steps 2 to 4 are unavailable until a map is loaded (FR-004).
       if (action.step === state.openStep || (state.map === null && action.step !== 1)) return state;
       return { ...state, openStep: action.step };
+    case "tracing_toggled":
+      // Unavailable until a map is loaded, like steps 2 to 4 (FR-004).
+      return state.map === null ? state : { ...state, tracingOpen: !state.tracingOpen };
     case "layer_switched":
       return state.layers[action.layer] === action.shown
         ? state

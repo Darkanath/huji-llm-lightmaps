@@ -432,8 +432,12 @@ viewport widths, in each theme.
 
 - **FR-001**: The application MUST consist of one screen with a top bar, a map header, a map
   area, a status area beneath the map and a panel on the right.
-- **FR-002**: The panel MUST hold four steps as an accordion, in this order and with these
-  names: 1 Map image, 2 Grid, 3 Model, 4 Export. One step is open at a time.
+- **FR-002**: The panel MUST hold five steps, in this order and with these names: 1 Map image,
+  2 Grid, 3 Model, 4 Export, 5 Tracing. Steps 1 to 4 are an accordion: one is open at a time.
+  Step 5 holds the thinking feed (FR-043) and is open or closed beside the accordion, not in
+  it, so that the feed can be watched while the Model step shows Cancel trace. It is open by
+  default and unavailable until a map is loaded (FR-004). *Amended 2026-12-12 at the project
+  owner's request: the feed was in the status area, and growing there it shrank the map.*
 - **FR-003**: A closed step MUST show a one-line summary of its current value: the file name;
   the grid and whether it is confirmed; the selected model; the export state. A file name too
   long for the line is shortened in the middle, so that its ending and extension stay
@@ -443,9 +447,9 @@ viewport widths, in each theme.
   user MUST be able to open any step at will.
 - **FR-005**: The panel MUST hold only settings and actions. The progress and the outcome of a
   trace MUST be shown beneath the map, in the status area: the phase, progress, how the trace
-  ended, its counts, elapsed time, cost and the thinking feed. Of these, only the counts MAY
-  also appear in the panel, and only in the Export step, which states what the file will
-  contain (FR-054).
+  ended, its counts, elapsed time and cost. Of these, only the counts MAY also appear in the
+  panel, and only in the Export step, which states what the file will contain (FR-054). The
+  thinking feed is the one part of a trace that is shown in the panel, as step 5 (FR-002).
 - **FR-006**: The top bar MUST show the application name, one indicator per provider stating
   whether its API key is present or missing, and a switch between light and dark theme.
 - **FR-007**: The screen MUST NOT offer any control or screen for entering API keys or for

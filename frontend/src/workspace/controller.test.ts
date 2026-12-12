@@ -1050,6 +1050,28 @@ describe("opening a step", () => {
   });
 });
 
+describe("the Tracing step (step 5)", () => {
+  it("is open from the start, and is opened and closed on its own, apart from the other steps", async () => {
+    const context = await withMap();
+    expect(context.controller.getState().workspace.tracingOpen).toBe(true);
+    context.controller.toggleTracing();
+    expect(context.controller.getState().workspace.tracingOpen).toBe(false);
+    expect(context.controller.getState().workspace.openStep).toBe(2);
+    context.controller.openStep(3);
+    expect(context.controller.getState().workspace.tracingOpen).toBe(false);
+    context.controller.toggleTracing();
+    expect(context.controller.getState().workspace.tracingOpen).toBe(true);
+    expect(context.controller.getState().workspace.openStep).toBe(3);
+  });
+
+  it("does nothing while no map is loaded (FR-004)", async () => {
+    const { controller } = await startWith(ok(settingsWith()));
+    const before = controller.getState();
+    controller.toggleTracing();
+    expect(controller.getState()).toBe(before);
+  });
+});
+
 // ---------------------------------------------------------------------------------------
 // The grid: its proposal and its confirmation (T072)
 // ---------------------------------------------------------------------------------------

@@ -75,7 +75,7 @@ const liveStatus = (page: Page) => statusArea(page).getByRole("status");
 const progress = (page: Page) => statusArea(page).getByRole("progressbar", { name: "Trace progress" });
 const dialog = (page: Page) => page.getByRole("dialog");
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
 const cancelButton = (page: Page) => modelStep(page).getByRole("button", { name: "Cancel trace" });
 /** The map itself: the stop of the Tab order that the zoom and arrow keys go to. */

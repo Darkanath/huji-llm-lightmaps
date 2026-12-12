@@ -90,6 +90,7 @@ Nothing here survives a reload except Preferences (FR-090).
 | `showToolCalls` | boolean | From Preferences, else the settings default |
 | `theme` | `dark`, `light` | From Preferences, else the settings default |
 | `openStep` | 1 to 4 | One step open at a time |
+| `tracingOpen` | boolean | Step 5, Tracing, is open or closed beside the accordion; open from the start |
 | `drawerOpen` | boolean | Used only in the drawer layout |
 | `layers` | grid shown, geometry shown | The two switches of the map header |
 | `view` | zoom and centre | Reset to fit when the map or the working size changes |

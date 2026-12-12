@@ -45,7 +45,7 @@ const COLUMNS = "10";
 const OTHER_COLUMNS = "8";
 
 const gridStep = (page: Page) => panel(page).getByRole("region", { name: "Grid" });
-const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model" });
+const modelStep = (page: Page) => panel(page).getByRole("region", { name: "Model", exact: true });
 const exportStep = (page: Page) => panel(page).getByRole("region", { name: "Export" });
 const columnsField = (page: Page) => gridStep(page).getByRole("textbox", { name: "Columns" });
 const startButton = (page: Page) => modelStep(page).getByRole("button", { name: "Start trace" });
@@ -53,7 +53,7 @@ const toolCalls = (page: Page) => modelStep(page).getByRole("checkbox", { name: 
 const downloadButton = (page: Page) => exportStep(page).getByRole("button", { name: "Download Universal VTT file" });
 const geometrySwitch = (page: Page) => mapHeader(page).getByRole("switch", { name: "Traced geometry" });
 const statusArea = (page: Page) => page.getByRole("region", { name: "Trace status" });
-const feed = (page: Page) => statusArea(page).getByRole("region", { name: "Model thinking" });
+const feed = (page: Page) => page.getByRole("region", { name: "Model thinking" });
 const placed = (page: Page, map: GivenMap) => drawing(page, map.name).locator('[data-layer="geometry"] [data-shape]');
 const overlayCell = (page: Page, map: GivenMap) => drawing(page, map.name).locator('g[aria-hidden="true"] pattern').first();
 
