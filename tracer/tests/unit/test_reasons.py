@@ -49,8 +49,8 @@ TABLE: list[tuple[str, str, float | None, str]] = [
     (
         "total_time_limit",
         "invalid_model_output",
-        240.0,
-        "The trace took longer than the 240 seconds allowed.",
+        600.0,
+        "The trace took longer than the 600 seconds allowed.",
     ),
     (
         "toolbox_unreachable",

@@ -80,7 +80,7 @@ where the screen showed them, within a tenth of a cell.
 
 **To report from this run**, read from the trace record (section 7) or from the command line
 (section 6): the duration of each step, the number of steps, the total time against the
-4-minute limit, and the cost.
+10-minute limit, and the cost.
 
 ## 5. Stopping a trace
 

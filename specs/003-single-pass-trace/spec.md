@@ -75,7 +75,8 @@ committed can then be exported.
   reasoning lines are the model's notes only (FR-085).
 - Q: Should a trace also have a limit on its total running time, after which it ends as failed
   and keeps what was committed? → A: Yes. One configured limit on a trace's total time, with a
-  placeholder default of 4 minutes; reaching it ends the trace as failed with a plain reason,
+  default of 10 minutes (first answered as 4 minutes; set to 10 by the project owner on
+  2026-12-12); reaching it ends the trace as failed with a plain reason,
   and everything committed is kept (FR-086).
 - Q: For which providers will there be an API key to record a real trace for the tests? → A:
   All three (Anthropic, OpenAI, Google). FR-079 stands as written.
@@ -812,7 +813,7 @@ and trace records make possible.
   |-------------------------------------------|-----------------------------------------------------|
   | Budget cap per trace                      | 1.00, in USD                                        |
   | Step limit                                | 60 steps                                            |
-  | Longest total time of a trace             | 4 minutes                                           |
+  | Longest total time of a trace             | 10 minutes                                          |
   | Most actions in one step                  | 4                                                   |
   | Most feed lines in a trace                | 500                                                 |
   | Most committed items in a trace           | 2,000 (what the screen was measured for)            |
@@ -829,7 +830,7 @@ and trace records make possible.
 
 - **Feed size**: with these defaults a step produces at most 6 feed lines (one reasoning line,
   one note, four actions), so a trace produces at most 60 × 6 = 360, below the 500 the screen
-  was measured for. How many steps a normal trace takes, and whether it fits in the 4 minutes
+  was measured for. How many steps a normal trace takes, and whether it fits in the 10 minutes
   of the default time limit, is not known before the first real traces; both values are
   placeholders. Every
   model call counts as a step, including one made to correct unusable

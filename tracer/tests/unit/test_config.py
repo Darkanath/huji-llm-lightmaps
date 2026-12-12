@@ -392,6 +392,7 @@ def test_the_committed_file_loads_and_agrees_with_the_workspace(
     assert settings.workspace.max_columns == 60
     assert settings.workspace.max_input_image_px == 8192
     assert "long_context" not in document
+    assert settings.max_trace_seconds == 600, "ten minutes (FR-086)"
     assert len(settings.phases) == 5
 
 

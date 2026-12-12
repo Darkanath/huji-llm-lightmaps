@@ -25,7 +25,7 @@ name. The store is mounted at `/data` in this service, as in the toolbox (`STORE
 | `budget_cap` | decimal as text, above 0 | `"1.00"` | FR-046 |
 | `currency` | three capital letters | `"USD"` | FR-066 |
 | `step_limit` | whole number, at least 1 | `60` | FR-044 |
-| `max_trace_seconds` | number, above 0 | `240` | FR-086 |
+| `max_trace_seconds` | number, above 0 | `600` | FR-086 |
 | `max_actions_per_step` | whole number, at least 1 | `4` | FR-047 |
 | `max_committed_items` | whole number, at least 1 | `2000` | FR-044 |
 | `max_feed_lines` | whole number, at least 1 | `500` | FR-047 |
@@ -310,7 +310,7 @@ configured limit.
 | Anything unexpected | `internal_error` | The trace stopped because of an internal error. |
 | The cap (the `capped` event) | none | The trace reached its budget of {n}. |
 
-`{n}` carries its unit: for the total time, seconds ("longer than the 240 seconds allowed"); for the
+`{n}` carries its unit: for the total time, seconds ("longer than the 600 seconds allowed"); for the
 cap, the amount with its currency ("budget of 1.00 USD"); for the step and item limits, the number.
 
 ## 7. Feed lines

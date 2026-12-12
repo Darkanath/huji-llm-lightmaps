@@ -430,7 +430,7 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 2. **Anthropic for real**, end to end, in the existing screen on a real map.
    **Stop here** for the project owner to import the file into Roll20 before anything else
    is built. *Reported*: the duration of each step, the number of steps, the total time
-   against the 4-minute limit, and the cost, so the placeholder limits can be set from real
+   against the 10-minute limit, and the cost, so the placeholder limits can be set from real
    numbers; the identifier check for the three Claude models.
 3. **Record that trace** for the tests. Then cancel, each failure, the cap, the time limit
    and a dropped stream.
@@ -443,7 +443,7 @@ Coarse on purpose; the task list should stay well under 80 tasks.
 
 | Risk | What limits it |
 |------|----------------|
-| A real trace does not fit in 4 minutes, 60 steps or the cap | Step 2 measures before anything else is built; all three are settings |
+| A real trace does not fit in 10 minutes, 60 steps or the cap | Step 2 measures before anything else is built; all three are settings |
 | A model places geometry poorly | Out of this feature's criteria (the evaluation feature measures it); step 2's Roll20 check shows whether the result is usable at all |
 | A provider changes a model or an SDK | Versions pinned; identifiers and prices are configuration; the live check names what broke |
 | The history grows until a request is refused or costly | The step limit, the image size setting, prompt caching. The cost shown is an estimate and does not model a provider's higher price for a very long prompt |
@@ -467,7 +467,7 @@ The spec wins where they conflict. These are the points to know about.
 | 8 | **"Each at its latest available version."** | OpenAI's latest differs by tier: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`. All eight identifiers are verified against documentation only until a key is used |
 | 9 | **"Under a mounted data folder."** | A named volume by default, because the service must run as the toolbox's user to write the store; under `compose.dev.yaml` the records are in `./data/records` as the developer's own files |
 | 10 | **The toolbox** | Needs no change. In tests it is started from its own environment by a launcher, because `toolbox serve` listens on a fixed port |
-| 11 | **Timeouts against the 4-minute limit.** A model call may take 120 seconds and be retried twice | The total limit ends the trace first. The placeholders are inconsistent in spirit, not in a way the startup check refuses; step 2 sets them |
+| 11 | **Timeouts against the 10-minute limit.** A model call may take 120 seconds and be retried twice, with a pause of 5 seconds before each retry: 370 seconds at worst for one step | The total limit, 600 seconds by default, ends the trace first and leaves room for a step that uses every retry. No startup rule compares them; the values are still set from the numbers of step 2 |
 
 ## Complexity Tracking
 

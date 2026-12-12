@@ -136,7 +136,7 @@ budget_cap = "1.00"
 currency = "USD"
 # The most model calls in a trace, and the most seconds from the moment the agent starts.
 step_limit = 60
-max_trace_seconds = 240
+max_trace_seconds = 600
 # The most actions carried out from one answer; the rest are answered as not carried out.
 max_actions_per_step = 4
 # The most items a trace may commit.

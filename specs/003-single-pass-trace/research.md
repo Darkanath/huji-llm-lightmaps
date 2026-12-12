@@ -452,7 +452,7 @@ estimate (FR-066, SC-011): it is not compared with a hand calculation or with an
 
 **Decision**: a `Clock` with `now`, `sleep` and a deadline wait, passed to everything that
 waits: the quiet-stream interval, the call timeouts, the limit on total time. Tests pass a
-clock they advance by hand, so the 2-second stop, a 120-second model call and a 4-minute
+clock they advance by hand, so the 2-second stop, a 120-second model call and a 10-minute
 limit are tested in milliseconds.
 
 ## R15. What is not yet proven
