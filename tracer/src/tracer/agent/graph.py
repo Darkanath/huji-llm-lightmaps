@@ -8,13 +8,19 @@ START → enter_phase → call_model → act ─┬─→ call_model     (more t
 ```
 
 - ``enter_phase`` reports the phase to the screen and appends the phase's prompt as a message.
-- ``call_model`` counts a step, checks the step limit, calls the adapter (retried as the
-  settings say, with the pause on the injected clock), keeps the call and adds its cost,
-  shows the provider's reasoning when that setting is on, and checks the cap.
+- ``call_model`` counts a step, checks the step limit and makes the step's one model call
+  (``tracer.agent.step.call_model``: retried as the settings say, with the pause on the
+  injected clock; the call kept and its cost added; the provider's reasoning shown when
+  that setting is on; the cap checked).
 - ``act`` checks the answer's shape. An answer that fails is not acted on in any part: what
   was wrong is appended and the model is asked again, up to ``output_corrections`` times in a
   row. A usable answer's actions are carried out in order, each result appended, the feed
-  lines emitted and the committed items placed.
+  lines emitted and the committed items placed. A toolbox action is carried out by
+  ``tracer.agent.step.toolbox_action``.
+
+The model call and the toolbox action are in ``tracer.agent.step`` because a conversation of
+the team makes them too (research R6 of the orchestrated trace); the phases, the commits and
+``finish`` are this graph's own.
 
 **How a phase ends.** ``end_phase`` moves to the next phase once the step's actions are
 carried out; in the last phase it is refused with a hint to finish. ``finish`` is accepted in
@@ -36,33 +42,24 @@ in flight; the node notes the abandoned call and lets the cancellation pass.
 Nothing here knows which provider is in use, and nothing here builds or keeps a draft.
 """
 
-import asyncio
-import io
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Final, Literal, NoReturn, cast
+from typing import Any, Final, NoReturn, cast
 
 from langgraph.graph import (  # pyright: ignore[reportMissingTypeStubs]
     END,
     START,
     StateGraph,
 )
-from PIL import Image
 
 from tracer.adapters.base import (
     Entry,
-    MediaType,
     ModelAdapter,
-    ModelRequest,
-    ModelTurn,
-    Picture,
-    ProviderFailure,
     ToolResultEntry,
     UserEntry,
 )
-from tracer.adapters.retry import call_with_retries
 from tracer.agent import commit as commits
 from tracer.agent.actions import (
     Action,
@@ -73,45 +70,26 @@ from tracer.agent.actions import (
     Finish,
     OverlayGeometry,
     RequestedAction,
-    Unusable,
     Usable,
     offered_tools,
     parse_answer,
 )
 from tracer.agent.state import AgentState, initial_state
+from tracer.agent.step import EventFeed, FeedSink, call_model, correction, toolbox_action
 from tracer.agent.summaries import (
     shorten,
     summarise_not_carried_out,
     summarise_outcome,
     summarise_request,
 )
-from tracer.agent.toolbox_actions import Supplied, ToolboxAction, call_for, result_for
+from tracer.agent.toolbox_actions import Supplied
 from tracer.clock import Clock
 from tracer.config import ModelSettings, Settings
-from tracer.maps.images import reduce_for_model
 from tracer.store import Store
-from tracer.toolbox import (
-    Toolbox,
-    ToolboxError,
-    ToolboxTimedOut,
-    ToolboxUnreachable,
-    ToolFailed,
-    ToolOutcome,
-)
-from tracer.trace.calls import (
-    CAPPED,
-    Calls,
-    Commit,
-    CommitKind,
-    Ending,
-    ModelCall,
-    ModelCallOutcome,
-    ToolboxOutcome,
-    failed,
-)
-from tracer.trace.calls import ToolboxAction as KeptToolboxAction
+from tracer.toolbox import Toolbox
+from tracer.trace.calls import Calls, Commit, CommitKind, Ending, failed
 from tracer.trace.committed import CommittedItems, LightSource, Portal, Wall
-from tracer.trace.cost import CostMeter, Usage
+from tracer.trace.cost import CostMeter
 from tracer.trace.events import EventQueue
 from tracer.trace.reasons import Cause
 
@@ -147,6 +125,24 @@ class Agent:
     drawn: commits.DrawnDrafts = field(default_factory=commits.DrawnDrafts)
     """The drafts drawn over the map since the last commit: a commit of walls or portals is
     refused unless its items were drawn and looked at first (``tracer.agent.commit``)."""
+
+    # What the shared step asks of any conversation (``tracer.agent.step.StepParts``), as the
+    # single agent has it.
+
+    @property
+    def budget_cap(self) -> Decimal:
+        """The single agent's cap: ``[tracer].budget_cap``."""
+        return self.settings.budget_cap
+
+    @property
+    def actor(self) -> None:
+        """The single agent's calls are kept without an actor."""
+        return None
+
+    @property
+    def feed(self) -> FeedSink:
+        """Every feed line goes to the trace's events as it is."""
+        return EventFeed(self.events)
 
 
 # --- the prompts ------------------------------------------------------------------------------
@@ -190,22 +186,6 @@ def read_prompts(settings: Settings) -> tuple[str, tuple[str, ...]]:
 
 # --- what is said to the model that no toolbox action says ------------------------------------
 
-_NO_ACTION: Final = (
-    "Your answer could not be used: it asks for no action. Every answer must ask for at least "
-    "one action. When the whole map is done, use finish."
-)
-_NOT_CARRIED_OUT: Final = (
-    "Not carried out: another action of this answer could not be used, so none of the answer "
-    "was carried out. Ask again."
-)
-_CUT_OFF: Final = (
-    "Not carried out: the answer was cut off before it was complete, so none of it was "
-    "carried out. Ask again, with fewer actions in one answer."
-)
-_DID_NOT_STOP: Final = (
-    "Not carried out: the answer did not end by asking for its actions, so none of it was "
-    "carried out. Ask again."
-)
 _AFTER_FINISH: Final = "Not carried out: the trace was finished by an earlier action of this step."
 _PHASE_ENDED: Final = "This phase is ended. What the next phase is for follows."
 _PHASE_ALREADY_ENDED: Final = (
@@ -222,81 +202,7 @@ _NOT_THE_LAST_PHASE: Final = (
 _FINISHED: Final = "The trace is finished."
 
 
-def _correction(turn: ModelTurn, unusable: Unusable | None) -> list[Entry]:
-    """What is appended after an answer that is not acted on: every request answered as not
-    carried out, with what was wrong where something was; or, with no request, a message."""
-    if not turn.tool_requests:
-        return [UserEntry(text=_NO_ACTION)]
-    if unusable is None:
-        said = _CUT_OFF if turn.stop == "truncated" else _DID_NOT_STOP
-        return [ToolResultEntry(request.id, said, failed=True) for request in turn.tool_requests]
-    problems = {reason.position: reason.problem for reason in unusable.reasons}
-    entries: list[Entry] = []
-    for position, request in enumerate(turn.tool_requests, start=1):
-        problem = problems.get(position)
-        text = _NOT_CARRIED_OUT if problem is None else f"Not carried out. {problem}. Ask again."
-        entries.append(ToolResultEntry(request.id, text, failed=True))
-    return entries
-
-
-# --- pictures ---------------------------------------------------------------------------------
-
-_MEDIA_TYPES: Final[frozenset[str]] = frozenset({"image/png", "image/jpeg", "image/webp"})
-
-
-def _picture(data: bytes, max_px: int) -> Picture:
-    """A stored picture as the model is shown it: as stored when it is within ``max_px`` on
-    both sides, reduced to that otherwise (research R8)."""
-    with Image.open(io.BytesIO(data)) as image:
-        image.load()
-        media_type = Image.MIME.get(image.format or "", "")
-        if max(image.size) <= max_px and media_type in _MEDIA_TYPES:
-            return Picture(cast(MediaType, media_type), data)
-        reduced = reduce_for_model(image, max_px)
-    out = io.BytesIO()
-    reduced.save(out, format="PNG")
-    return Picture("image/png", out.getvalue())
-
-
 # --- the nodes --------------------------------------------------------------------------------
-
-_NO_USAGE: Final = Usage(
-    input_tokens=0, cached_input_tokens=0, cache_write_tokens=0, output_tokens=0
-)
-
-
-class _Attempts:
-    """The adapter, with each call counted and its start noted, for the calls kept."""
-
-    def __init__(self, adapter: ModelAdapter, clock: Clock) -> None:
-        self._adapter = adapter
-        self._clock = clock
-        self.count = 0
-        self.started = clock.now()
-        self.abandoned = False
-        """A call was cancelled while it waited for its answer."""
-
-    async def call(self, request: ModelRequest) -> ModelTurn:
-        self.count += 1
-        self.started = self._clock.now()
-        try:
-            return await self._adapter.call(request)
-        except asyncio.CancelledError:
-            self.abandoned = True
-            raise
-
-    async def aclose(self) -> None:
-        await self._adapter.aclose()
-
-
-def _cause(failure: ProviderFailure) -> Cause:
-    if failure.kind == "refused":
-        return Cause.REFUSAL
-    if failure.key_not_accepted:
-        return Cause.KEY_NOT_ACCEPTED
-    if failure.timed_out:
-        return Cause.TIMEOUT_AFTER_RETRIES
-    return Cause.PROVIDER_ERROR_AFTER_RETRIES
 
 
 def _plural(count: int, singular: str) -> str:
@@ -326,64 +232,18 @@ class _Nodes:
     # --- call_model ---------------------------------------------------------------------------
 
     async def call_model(self, state: AgentState) -> dict[str, Any]:
-        agent, settings = self.agent, self.agent.settings
+        agent = self.agent
         step = state["step_count"] + 1
-        if step > settings.step_limit:
+        if step > agent.settings.step_limit:
             agent.halt(failed(Cause.STEP_LIMIT))
-        phase = state["phase_index"] + 1
-        request = ModelRequest(
-            provider_model=agent.model.provider_model,
+        turn = await call_model(
+            agent,
+            step=step,
+            phase=state["phase_index"] + 1,
             system=agent.system_prompt,
             tools=self.tools,
             conversation=tuple(state["conversation"]),
-            effort=agent.model.effort,
-            reasoning=settings.provider_reasoning,
-            max_output_tokens=settings.max_output_tokens,
-            timeout_seconds=settings.model_call_timeout_seconds,
         )
-        attempts = _Attempts(agent.adapter, agent.clock)
-
-        def keep(
-            outcome: ModelCallOutcome, usage: Usage = _NO_USAGE, cost: Decimal = Decimal(0)
-        ) -> None:
-            agent.calls.add(
-                ModelCall(
-                    step=step,
-                    phase=phase,
-                    attempt=attempts.count,
-                    started=attempts.started,
-                    duration_seconds=agent.clock.now() - attempts.started,
-                    outcome=outcome,
-                    usage=usage,
-                    cost=cost,
-                )
-            )
-
-        try:
-            turn = await call_with_retries(
-                attempts,
-                request,
-                retries=settings.provider_retries,
-                pause_seconds=settings.provider_retry_pause_seconds,
-                clock=agent.clock,
-                failed=lambda failure: keep(failure.kind),
-            )
-        except ProviderFailure as failure:
-            agent.halt(failed(_cause(failure)))
-        except asyncio.CancelledError:
-            if attempts.abandoned:
-                keep("abandoned")
-            raise
-        cost = agent.cost.add(turn.usage, agent.model.prices)
-        if turn.stop == "refused":
-            keep("refused", turn.usage, cost)
-            agent.halt(failed(Cause.REFUSAL))
-        keep("answered", turn.usage, cost)
-        if settings.provider_reasoning and turn.reasoning and turn.reasoning.strip():
-            agent.events.emit_reasoning(shorten(turn.reasoning, settings.max_reasoning_chars))
-        if agent.cost.reached(settings.budget_cap):
-            # No further model call is made, and the answer of this one is not acted on.
-            agent.halt(CAPPED)
         return {"step_count": step, "pending": turn, "conversation": [turn.entry()]}
 
     # --- act ----------------------------------------------------------------------------------
@@ -402,7 +262,7 @@ class _Nodes:
             if state["corrections_used"] >= settings.output_corrections:
                 agent.halt(failed(Cause.OUTPUT_UNUSABLE))
             return {
-                "conversation": _correction(turn, parsed),
+                "conversation": correction(turn, parsed),
                 "corrections_used": state["corrections_used"] + 1,
                 "pending": None,
             }
@@ -421,7 +281,7 @@ class _Nodes:
                 noted = True
                 agent.events.emit_reasoning(shorten(action.note, settings.max_note_chars))
 
-        def not_carried_out(requested: RequestedAction, said: str) -> None:
+        def not_carried_out(requested: RequestedAction[Action], said: str) -> None:
             action = requested.action
             entries.append(ToolResultEntry(requested.id, said, failed=True))
             if not isinstance(action, EndPhase | Finish):
@@ -450,7 +310,18 @@ class _Nodes:
                 entries.append(self._commit(step, requested.id, action))
             else:
                 note(action)
-                entries.append(await self._toolbox_action(step, requested.id, action))
+                entry = await toolbox_action(
+                    agent, step=step, request_id=requested.id, action=action
+                )
+                if isinstance(action, OverlayGeometry) and not entry.failed:
+                    # The picture goes back to the model with this answer's results: from
+                    # its next answer on, these drafts have been looked at.
+                    agent.drawn.drew(
+                        step,
+                        [Wall(w.id, (w.a.x, w.a.y), (w.b.x, w.b.y)) for w in action.walls],
+                        [Portal(p.id, (p.a.x, p.a.y), (p.b.x, p.b.y)) for p in action.portals],
+                    )
+                entries.append(entry)
         for requested in parsed.beyond:
             said = summarise_not_carried_out(requested.action, settings.max_actions_per_step)
             not_carried_out(requested, said)
@@ -507,64 +378,6 @@ class _Nodes:
         if result.limit_reached:
             agent.halt(failed(Cause.MOST_COMMITTED_ITEMS))
         return ToolResultEntry(request_id, result.reason, failed=True)
-
-    async def _toolbox_action(
-        self, step: int, request_id: str, action: ToolboxAction
-    ) -> ToolResultEntry:
-        """Carry out one toolbox action: the call, its result for the model with any picture,
-        its line in the feed."""
-        agent = self.agent
-        started = agent.clock.now()
-        request_summary = summarise_request(action)
-
-        def keep(outcome: ToolboxOutcome, summary: str, error_code: str | None = None) -> None:
-            agent.calls.add(
-                KeptToolboxAction(
-                    step=step,
-                    tool=action.name,
-                    request_summary=request_summary,
-                    outcome=outcome,
-                    outcome_summary=summary,
-                    started=started,
-                    duration_seconds=agent.clock.now() - started,
-                    error_code=error_code,
-                )
-            )
-
-        call = call_for(action, agent.supplied, agent.committed)
-        outcome: ToolOutcome
-        if isinstance(call, ToolFailed):
-            outcome = call  # Refused here, before the toolbox is called.
-        else:
-            try:
-                outcome = await agent.toolbox.call(call.tool, call.arguments)
-            except (ToolboxUnreachable, ToolboxTimedOut):
-                keep("unreachable", "The toolbox could not be reached.")
-                agent.halt(failed(Cause.TOOLBOX_UNREACHABLE))
-            except ToolboxError:
-                keep("failed", "The toolbox's answer could not be used.")
-                agent.halt(failed(Cause.UNEXPECTED))
-            except asyncio.CancelledError:
-                keep("abandoned", "Abandoned: the trace was stopped.")
-                raise
-        result = result_for(action, outcome, agent.supplied)
-        images: tuple[Picture, ...] = ()
-        if result.image_id is not None:
-            data = await asyncio.to_thread(agent.store.read_image, result.image_id)
-            max_px = agent.settings.model_image_max_px
-            images = (await asyncio.to_thread(_picture, data, max_px),)
-        if isinstance(action, OverlayGeometry) and result.succeeded:
-            # The picture goes back to the model with this answer's results: from its next
-            # answer on, these drafts have been looked at.
-            agent.drawn.drew(
-                step,
-                [Wall(w.id, (w.a.x, w.a.y), (w.b.x, w.b.y)) for w in action.walls],
-                [Portal(p.id, (p.a.x, p.a.y), (p.b.x, p.b.y)) for p in action.portals],
-            )
-        said: Literal["succeeded", "failed"] = "succeeded" if result.succeeded else "failed"
-        keep(said, result.summary, outcome.code if isinstance(outcome, ToolFailed) else None)
-        agent.events.emit_tool_call(action.name, request_summary, said, result.summary)
-        return ToolResultEntry(request_id, result.text, images, failed=not result.succeeded)
 
 
 # --- the graph --------------------------------------------------------------------------------

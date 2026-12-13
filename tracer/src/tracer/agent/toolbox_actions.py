@@ -33,7 +33,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Any, Final, Protocol, cast
 
 from tracer.agent.actions import (
     ConvertPoints,
@@ -54,7 +54,44 @@ from tracer.agent.terms import to_toolbox_terms, to_user_terms
 from tracer.config import LightDefaults, PortalDefaults
 from tracer.fixed import DOCUMENT_ID_PREFIX, ID_HEX_DIGITS, IMAGE_ID_PREFIX
 from tracer.toolbox import ToolFailed, ToolOutcome, ToolSucceeded
-from tracer.trace.committed import CommittedItems
+from tracer.trace.committed import Point as CellPoint
+
+
+class SegmentItem(Protocol):
+    """A wall or a portal on the map."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def a(self) -> CellPoint: ...
+    @property
+    def b(self) -> CellPoint: ...
+
+
+class LightItem(Protocol):
+    """A light source on the map."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def position(self) -> CellPoint: ...
+
+
+class PlacedItems(Protocol):
+    """What holds the items on the map, as a toolbox call reads it: the three kinds in order,
+    and whether an identifier is in use. The single agent's ``CommittedItems`` is one; so is
+    the team's store (research R7 of the orchestrated trace)."""
+
+    @property
+    def walls(self) -> Sequence[SegmentItem]: ...
+    @property
+    def portals(self) -> Sequence[SegmentItem]: ...
+    @property
+    def lights(self) -> Sequence[LightItem]: ...
+    def item_with_id(self, item_id: str) -> object | None:
+        """The item that uses this identifier, whatever its kind, or None."""
+        ...
+
 
 type ToolboxAction = (
     CropRegion
@@ -176,7 +213,7 @@ def _given(arguments: _Json, **optional: object) -> _Json:
 
 
 def _committed_geometry(
-    supplied: Supplied, committed: CommittedItems, *, for_export: bool
+    supplied: Supplied, committed: PlacedItems, *, for_export: bool
 ) -> tuple[list[_Json], list[_Json], list[_Json]]:
     """The committed items as geometry. A preview needs each light's range; the export also
     its colour and intensity, and each portal's state (FR-056)."""
@@ -208,7 +245,7 @@ def _committed_geometry(
 # --- one builder per action -------------------------------------------------------------------
 
 
-def _crop_region(action: CropRegion, supplied: Supplied, committed: CommittedItems) -> ToolboxCall:
+def _crop_region(action: CropRegion, supplied: Supplied, committed: PlacedItems) -> ToolboxCall:
     del committed
     arguments: _Json = {
         "image_id": supplied.working_image_id,
@@ -217,16 +254,14 @@ def _crop_region(action: CropRegion, supplied: Supplied, committed: CommittedIte
     return ToolboxCall(action.name, _given(arguments, scale=action.scale))
 
 
-def _overlay_grid(
-    action: OverlayGrid, supplied: Supplied, committed: CommittedItems
-) -> ToolboxCall:
+def _overlay_grid(action: OverlayGrid, supplied: Supplied, committed: PlacedItems) -> ToolboxCall:
     del committed
     arguments: _Json = {"image_id": supplied.working_image_id, "grid": supplied.grid}
     region = None if action.region is None else _region_px(action.region, supplied.cell_size_px)
     return ToolboxCall(action.name, _given(arguments, region=region, scale=action.scale))
 
 
-def _clash(action: OverlayGeometry, committed: CommittedItems) -> ToolFailed | None:
+def _clash(action: OverlayGeometry, committed: PlacedItems) -> ToolFailed | None:
     """A draft named like a committed item, when both are to be drawn."""
     drafts: tuple[tuple[str, Sequence[Segment] | Sequence[Light]], ...] = (
         ("walls", action.walls),
@@ -253,7 +288,7 @@ def _clash(action: OverlayGeometry, committed: CommittedItems) -> ToolFailed | N
 
 
 def _overlay_geometry(
-    action: OverlayGeometry, supplied: Supplied, committed: CommittedItems
+    action: OverlayGeometry, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall | ToolFailed:
     walls, portals, lights = [], [], []
     if action.include_committed:
@@ -277,7 +312,7 @@ def _overlay_geometry(
 
 
 def _convert_points(
-    action: ConvertPoints, supplied: Supplied, committed: CommittedItems
+    action: ConvertPoints, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall:
     del committed
     return ToolboxCall(
@@ -290,7 +325,7 @@ def _convert_points(
     )
 
 
-def _snap_points(action: SnapPoints, supplied: Supplied, committed: CommittedItems) -> ToolboxCall:
+def _snap_points(action: SnapPoints, supplied: Supplied, committed: PlacedItems) -> ToolboxCall:
     del supplied, committed
     arguments: _Json = {"points": [_xy(point) for point in action.points]}
     return ToolboxCall(
@@ -299,7 +334,7 @@ def _snap_points(action: SnapPoints, supplied: Supplied, committed: CommittedIte
 
 
 def _detect_segments(
-    action: DetectSegments, supplied: Supplied, committed: CommittedItems
+    action: DetectSegments, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall:
     del committed
     arguments: _Json = {
@@ -314,7 +349,7 @@ def _detect_segments(
 
 
 def _merge_segments(
-    action: MergeSegments, supplied: Supplied, committed: CommittedItems
+    action: MergeSegments, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall:
     del supplied, committed
     arguments: _Json = {
@@ -332,7 +367,7 @@ def _merge_segments(
 
 
 def _join_endpoints(
-    action: JoinEndpoints, supplied: Supplied, committed: CommittedItems
+    action: JoinEndpoints, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall:
     del supplied, committed
     arguments: _Json = {
@@ -341,7 +376,7 @@ def _join_endpoints(
     return ToolboxCall(action.name, _given(arguments, tolerance=action.tolerance))
 
 
-type _Builder = Callable[[Any, Supplied, CommittedItems], ToolboxCall | ToolFailed]
+type _Builder = Callable[[Any, Supplied, PlacedItems], ToolboxCall | ToolFailed]
 
 CALLS: Final[Mapping[type, Callable[..., ToolboxCall | ToolFailed]]] = {
     CropRegion: _crop_region,
@@ -357,7 +392,7 @@ CALLS: Final[Mapping[type, Callable[..., ToolboxCall | ToolFailed]]] = {
 
 
 def call_for(
-    action: ToolboxAction, supplied: Supplied, committed: CommittedItems
+    action: ToolboxAction, supplied: Supplied, committed: PlacedItems
 ) -> ToolboxCall | ToolFailed:
     """The call that carries the action out, with what the backend supplies added.
 
@@ -377,7 +412,7 @@ def propose_grids_call(image_id: str) -> ToolboxCall:
     return ToolboxCall("propose_grids", {"image_id": _image_id(image_id)})
 
 
-def assemble_uvtt_call(supplied: Supplied, committed: CommittedItems) -> ToolboxCall:
+def assemble_uvtt_call(supplied: Supplied, committed: PlacedItems) -> ToolboxCall:
     """Build the export from the working image, the confirmed grid and the committed items,
     with the configured properties of light sources and portals (FR-051, FR-056). It never asks
     for an export from an unconfirmed grid (FR-024)."""

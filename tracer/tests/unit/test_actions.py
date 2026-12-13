@@ -17,6 +17,7 @@ import pytest
 from tracer.agent.actions import (
     NOT_OFFERED_TOOLS,
     OFFERED_ACTIONS,
+    Action,
     ToolRequest,
     Unusable,
     Usable,
@@ -90,7 +91,7 @@ def unusable(*requests: ToolRequest, limit: int = 4) -> Unusable:
     return result
 
 
-def usable(*requests: ToolRequest, limit: int = 4) -> Usable:
+def usable(*requests: ToolRequest, limit: int = 4) -> Usable[Action]:
     result = parse_answer(list(requests), limit)
     assert isinstance(result, Usable), result
     return result
