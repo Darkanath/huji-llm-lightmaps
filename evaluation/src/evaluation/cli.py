@@ -1,8 +1,10 @@
-"""The command `evaluate` (specs/005-trace-evaluation/contracts/command.md).
+"""The command `evaluate` (specs/005-trace-evaluation/contracts/command.md): `score` and
+`compare`.
 
-Exit status 0 when the run was written, 2 when the command refuses (a setting, a reference,
-the stage list, the arguments, a path that does not exist, a file name that exists) and
-nothing was written, 1 for anything unforeseen.
+Exit status 0 when the run was written or the comparison printed, 2 when the command refuses
+(a setting, a reference, the stage list, the arguments, a path that does not exist, a file
+name that exists, a data file that is not one, a comparison that cannot be made) and nothing
+was written or printed, 1 for anything unforeseen.
 """
 
 import argparse
@@ -14,7 +16,9 @@ import traceback
 from collections.abc import Sequence
 from pathlib import Path
 
+from evaluation.compare import CompareFault, compare_files
 from evaluation.config import ConfigError
+from evaluation.datafile import DataFileFault
 from evaluation.run import Refusal, score_run
 from evaluation.stages import StageFault
 from evaluation.uvtt import ReferenceFault
@@ -66,6 +70,20 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help="the date in the run's file names, YYYY-MM-DD; without it, today's",
     )
+    compare = commands.add_parser(
+        "compare", help="print the difference between two runs, or between two traces"
+    )
+    for position in ("first", "second"):
+        compare.add_argument(
+            position.upper(),
+            help="a data file: a path, or a name in the results folder",
+        )
+    for position in ("first", "second"):
+        compare.add_argument(
+            f"--{position}-trace",
+            help=f"narrow the {position} file to one row: a trace id, the first characters of "
+            "one that name one row only, or an export's file name",
+        )
     return parser
 
 
@@ -77,9 +95,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         # argparse has said what is wrong with the arguments (status 2), or printed its help.
         return exit_.code if isinstance(exit_.code, int) else 2
     try:
-        day = arguments.date or datetime.date.today().isoformat()
-        score_run(arguments.paths, arguments.label, day, os.environ, print)
-    except (ConfigError, ReferenceFault, StageFault, Refusal) as refusal:
+        if arguments.command == "compare":
+            compare_files(
+                arguments.FIRST,
+                arguments.SECOND,
+                arguments.first_trace,
+                arguments.second_trace,
+                os.environ,
+                print,
+            )
+        else:
+            day = arguments.date or datetime.date.today().isoformat()
+            score_run(arguments.paths, arguments.label, day, os.environ, print)
+    except (
+        ConfigError,
+        ReferenceFault,
+        StageFault,
+        Refusal,
+        CompareFault,
+        DataFileFault,
+    ) as refusal:
         print(f"evaluate: refused\n{refusal}", file=sys.stderr)
         return 2
     except Exception:

@@ -318,20 +318,20 @@ pictures. User Stories 1 and 2 are shown
 
 **Independent Test**: Two made-up data files whose per-map means were worked out by hand
 
-- [ ] T032 [US3] The comparison in `evaluation/tests/unit/test_compare.py` then
+- [X] T032 [US3] The comparison in `evaluation/tests/unit/test_compare.py` then
   `evaluation/src/evaluation/compare.py`: each case of the table of DM 9 (one row against one
   row of the same map, of different maps, a group on either side) and a map only one side
   has; differing settings and
   reference fingerprints named first (spec FR-034a); a blank difference where a side is
   not a number; the mean and the rounding shared with `report.py`; items missing on one
   side only, by position
-- [ ] T033 [US3] `evaluate compare` in `evaluation/tests/cli/test_compare.py` then
+- [X] T033 [US3] `evaluate compare` in `evaluation/tests/cli/test_compare.py` then
   `evaluation/src/evaluation/cli.py`: the arguments, the printed order and the refusals of
   CMD (a file not found or not a data file, differing major versions, a trace id naming no
   row or several, two traces of different maps naming both); a name looked up in the
   results folder; no record, export or reference is opened (a test runs it with the
   references folder absent)
-- [ ] T034 [US3] Show spec SC-010 on the real data: score the castle's single-agent
+- [X] T034 [US3] Show spec SC-010 on the real data: score the castle's single-agent
   records and the castle's team records as two try-out runs, compare them, check a
   difference is printed for every score, then delete the two try-out runs' files
 
