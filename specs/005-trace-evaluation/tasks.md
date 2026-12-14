@@ -96,7 +96,7 @@ on purpose: a task names its files and the documents that define it, not every c
 
 **⚠️ CRITICAL**: No user story work begins before this phase is complete
 
-- [ ] T007 Settings in `evaluation/tests/unit/test_config.py` then
+- [X] T007 Settings in `evaluation/tests/unit/test_config.py` then
   `evaluation/src/evaluation/config.py`: read the file named by `$LIGHTMAPS_CONFIG`, only
   `[evaluation]`; frozen typed result; refuse, naming file and setting, with every fault
   in one message. Ranges and types as DM 1, first table: `wall_distance_cells`, `portal_distance_cells`,
@@ -109,19 +109,19 @@ on purpose: a task names its files and the documents that define it, not every c
   `blocked` (`color`, `size_px`), `portal_width_factor`, `light_radius_px`. One test per kind of fault
   (missing, unknown, wrong type, out of range, variable not set). A test that the
   committed `config/lightmaps.toml` loads
-- [ ] T008 [P] Points and pieces in `evaluation/tests/unit/test_geometry.py` then
+- [X] T008 [P] Points and pieces in `evaluation/tests/unit/test_geometry.py` then
   `evaluation/src/evaluation/geometry.py`: length, distance from a point to a piece,
   distance between two pieces, projection onto a line, and the interval of piece R within
   d of piece T (R3), in each arrangement of plan.md "Testing" (parallel, crossing, end on,
   apart, a piece of no length, exactly at d)
-- [ ] T009 [P] The Universal VTT reader in `evaluation/tests/unit/test_uvtt.py` then
+- [X] T009 [P] The Universal VTT reader in `evaluation/tests/unit/test_uvtt.py` then
   `evaluation/src/evaluation/uvtt.py`: a reference as DM 2 (`map`, `file`, `sha256`, `grid`, `walls`, `portals`, `lights`,
   `image`, `counts`) with each refusal of DM 2 "Refused" and R10; an export as the
   export's column of DM 3 (`export_file`, `map`, `grid` with its origin, `walls`,
   `portals`, `lights`, and `grid_unconfirmed` from `lightmap_tracer.grid.confirmed`). Then
   `evaluation/tests/references/test_counts.py`: the three committed references give the
   counts of spec SC-006 and the lengths and no-length pieces of research.md "What was read"
-- [ ] T010 [P] The record reader in `evaluation/tests/unit/test_record.py` then
+- [X] T010 [P] The record reader in `evaluation/tests/unit/test_record.py` then
   `evaluation/src/evaluation/record.py`: the `trace` and `summary` lines only, giving the
   record's column of DM 3 (`trace_id`, `record_file`, `map`, `grid`, `walls`, `portals`,
   `lights`, `traced_by`, `segmented`, `tiles`, `models`, `ending` with its failed tiles,
@@ -132,7 +132,7 @@ on purpose: a task names its files and the documents that define it, not every c
   version not known, cannot be read). Made-up records for a single-agent 1.0.0, a team
   1.0.0 without `agent`, a team 1.1.0 segmented with roles of two models, a cancelled
   record without summary, a summary without geometry
-- [ ] T011 Contract tests in `evaluation/tests/contract/test_consumed.py`: the made-up
+- [X] T011 Contract tests in `evaluation/tests/contract/test_consumed.py`: the made-up
   records of T010 validate line by line against
   `specs/003-single-pass-trace/contracts/trace-record.schema.json`, and the made-up
   exports of T009 against `toolbox/contracts/uvtt.schema.json`, both read from where they

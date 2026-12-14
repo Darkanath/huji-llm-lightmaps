@@ -57,15 +57,65 @@ def _service() -> dict[str, list[str]]:
     return _key_lines(_service_block(COMPOSE.read_text(encoding="utf-8"), "evaluation"))
 
 
+def _mounts(text: str) -> list[str]:
+    """The evaluation service's mounts; fails unless there is at least one, each a list item."""
+    keys = _key_lines(_service_block(text, "evaluation"))
+    if "volumes" not in keys:
+        pytest.fail("the evaluation service has no volumes block")
+    lines = keys["volumes"]
+    if not lines:
+        pytest.fail("the evaluation service's volumes block is empty")
+    mounts: list[str] = []
+    for line in lines:
+        if not line.startswith("- "):
+            pytest.fail(f"the evaluation service's volumes hold {line!r}, not a list item")
+        mounts.append(line.removeprefix("- ").strip().strip('"'))
+    return mounts
+
+
+# The guard must never pass having read no mounts: a missing service, a missing volumes
+# block or an empty one fails it.
+SERVICE_WITHOUT_VOLUMES = """\
+services:
+  evaluation:
+    network_mode: none
+"""
+
+SERVICE_WITH_EMPTY_VOLUMES = """\
+services:
+  evaluation:
+    volumes:
+    network_mode: none
+"""
+
+NO_SERVICE = """\
+services:
+  toolbox:
+    volumes:
+      - ./config:/config:ro
+"""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [NO_SERVICE, SERVICE_WITHOUT_VOLUMES, SERVICE_WITH_EMPTY_VOLUMES],
+    ids=["no service", "no volumes", "empty volumes"],
+)
+def test_the_guard_fails_when_it_reads_no_mounts(text: str) -> None:
+    with pytest.raises(pytest.fail.Exception):
+        _mounts(text)
+
+
+def test_the_committed_file_gives_five_mounts() -> None:
+    assert len(_mounts(COMPOSE.read_text(encoding="utf-8"))) == 5
+
+
 def test_the_service_mounts_exactly_the_five_folders() -> None:
-    volumes = _service()["volumes"]
-    mounts = {line.removeprefix("- ").strip().strip('"') for line in volumes}
-    assert mounts == EXPECTED_MOUNTS
+    assert set(_mounts(COMPOSE.read_text(encoding="utf-8"))) == EXPECTED_MOUNTS
 
 
 def test_only_the_results_are_writable() -> None:
-    for mount in _service()["volumes"]:
-        mount = mount.removeprefix("- ").strip().strip('"')
+    for mount in _mounts(COMPOSE.read_text(encoding="utf-8")):
         if mount.startswith("./docs/results:"):
             assert not mount.endswith(":ro")
         else:

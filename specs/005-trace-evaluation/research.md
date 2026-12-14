@@ -43,11 +43,13 @@ Beyond the facts already in the spec ("What the repository shows").
   for its settings, pytest, ruff and pyright strict. Settings are read from
   `config/lightmaps.toml`, one table per project, and a missing or unknown setting stops the
   project naming it (`tracer/src/tracer/config.py`).
-- **The design system's geometry colours** are in `frontend/src/design/tokens.css`:
-  `--color-wall` `#4fc3f7`, `--color-portal` `#ff8a3d`, `--color-light` `#ffe066`, the status
-  tones `--color-success-text` `#8fe0b4`, `--color-warning-text` `#ffd166`,
-  `--color-error-text` `#ffb4ab`, and the map's casing `#0b0d10`. They are the same in both
-  themes.
+- **The design system's geometry colours** are in `frontend/src/design/tokens.css`, whose
+  colours are defined twice, under `[data-theme="dark"]` and `[data-theme="light"]`. The
+  pictures use the dark-theme values: `--color-wall` `#4fc3f7`, `--color-portal` `#ff8a3d`,
+  `--color-light` `#ffe066`, the status tones `--color-success-text` `#8fe0b4`,
+  `--color-warning-text` `#ffd166`, `--color-error-text` `#ffb4ab`, and the map's casing
+  `#0b0d10`. They are not all the same in both themes: the light theme's three status tones
+  differ (`#1b6442`, `#6b4e00`, `#8c1d18`).
 
 ## R1. Where the command runs
 
@@ -248,8 +250,9 @@ pixels for a map of 25 cells. The budget is about 300 KB a picture and 10 MB for
 report's whole folder; it is measured when the first report is made and reported, and
 fails nothing. The look of
 each of the eight cases (four verdicts, for lines and for light sources) and of the
-blocked mark is in the configuration, set from the design system's tokens; a test holds
-that each colour equals its token in `tokens.css`. Wall verdicts are drawn by length, not
+blocked mark is in the configuration, set from the design system's dark-theme tokens; a
+test (T023) holds that each colour equals its token in the `[data-theme="dark"]` block of
+`tokens.css`. Wall verdicts are drawn by length, not
 by piece: the found and the missed parts of one reference piece each get their look.
 
 The fingerprint in a picture's name is the first 12 hexadecimal digits of SHA-256 over the
