@@ -161,6 +161,17 @@ Decisions of the owner on the first report (`docs/results/evaluation/2026-12-14-
   `--color-text`.
 - **The stage list** is accepted, with its two uncertain entries as marked: tavern 09:00
   and mine-seg-1.
+- **Missing and extra portals, and their drawing, follow the length too** (decided after
+  the run `portals-by-length`). Missing is the reference portals' length with no traced
+  portal within the portal distance, extra the traced portals' length with no reference
+  portal within it, each listed as its stretches with their ends (an extra one with its
+  portal's id). The pictures draw portals by found, missed, right and invented stretches,
+  as walls, with a portal's tick only at its own ends. Blocked portals are unchanged. The
+  matching of FR-015 now gives only the count `matched`. So a 2-cell traced door over two
+  1-cell reference doors, or a traced door a little shorter than the reference's whose
+  ends both lie within the portal distance of the reference's ends, is neither missing nor
+  extra. The data file is `data_version` 1.2.0, the same shape as 1.1.0 with the lists so
+  measured; the run `portals-drawn-by-length` is written beside the other two.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -362,9 +373,11 @@ hand.
 - **FR-016**: For portals, the command MUST report found (the share of the reference
   portals' total length that has a traced portal within the portal distance), right (the
   share of the traced portals' total length that has a reference portal within the portal
-  distance), each measured as for walls with length on top of length counted once, and the
-  list of missing reference portals and of extra traced portals by the matching of FR-015,
-  each with the positions of its two ends in cells.
+  distance), each measured as for walls with length on top of length counted once; the
+  stretches of reference portal length that are missing (no traced portal within the
+  portal distance) and of traced portal length that are extra (no reference portal within
+  it), each with the positions of its two ends in cells and its length; and the number of
+  portals matched one to one as FR-015 says.
 - **FR-017**: **Blocked portals** MUST be the number of reference portals for which no traced
   portal comes within the portal distance and traced wall covers at least the blocked share
   of the portal's own line. Covering is measured along that line, between the portal's two

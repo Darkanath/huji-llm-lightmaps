@@ -234,21 +234,21 @@ CASES: dict[str, Case] = {
         portals=Matched(1, 0, 0, 0, None, 0, missing=[(1, 2, 2, 2)]),
         lights=Matched(1, 0, 0, 0, None, 0, missing=[(1, 1)]),
     ),
-    # A door in two pieces: at most one matches, the other is extra; by length it is whole.
+    # A door in two pieces: at most one matches; by length it is whole, and nothing is extra.
     # The doorway, its walls traced as they are (found 4 / 4, right 4 / 4, 0 off), and the
     # door, 1 cell, traced as (2, 0)-(2.8, 0) and (2.8, 0)-(3, 0).
     #   The first piece: its ends are on the door (0 and 0); the door's end (2, 0) is on it
     #     (0) and the door's end (3, 0) is 0.2 from its end (2.8, 0), within 0.25. Lengths
     #     0.8 and 1 differ by 0.2, within 0.25 x 1. It may match.
     #   The second piece: lengths 0.2 and 1 differ by 0.8. It may not.
-    #   The second piece is extra. Nothing is missing, so nothing is blocked.
+    #   Nothing is missing, so nothing is blocked.
     #   By length the two pieces are one line and meet at (2.8, 0): made non-overlapping
     #   they are (2, 0)-(3, 0), the door itself. Found 1 / 1, right 1 / 1, combined 1.
     "a door in two pieces": Case(
         reference=DOORWAY,
         trace=items(walls=[(0, 0, 2, 0), (3, 0, 5, 0)], portals=[(2, 0, 2.8, 0), (2.8, 0, 3, 0)]),
         walls=Walls(4, 4, 4, 4, found=1, right=1, combined=1, off=0),
-        portals=Matched(1, 2, 1, 1, 1, 1, extra=[(2.8, 0, 3, 0)]),
+        portals=Matched(1, 2, 1, 1, 1, 1),
         lights=NONE_OF_A_KIND,
     ),
     # A tie: two traced light sources equally near one reference light source.

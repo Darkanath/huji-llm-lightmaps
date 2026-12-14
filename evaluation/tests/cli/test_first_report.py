@@ -1,13 +1,16 @@
 """The committed records scored again give the committed data file of the latest run, byte
 for byte (spec SC-005, SC-007). Run on request: `uv run pytest -m first_report`.
 
-The latest run is `portals-by-length` (the owner's decision of T031). The run `first`, of
-`data_version` 1.0.0 with portals by count, is kept beside it and is not made again.
+The latest run is `portals-drawn-by-length`: portals measured, listed and drawn by length
+(`data_version` 1.2.0). The earlier runs are kept beside it and are not made again: `first`
+(1.0.0, portals by count) and `portals-by-length` (1.1.0, found and right by length, the
+lists by the matching).
 
 The committed configuration is used with only its three paths made absolute and the
 results written to a folder of the test's own; the data file holds no path.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -17,7 +20,7 @@ from evaluation.config import CONFIG_VARIABLE
 
 ROOT = Path(__file__).resolve().parents[3]
 COMMITTED = ROOT / "docs" / "results" / "evaluation"
-LABEL = "portals-by-length"
+LABEL = "portals-drawn-by-length"
 DAY = "2026-12-14"
 
 
@@ -46,6 +49,9 @@ def test_scoring_the_records_gives_the_latest_committed_data_file(
 
     name = f"{DAY}-{LABEL}.json"
     assert (tmp_path / "results" / name).read_bytes() == (COMMITTED / name).read_bytes()
-    assert sorted(p.name for p in (tmp_path / "results" / "pictures").iterdir()) == sorted(
-        p.name for p in (COMMITTED / "pictures").iterdir()
-    )
+    # The pictures drawn are those the committed run names, each of them committed; the
+    # committed folder also holds the earlier runs' pictures.
+    named = sorted(row["picture"] for row in json.loads((COMMITTED / name).read_bytes())["rows"])
+    drawn = (tmp_path / "results" / "pictures").iterdir()
+    assert sorted(f"pictures/{p.name}" for p in drawn) == named
+    assert all((COMMITTED / picture).is_file() for picture in named)

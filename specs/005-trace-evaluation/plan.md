@@ -219,7 +219,8 @@ reads no file and prints nothing, so every case of FR-040 is a plain function ca
   portal are all built on it.
 - **Portals and light sources** (`portals.py`, `lights.py`, `matching.py`): research R6.
   `matching.py` knows nothing of portals or light sources: it is given a table of costs.
-- **Blocked** (`portals.py`): research R7, over the missing portals only.
+- **Blocked** (`portals.py`): research R7, over the reference portals with no traced portal
+  within the portal distance.
 - **The combined figure** and every "not a number" case: data-model.md section 5.
 
 ### One run
@@ -249,7 +250,9 @@ Research R12 and data-model.md sections 1 and 7, as WebP at the quality and pixe
 of the settings (lossy, 80 and 40 to start with: about 300 KB a picture, 10 MB for the
 first report's folder; measured in step 4 and reported, failing nothing). Drawing order, bottom to top: the dimmed
 map; reference found; traced right; reference missed; traced invented; blocked marks; the
-legend strip. So what is wrong is never hidden under what is right.
+legend strip. So what is wrong is never hidden under what is right. Walls and portals are
+drawn by length, in their found, missed, right and invented stretches; a portal's tick only
+at its own ends.
 
 ### Comparison
 

@@ -398,7 +398,7 @@ def test_it_is_written_as_the_contract_says_and_read_back(tmp_path: Path) -> Non
     data = made(tmp_path)
     text = dumps(data)
     assert text.startswith(
-        '{\n "data_version": "1.1.0",\n "settings": {\n  "wall_distance_cells": 0.25,'
+        '{\n "data_version": "1.2.0",\n "settings": {\n  "wall_distance_cells": 0.25,'
     )
     assert text.endswith("\n}\n")
     document = json.loads(text)

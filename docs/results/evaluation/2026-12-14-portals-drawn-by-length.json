@@ -1,0 +1,7071 @@
+{
+ "data_version": "1.2.0",
+ "settings": {
+  "wall_distance_cells": 0.25,
+  "portal_distance_cells": 0.25,
+  "portal_length_tolerance": 0.25,
+  "light_distance_cells": 1.0,
+  "blocked_share": 0.5,
+  "walls_off_step_cells": 0.01,
+  "overlap_tolerance_cells": 1e-09,
+  "same_score_tolerance": 1e-09
+ },
+ "picture_settings_sha256": "32e3124d39e91804f36dbd3fa5552f257a2df288bd4103e4622335c02a7014dd",
+ "references": [
+  {
+   "map": "castle",
+   "file": "castle.dd2vtt",
+   "sha256": "b816bf171db4babdd2f130323dbb161cd15c8e32aa503284d14dcbd41b6b6270",
+   "grid": {
+    "columns": 25,
+    "rows": 25,
+    "cell_size_px": 70,
+    "origin": {
+     "x": 0.0,
+     "y": 0.0
+    }
+   },
+   "wall_polylines": 8,
+   "wall_pieces": 168,
+   "wall_length": 193.51098718360342,
+   "portals": 17,
+   "lights": 6
+  },
+  {
+   "map": "mine",
+   "file": "mine.dd2vtt",
+   "sha256": "d01c5febb10eff1902b6f128b12269f4b5b704e46ddb94f78c4fd04468a53dbe",
+   "grid": {
+    "columns": 25,
+    "rows": 25,
+    "cell_size_px": 70,
+    "origin": {
+     "x": 0.0,
+     "y": 0.0
+    }
+   },
+   "wall_polylines": 11,
+   "wall_pieces": 832,
+   "wall_length": 188.4740031318445,
+   "portals": 4,
+   "lights": 6
+  },
+  {
+   "map": "tavern",
+   "file": "tavern.dd2vtt",
+   "sha256": "1aab41032d18bb4636fce6ec668f5dfede9161051a41fb33bc04b1fdad364721",
+   "grid": {
+    "columns": 25,
+    "rows": 25,
+    "cell_size_px": 70,
+    "origin": {
+     "x": 0.0,
+     "y": 0.0
+    }
+   },
+   "wall_polylines": 35,
+   "wall_pieces": 50,
+   "wall_length": 87.83249463500813,
+   "portals": 23,
+   "lights": 6
+  }
+ ],
+ "counts": {
+  "given": 29,
+  "scored": 29,
+  "not_scored": 0,
+  "skipped": 0,
+  "stage_not_given": 0,
+  "record_and_export_disagree": 0
+ },
+ "rows": [
+  {
+   "trace": "65e21fd3fb06439aabc77969d75edce8",
+   "trace_id": "65e21fd3fb06439aabc77969d75edce8",
+   "record_file": "20261212T161505Z-65e21fd3fb06439aabc77969d75edce8.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "08-castle-sonnet-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sonnet, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T16:15:05.227Z",
+   "elapsed_seconds": 200.46113750299264,
+   "cost": {
+    "amount": "0.519227",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 83,
+    "reference_length": 193.51098718360342,
+    "traced_length": 196.77302165927722,
+    "found_length": 193.51098718360342,
+    "right_length": 195.1011496592772,
+    "found": 1.0,
+    "right": 0.9915035507108544,
+    "combined": 0.9957336509462346,
+    "off": 0.009547393233891104
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 11,
+    "matched": 10,
+    "reference_length": 16.210936000000004,
+    "traced_length": 12.0,
+    "found_length": 12.039064000000003,
+    "right_length": 12.0,
+    "found": 0.7426507636573237,
+    "right": 1.0,
+    "combined": 0.8523231150442477,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/65e21fd3fb06439aabc77969d75edce8-f48d37325dbb.webp"
+  },
+  {
+   "trace": "ab31cbb7e8534465be44a018929c1eac",
+   "trace_id": "ab31cbb7e8534465be44a018929c1eac",
+   "record_file": "20261212T161829Z-ab31cbb7e8534465be44a018929c1eac.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "09-castle-opus-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-opus",
+     "name": "Opus",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Opus, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T16:18:29.785Z",
+   "elapsed_seconds": 149.22684716100048,
+   "cost": {
+    "amount": "0.638702",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 88,
+    "reference_length": 193.51098718360342,
+    "traced_length": 215.8042599638357,
+    "found_length": 191.66568800467994,
+    "right_length": 192.99617057382287,
+    "found": 0.9904641115950038,
+    "right": 0.8943112179813549,
+    "combined": 0.939935017301448,
+    "off": 0.02163983673522884
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 12,
+    "matched": 11,
+    "reference_length": 16.210936000000004,
+    "traced_length": 12.7,
+    "found_length": 13.039064000000003,
+    "right_length": 12.7,
+    "found": 0.8043375163531582,
+    "right": 1.0,
+    "combined": 0.8915599316239317,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/ab31cbb7e8534465be44a018929c1eac-f48d37325dbb.webp"
+  },
+  {
+   "trace": "6f9f55afa4ff48dba2db29477504010c",
+   "trace_id": "6f9f55afa4ff48dba2db29477504010c",
+   "record_file": "20261212T220153Z-6f9f55afa4ff48dba2db29477504010c.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "11-castle-sol-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "openai-sol",
+     "name": "Sol",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sol, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T22:01:53.779Z",
+   "elapsed_seconds": 264.0544940980035,
+   "cost": {
+    "amount": "0.565610",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 120,
+    "reference_length": 193.51098718360342,
+    "traced_length": 204.53638162405662,
+    "found_length": 193.51098718360342,
+    "right_length": 193.67522146503123,
+    "found": 1.0,
+    "right": 0.9468986393873512,
+    "combined": 0.9727251539765015,
+    "off": 0.006770559943141022
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 16,
+    "matched": 14,
+    "reference_length": 16.210936000000004,
+    "traced_length": 15.739999999999998,
+    "found_length": 16.210936000000004,
+    "right_length": 15.739999999999998,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/6f9f55afa4ff48dba2db29477504010c-f48d37325dbb.webp"
+  },
+  {
+   "trace": "01a4b47be87e4dc9a24f39076b503e8b",
+   "trace_id": "01a4b47be87e4dc9a24f39076b503e8b",
+   "record_file": "20261212T220959Z-01a4b47be87e4dc9a24f39076b503e8b.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "13-castle-neon-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "gemini-neon",
+     "name": "Neon",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Neon, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T22:09:59.613Z",
+   "elapsed_seconds": 197.41248242900474,
+   "cost": {
+    "amount": "0.641612",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 91,
+    "reference_length": 193.51098718360342,
+    "traced_length": 192.67592363007418,
+    "found_length": 193.51098718360342,
+    "right_length": 192.67592363007418,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 0.007198451968848633
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 16,
+    "matched": 15,
+    "reference_length": 16.210936000000004,
+    "traced_length": 16.2,
+    "found_length": 16.210936000000004,
+    "right_length": 16.2,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/01a4b47be87e4dc9a24f39076b503e8b-f48d37325dbb.webp"
+  },
+  {
+   "trace": "19161df5924a4abaa2924a7a2bd62494",
+   "trace_id": "19161df5924a4abaa2924a7a2bd62494",
+   "record_file": "20261214T074648Z-19161df5924a4abaa2924a7a2bd62494.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, before the prompt fixes",
+   "stage_uncertain": null,
+   "name": "castle-1",
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T07:46:48.253Z",
+   "elapsed_seconds": 98.54244024099899,
+   "cost": {
+    "amount": "0.380564",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 99,
+    "reference_length": 193.51098718360342,
+    "traced_length": 208.30435854297275,
+    "found_length": 193.2384789578932,
+    "right_length": 201.8284621061956,
+    "found": 0.9985917687172374,
+    "right": 0.9689113733285557,
+    "combined": 0.983527702035955,
+    "off": 0.09076679037688835
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 3,
+    "matched": 2,
+    "reference_length": 16.210936000000004,
+    "traced_length": 4.0,
+    "found_length": 4.039064000000003,
+    "right_length": 4.0,
+    "found": 0.2491567420906481,
+    "right": 1.0,
+    "combined": 0.39891990123456805,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/19161df5924a4abaa2924a7a2bd62494-f48d37325dbb.webp"
+  },
+  {
+   "trace": "f9b20ab940b347e1ad604d45be0e4c15",
+   "trace_id": "f9b20ab940b347e1ad604d45be0e4c15",
+   "record_file": "20261214T085349Z-f9b20ab940b347e1ad604d45be0e4c15.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": "castle-2",
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T08:53:49.135Z",
+   "elapsed_seconds": 105.3464208819787,
+   "cost": {
+    "amount": "0.419503",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 78,
+    "reference_length": 193.51098718360342,
+    "traced_length": 151.82556619193687,
+    "found_length": 93.65505475571925,
+    "right_length": 93.30603904910014,
+    "found": 0.48397797003050397,
+    "right": 0.6145607843882055,
+    "combined": 0.5415082166053299,
+    "off": 0.08671956723639081
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 2,
+    "matched": 0,
+    "reference_length": 16.210936000000004,
+    "traced_length": 3.0,
+    "found_length": 2.0,
+    "right_length": 2.0,
+    "found": 0.1233735053916689,
+    "right": 0.6666666666666666,
+    "combined": 0.20821473768899124,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 13.009766,
+       "y": 22.0
+      },
+      "b": {
+       "x": 11.990234,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 13.009766,
+       "y": 21.0
+      },
+      "b": {
+       "x": 11.990234,
+       "y": 21.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "south-gate",
+      "a": {
+       "x": 12.0,
+       "y": 21.5
+      },
+      "b": {
+       "x": 13.0,
+       "y": 21.5
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 11.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/f9b20ab940b347e1ad604d45be0e4c15-f48d37325dbb.webp"
+  },
+  {
+   "trace": "8b35946a789046e1bc2a597289b610e4",
+   "trace_id": "8b35946a789046e1bc2a597289b610e4",
+   "record_file": "20261214T091009Z-8b35946a789046e1bc2a597289b610e4.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": "castle-3",
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T09:10:09.285Z",
+   "elapsed_seconds": 114.74717868299922,
+   "cost": {
+    "amount": "0.455332",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 79,
+    "reference_length": 193.51098718360342,
+    "traced_length": 154.82116489104834,
+    "found_length": 96.49111689068994,
+    "right_length": 98.7463832588976,
+    "found": 0.49863378971416783,
+    "right": 0.6378093287722514,
+    "combined": 0.5596994298215866,
+    "off": 0.06563554243450835
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 3,
+    "matched": 1,
+    "reference_length": 16.210936000000004,
+    "traced_length": 3.8000000000000007,
+    "found_length": 3.0,
+    "right_length": 2.8000000000000007,
+    "found": 0.18506025808750334,
+    "right": 0.736842105263158,
+    "combined": 0.29582349626296034,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 13.009766,
+       "y": 22.0
+      },
+      "b": {
+       "x": 11.990234,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 13.009766,
+       "y": 21.0
+      },
+      "b": {
+       "x": 11.990234,
+       "y": 21.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "south-gate",
+      "a": {
+       "x": 12.0,
+       "y": 21.55
+      },
+      "b": {
+       "x": 13.0,
+       "y": 21.55
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/8b35946a789046e1bc2a597289b610e4-f48d37325dbb.webp"
+  },
+  {
+   "trace": "a0a45971ae8c418fa8f78fba99e76a10",
+   "trace_id": "a0a45971ae8c418fa8f78fba99e76a10",
+   "record_file": "20261214T092129Z-a0a45971ae8c418fa8f78fba99e76a10.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T09:21:29.069Z",
+   "elapsed_seconds": 156.17960789101198,
+   "cost": {
+    "amount": "0.542558",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 76,
+    "reference_length": 193.51098718360342,
+    "traced_length": 197.7416517721897,
+    "found_length": 192.94437565446427,
+    "right_length": 195.9924609749491,
+    "found": 0.9970719413022189,
+    "right": 0.9911541610906751,
+    "combined": 0.9941042443201592,
+    "off": 0.036682791214300486
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 12,
+    "matched": 11,
+    "reference_length": 16.210936000000004,
+    "traced_length": 12.95,
+    "found_length": 13.039064000000003,
+    "right_length": 12.95,
+    "found": 0.8043375163531582,
+    "right": 1.0,
+    "combined": 0.8915599316239317,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/a0a45971ae8c418fa8f78fba99e76a10-f48d37325dbb.webp"
+  },
+  {
+   "trace": "099531afeaa04b359202134350c719da",
+   "trace_id": "099531afeaa04b359202134350c719da",
+   "record_file": "20261214T093629Z-099531afeaa04b359202134350c719da.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-opus",
+     "name": "Opus",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Opus, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T09:36:29.884Z",
+   "elapsed_seconds": 203.19699522000155,
+   "cost": {
+    "amount": "1.254910",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 79,
+    "reference_length": 193.51098718360342,
+    "traced_length": 216.29641477415944,
+    "found_length": 192.3931991890614,
+    "right_length": 194.10265777533806,
+    "found": 0.9942236458466234,
+    "right": 0.8973919330933227,
+    "combined": 0.9433293840531619,
+    "off": 0.040084535679426034
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 4,
+    "matched": 3,
+    "reference_length": 16.210936000000004,
+    "traced_length": 4.849999999999998,
+    "found_length": 5.039064000000003,
+    "right_length": 4.849999999999998,
+    "found": 0.31084349478648254,
+    "right": 1.0,
+    "combined": 0.47426484705882366,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/099531afeaa04b359202134350c719da-f48d37325dbb.webp"
+  },
+  {
+   "trace": "20bd6e77eed84b1e9bdd35720b37287b",
+   "trace_id": "20bd6e77eed84b1e9bdd35720b37287b",
+   "record_file": "20261214T112930Z-20bd6e77eed84b1e9bdd35720b37287b.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T11:29:30.213Z",
+   "elapsed_seconds": 112.07846371998312,
+   "cost": {
+    "amount": "0.433209",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 84,
+    "reference_length": 193.51098718360342,
+    "traced_length": 205.3191613775664,
+    "found_length": 193.51098718360342,
+    "right_length": 200.07280584260948,
+    "found": 1.0,
+    "right": 0.9744478036060684,
+    "combined": 0.9870585607037756,
+    "off": 0.009799530750109565
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 4,
+    "matched": 2,
+    "reference_length": 16.210936000000004,
+    "traced_length": 4.699999999999999,
+    "found_length": 5.039064000000003,
+    "right_length": 4.699999999999999,
+    "found": 0.31084349478648254,
+    "right": 1.0,
+    "combined": 0.47426484705882366,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/20bd6e77eed84b1e9bdd35720b37287b-f48d37325dbb.webp"
+  },
+  {
+   "trace": "1b4dda2836b44013a83cad64595899c4",
+   "trace_id": "1b4dda2836b44013a83cad64595899c4",
+   "record_file": "20261214T113859Z-1b4dda2836b44013a83cad64595899c4.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, tiles",
+   "stage_uncertain": null,
+   "name": "castle-seg-1",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T11:38:59.424Z",
+   "elapsed_seconds": 339.13167933700606,
+   "cost": {
+    "amount": "1.213854",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 118,
+    "reference_length": 193.51098718360342,
+    "traced_length": 201.0131232701934,
+    "found_length": 192.03887276635015,
+    "right_length": 194.6607962327012,
+    "found": 0.9923926055120761,
+    "right": 0.9683984461603848,
+    "combined": 0.980248717821551,
+    "off": 0.07046404646630418
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 11,
+    "matched": 9,
+    "reference_length": 16.210936000000004,
+    "traced_length": 11.109440379318936,
+    "found_length": 10.039064000000003,
+    "right_length": 9.966316317456066,
+    "found": 0.6192772582656548,
+    "right": 0.897103362290788,
+    "combined": 0.732739132971082,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "twr-west-walk",
+      "a": {
+       "x": 19.25,
+       "y": 2.98
+      },
+      "b": {
+       "x": 19.27,
+       "y": 4.1
+      }
+     },
+     {
+      "id": "p-sw-tower",
+      "a": {
+       "x": 5.866,
+       "y": 22.211054495332366
+      },
+      "b": {
+       "x": 5.866,
+       "y": 22.234
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/1b4dda2836b44013a83cad64595899c4-f48d37325dbb.webp"
+  },
+  {
+   "trace": "365356368001458cabc9f6bf29403dd2",
+   "trace_id": "365356368001458cabc9f6bf29403dd2",
+   "record_file": "20261214T151038Z-365356368001458cabc9f6bf29403dd2.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, final prompts",
+   "stage_uncertain": null,
+   "name": "castle-seg-opus",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-opus",
+     "name": "Opus",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Opus, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T15:10:38.224Z",
+   "elapsed_seconds": 363.11494172597304,
+   "cost": {
+    "amount": "2.458811",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 113,
+    "reference_length": 193.51098718360342,
+    "traced_length": 216.6063347925969,
+    "found_length": 193.51098718360342,
+    "right_length": 196.4344627925969,
+    "found": 1.0,
+    "right": 0.9068731206808203,
+    "combined": 0.9511625192524974,
+    "off": 0.017223226232174378
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 5,
+    "matched": 3,
+    "reference_length": 16.210936000000004,
+    "traced_length": 5.699999999999999,
+    "found_length": 5.039064000000003,
+    "right_length": 4.699999999999999,
+    "found": 0.31084349478648254,
+    "right": 0.8245614035087719,
+    "combined": 0.45148571882602906,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 19.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 19.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 22.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 3.0,
+       "y": 6.0
+      },
+      "b": {
+       "x": 4.0,
+       "y": 6.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 19.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 19.0,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 6.0,
+       "y": 21.0
+      },
+      "b": {
+       "x": 6.0,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "t25-tent-flap",
+      "a": {
+       "x": 17.5,
+       "y": 18.0
+      },
+      "b": {
+       "x": 18.5,
+       "y": 18.0
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/365356368001458cabc9f6bf29403dd2-f48d37325dbb.webp"
+  },
+  {
+   "trace": "8ee54db9df0d48cd8d6b38393cf5d4ce",
+   "trace_id": "8ee54db9df0d48cd8d6b38393cf5d4ce",
+   "record_file": "20261214T151726Z-8ee54db9df0d48cd8d6b38393cf5d4ce.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, final prompts",
+   "stage_uncertain": null,
+   "name": "castle-seg-sol",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "openai-sol",
+     "name": "Sol",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sol, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T15:17:26.892Z",
+   "elapsed_seconds": 454.53217692498583,
+   "cost": {
+    "amount": "1.017666",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 134,
+    "reference_length": 193.51098718360342,
+    "traced_length": 196.64073131098544,
+    "found_length": 193.51098718360342,
+    "right_length": 195.46885931098544,
+    "found": 1.0,
+    "right": 0.9940405429120038,
+    "combined": 0.9970113661383769,
+    "off": 0.004711116826069161
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 12,
+    "matched": 10,
+    "reference_length": 16.210936000000004,
+    "traced_length": 12.66,
+    "found_length": 13.039064000000003,
+    "right_length": 12.66,
+    "found": 0.8043375163531582,
+    "right": 1.0,
+    "combined": 0.8915599316239317,
+    "missing": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 17.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 17.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 15.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 9.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 9.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.896484,
+       "y": 22.0
+      },
+      "b": {
+       "x": 7.103516,
+       "y": 22.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/8ee54db9df0d48cd8d6b38393cf5d4ce-f48d37325dbb.webp"
+  },
+  {
+   "trace": "cdde923c3b964daf92ba15bfa134fb58",
+   "trace_id": "cdde923c3b964daf92ba15bfa134fb58",
+   "record_file": "20261214T152754Z-cdde923c3b964daf92ba15bfa134fb58.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "castle",
+   "stage": "team, final prompts",
+   "stage_uncertain": null,
+   "name": "castle-seg-neon",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "gemini-neon",
+     "name": "Neon",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Neon, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T15:27:54.423Z",
+   "elapsed_seconds": 951.3986562959617,
+   "cost": {
+    "amount": "2.816712",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 107,
+    "reference_length": 193.51098718360342,
+    "traced_length": 193.06470470092955,
+    "found_length": 193.51098718360342,
+    "right_length": 193.06470470092955,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 0.004202437027172898
+   },
+   "portals": {
+    "reference": 17,
+    "traced": 16,
+    "matched": 15,
+    "reference_length": 16.210936000000004,
+    "traced_length": 16.120000000000005,
+    "found_length": 16.210936000000004,
+    "right_length": 16.120000000000005,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/cdde923c3b964daf92ba15bfa134fb58-f48d37325dbb.webp"
+  },
+  {
+   "trace": "3a055bc096fc4ebb99c0d63b27fd9ca5",
+   "trace_id": "3a055bc096fc4ebb99c0d63b27fd9ca5",
+   "record_file": "20261214T135435Z-3a055bc096fc4ebb99c0d63b27fd9ca5.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "mine",
+   "stage": "team, final prompts",
+   "stage_uncertain": "The README names it among the traces change 18 was set from, but its record ran with changes 18 and 20 (limits 3.40 USD and 1,020 s, max_brief_chars 3000, a brief of 2,749 characters). Changes 17 and 19 are prompts, which a record does not hold; its brief does name where passages join, as change 17 asks.",
+   "name": "mine-seg-1",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T13:54:35.145Z",
+   "elapsed_seconds": 327.3263571529533,
+   "cost": {
+    "amount": "1.387026",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 288,
+    "reference_length": 188.4740031318445,
+    "traced_length": 174.637851692945,
+    "found_length": 178.70895517685486,
+    "right_length": 172.9147997156013,
+    "found": 0.9481888865693661,
+    "right": 0.9901335709261173,
+    "combined": 0.9687073939023102,
+    "off": 0.08175525112599422
+   },
+   "portals": {
+    "reference": 4,
+    "traced": 3,
+    "matched": 1,
+    "reference_length": 4.992187145396134,
+    "traced_length": 3.979534258429811,
+    "found_length": 3.9921871453961337,
+    "right_length": 3.9208155939639813,
+    "found": 0.7996869967260314,
+    "right": 0.985244840061008,
+    "combined": 0.8828208124814904,
+    "missing": [
+     {
+      "a": {
+       "x": 0.099424,
+       "y": 3.052598
+      },
+      "b": {
+       "x": 0.099424,
+       "y": 4.052598
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "gate-top",
+      "a": {
+       "x": 9.7,
+       "y": 4.95
+      },
+      "b": {
+       "x": 9.758705378196971,
+       "y": 4.951249050599936
+      }
+     }
+    ],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "brazier-a",
+      "position": {
+       "x": 14.46,
+       "y": 8.6
+      }
+     },
+     {
+      "id": "brazier-se",
+      "position": {
+       "x": 13.9,
+       "y": 23.1
+      }
+     }
+    ]
+   },
+   "picture": "pictures/3a055bc096fc4ebb99c0d63b27fd9ca5-e34b119f5d0a.webp"
+  },
+  {
+   "trace": "2e57ad68c01147cfb5c6b79c567c1ae5",
+   "trace_id": "2e57ad68c01147cfb5c6b79c567c1ae5",
+   "record_file": "20261212T143925Z-2e57ad68c01147cfb5c6b79c567c1ae5.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "01-sample-sonnet",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "low"
+    }
+   ],
+   "model_group": "Sonnet, low",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T14:39:25.411Z",
+   "elapsed_seconds": 19.61342920899915,
+   "cost": {
+    "amount": "0.069561",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 16,
+    "reference_length": 87.83249463500813,
+    "traced_length": 105.24264068711929,
+    "found_length": 84.58249463500813,
+    "right_length": 95.33249463500813,
+    "found": 0.9629977491416415,
+    "right": 0.9058352585282092,
+    "combined": 0.9335422817081434,
+    "off": 0.001108385374592701
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 0,
+    "matched": 0,
+    "reference_length": 21.410146052111152,
+    "traced_length": 0.0,
+    "found_length": 0.0,
+    "right_length": 0.0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      }
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.0,
+       "y": 8.4
+      }
+     },
+     {
+      "id": "l4",
+      "position": {
+       "x": 16.0,
+       "y": 11.8
+      }
+     }
+    ]
+   },
+   "picture": "pictures/2e57ad68c01147cfb5c6b79c567c1ae5-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "ac70d4fb1a124f349c7574091b786e53",
+   "trace_id": "ac70d4fb1a124f349c7574091b786e53",
+   "record_file": "20261212T151514Z-ac70d4fb1a124f349c7574091b786e53.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "02-sample-sonnet-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sonnet, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T15:15:14.904Z",
+   "elapsed_seconds": 24.18748697900446,
+   "cost": {
+    "amount": "0.078118",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 20,
+    "reference_length": 87.83249463500813,
+    "traced_length": 108.14264068711928,
+    "found_length": 86.93249463500813,
+    "right_length": 98.18249463500814,
+    "found": 0.9897532228392237,
+    "right": 0.9078980688022215,
+    "combined": 0.9470602355285541,
+    "off": 0.0007189486539230166
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 0,
+    "matched": 0,
+    "reference_length": 21.410146052111152,
+    "traced_length": 0.0,
+    "found_length": 0.0,
+    "right_length": 0.0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      }
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l1",
+      "position": {
+       "x": 16.0,
+       "y": 8.4
+      }
+     },
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.0,
+       "y": 11.7
+      }
+     }
+    ]
+   },
+   "picture": "pictures/ac70d4fb1a124f349c7574091b786e53-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "e3b3e892b27c4001b15f56196085e544",
+   "trace_id": "e3b3e892b27c4001b15f56196085e544",
+   "record_file": "20261212T152323Z-e3b3e892b27c4001b15f56196085e544.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "03-sample-sonnet-look-first",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sonnet, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T15:23:23.485Z",
+   "elapsed_seconds": 34.52013332799834,
+   "cost": {
+    "amount": "0.113338",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 19,
+    "reference_length": 87.83249463500813,
+    "traced_length": 107.94264068711928,
+    "found_length": 87.08249463500813,
+    "right_length": 98.33249463500813,
+    "found": 0.9914610190326865,
+    "right": 0.9109698818656201,
+    "combined": 0.9495126755522074,
+    "off": 0.00035885513076980817
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 0,
+    "matched": 0,
+    "reference_length": 21.410146052111152,
+    "traced_length": 0.0,
+    "found_length": 0.0,
+    "right_length": 0.0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      }
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l2",
+      "position": {
+       "x": 16.0,
+       "y": 8.4
+      }
+     },
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.0,
+       "y": 11.7
+      }
+     }
+    ]
+   },
+   "picture": "pictures/e3b3e892b27c4001b15f56196085e544-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "2a133c44d7bc492c81bc2645d296dfc8",
+   "trace_id": "2a133c44d7bc492c81bc2645d296dfc8",
+   "record_file": "20261212T152538Z-2a133c44d7bc492c81bc2645d296dfc8.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "04-sample-sonnet-limits",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sonnet, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T15:25:38.598Z",
+   "elapsed_seconds": 27.15197037400503,
+   "cost": {
+    "amount": "0.096594",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 18,
+    "reference_length": 87.83249463500813,
+    "traced_length": 108.24264068711929,
+    "found_length": 87.08249463500813,
+    "right_length": 98.33249463500813,
+    "found": 0.9914610190326865,
+    "right": 0.9084450823704779,
+    "combined": 0.9481393700847313,
+    "off": 0.000358855130769831
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 0,
+    "matched": 0,
+    "reference_length": 21.410146052111152,
+    "traced_length": 0.0,
+    "found_length": 0.0,
+    "right_length": 0.0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      }
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 0,
+    "matched": 0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "position": {
+       "x": 17.479687,
+       "y": 12.373945
+      }
+     },
+     {
+      "position": {
+       "x": 11.604688,
+       "y": 8.988516
+      }
+     },
+     {
+      "position": {
+       "x": 9.469296,
+       "y": 19.603125
+      }
+     },
+     {
+      "position": {
+       "x": 17.510937,
+       "y": 19.603125
+      }
+     },
+     {
+      "position": {
+       "x": 19.948437,
+       "y": 9.040625
+      }
+     },
+     {
+      "position": {
+       "x": 13.948438,
+       "y": 12.967695
+      }
+     }
+    ],
+    "extra": []
+   },
+   "picture": "pictures/2a133c44d7bc492c81bc2645d296dfc8-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "34ebcc15e01f4932a39aec3c62329768",
+   "trace_id": "34ebcc15e01f4932a39aec3c62329768",
+   "record_file": "20261212T152801Z-34ebcc15e01f4932a39aec3c62329768.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "05-sample-sonnet-no-hurry",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sonnet, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T15:28:01.757Z",
+   "elapsed_seconds": 49.51698741300788,
+   "cost": {
+    "amount": "0.135777",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 18,
+    "reference_length": 87.83249463500813,
+    "traced_length": 107.24264068711929,
+    "found_length": 87.08249463500813,
+    "right_length": 97.83249463500813,
+    "found": 0.9914610190326865,
+    "right": 0.9122536894669977,
+    "combined": 0.9502095755598639,
+    "off": 0.0003588551307698094
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 0,
+    "matched": 0,
+    "reference_length": 21.410146052111152,
+    "traced_length": 0.0,
+    "found_length": 0.0,
+    "right_length": 0.0,
+    "found": 0.0,
+    "right": null,
+    "combined": 0.0,
+    "missing": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      }
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      }
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 12.0,
+       "y": 4.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 5.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 7.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.0,
+       "y": 10.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 11.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 11.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 10.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 8.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 7.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 5.0
+      },
+      "b": {
+       "x": 11.0,
+       "y": 4.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 18.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 15.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 12.992188,
+       "y": 20.0
+      },
+      "b": {
+       "x": 10.007812,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 7.880859,
+       "y": 20.0
+      },
+      "b": {
+       "x": 7.119141,
+       "y": 20.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 18.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 18.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 5.0,
+       "y": 16.880859
+      },
+      "b": {
+       "x": 5.0,
+       "y": 16.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 6.230692,
+       "y": 13.769308
+      },
+      "b": {
+       "x": 6.769308,
+       "y": 13.230692
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.880859,
+       "y": 8.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 9.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 9.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 13.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 13.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l2",
+      "position": {
+       "x": 16.0,
+       "y": 8.4
+      }
+     },
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.0,
+       "y": 11.8
+      }
+     }
+    ]
+   },
+   "picture": "pictures/34ebcc15e01f4932a39aec3c62329768-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "d83bac5cba62468aa0ae22c23152223d",
+   "trace_id": "d83bac5cba62468aa0ae22c23152223d",
+   "record_file": "20261212T160931Z-d83bac5cba62468aa0ae22c23152223d.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "06-sample-opus-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-opus",
+     "name": "Opus",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Opus, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T16:09:31.676Z",
+   "elapsed_seconds": 167.06326958700083,
+   "cost": {
+    "amount": "0.636714",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 43,
+    "reference_length": 87.83249463500813,
+    "traced_length": 87.19411254969543,
+    "found_length": 87.83249463500813,
+    "right_length": 87.19411254969543,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 8.022668089113231e-05
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 23,
+    "matched": 23,
+    "reference_length": 21.410146052111152,
+    "traced_length": 22.04852813742385,
+    "found_length": 21.410146052111152,
+    "right_length": 22.04852813742385,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/d83bac5cba62468aa0ae22c23152223d-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "e93220e13b83459da22e52eecd86f201",
+   "trace_id": "e93220e13b83459da22e52eecd86f201",
+   "record_file": "20261212T161230Z-e93220e13b83459da22e52eecd86f201.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "07-sample-sonnet-high",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T16:12:30.853Z",
+   "elapsed_seconds": 143.3055181749951,
+   "cost": {
+    "amount": "0.326182",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 41,
+    "reference_length": 87.83249463500813,
+    "traced_length": 88.39411254969544,
+    "found_length": 87.83249463500813,
+    "right_length": 88.39411254969544,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 8.022668089113251e-05
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 23,
+    "matched": 23,
+    "reference_length": 21.410146052111152,
+    "traced_length": 20.848528137423855,
+    "found_length": 21.410146052111152,
+    "right_length": 20.848528137423855,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l2",
+      "position": {
+       "x": 16.05,
+       "y": 8.4
+      }
+     },
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.05,
+       "y": 11.75
+      }
+     }
+    ]
+   },
+   "picture": "pictures/e93220e13b83459da22e52eecd86f201-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "62fdc85f0b1e43d2979535322b4c0678",
+   "trace_id": "62fdc85f0b1e43d2979535322b4c0678",
+   "record_file": "20261212T215827Z-62fdc85f0b1e43d2979535322b4c0678.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "10-sample-sol-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "openai-sol",
+     "name": "Sol",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Sol, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T21:58:27.622Z",
+   "elapsed_seconds": 185.7581996689987,
+   "cost": {
+    "amount": "0.379189",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 52,
+    "reference_length": 87.83249463500813,
+    "traced_length": 89.43896536343782,
+    "found_length": 87.83249463500813,
+    "right_length": 89.43896536343782,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 1.7434168640872402e-17
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 23,
+    "matched": 23,
+    "reference_length": 21.410146052111152,
+    "traced_length": 19.803675323681464,
+    "found_length": 21.410146052111152,
+    "right_length": 19.803675323681464,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 4,
+    "matched": 4,
+    "found": 0.6666666666666666,
+    "right": 1.0,
+    "combined": 0.8,
+    "missing": [
+     {
+      "position": {
+       "x": 19.948437,
+       "y": 9.040625
+      }
+     },
+     {
+      "position": {
+       "x": 13.948438,
+       "y": 12.967695
+      }
+     }
+    ],
+    "extra": []
+   },
+   "picture": "pictures/62fdc85f0b1e43d2979535322b4c0678-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "2f5266d06ed14a83b7fcdf35ee13f56c",
+   "trace_id": "2f5266d06ed14a83b7fcdf35ee13f56c",
+   "record_file": "20261212T220629Z-2f5266d06ed14a83b7fcdf35ee13f56c.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "single-pass baseline",
+   "stage_uncertain": null,
+   "name": "12-sample-neon-medium",
+   "traced_by": "single agent",
+   "way": "single agent",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "gemini-neon",
+     "name": "Neon",
+     "effort": "medium"
+    }
+   ],
+   "model_group": "Neon, medium",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-12T22:06:29.668Z",
+   "elapsed_seconds": 197.96739376299956,
+   "cost": {
+    "amount": "0.558855",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 42,
+    "reference_length": 87.83249463500813,
+    "traced_length": 84.25269119345812,
+    "found_length": 87.83249463500813,
+    "right_length": 84.25269119345812,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 0.0024110934766257584
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 23,
+    "matched": 8,
+    "reference_length": 21.410146052111152,
+    "traced_length": 24.989949493661165,
+    "found_length": 21.410146052111152,
+    "right_length": 24.989949493661165,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": [],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/2f5266d06ed14a83b7fcdf35ee13f56c-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "edcdf6477717439e845c804ef8d84a5b",
+   "trace_id": "edcdf6477717439e845c804ef8d84a5b",
+   "record_file": "20261214T073606Z-edcdf6477717439e845c804ef8d84a5b.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "team, before the prompt fixes",
+   "stage_uncertain": null,
+   "name": "tavern-1",
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": null,
+   "models": [
+    {
+     "roles": [],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T07:36:06.158Z",
+   "elapsed_seconds": 135.30714967500535,
+   "cost": {
+    "amount": "0.462058",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 40,
+    "reference_length": 87.83249463500813,
+    "traced_length": 92.42801358735126,
+    "found_length": 85.33249463500813,
+    "right_length": 89.01629558735125,
+    "found": 0.971536730108955,
+    "right": 0.9630878359538076,
+    "combined": 0.9672938340222823,
+    "off": 0.006531466554921404
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 23,
+    "matched": 20,
+    "reference_length": 21.410146052111152,
+    "traced_length": 17.885917334673344,
+    "found_length": 19.64842805211115,
+    "right_length": 17.185917334673345,
+    "found": 0.9177157411391742,
+    "right": 0.9608630641134077,
+    "combined": 0.9387938973340356,
+    "missing": [
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "p-w12-gap",
+      "a": {
+       "x": 19.3,
+       "y": 12.0
+      },
+      "b": {
+       "x": 20.0,
+       "y": 12.0
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 21.0,
+       "y": 16.119141
+      },
+      "b": {
+       "x": 21.0,
+       "y": 16.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "lamp-e1",
+      "position": {
+       "x": 16.0,
+       "y": 8.35
+      }
+     },
+     {
+      "id": "lamp-e2",
+      "position": {
+       "x": 16.0,
+       "y": 11.75
+      }
+     }
+    ]
+   },
+   "picture": "pictures/edcdf6477717439e845c804ef8d84a5b-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "13b9d9cf1a4c401c8ec7dd1b93c2b92d",
+   "trace_id": "13b9d9cf1a4c401c8ec7dd1b93c2b92d",
+   "record_file": "20261214T090010Z-13b9d9cf1a4c401c8ec7dd1b93c2b92d.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": "Tavern at 09:00, between castle-2 (changes 1 to 10) and castle-3 (1 to 15). Its brief gives no solid-or-walkable reading of the walls, which change 13 asks for, and says 'Trace each as one wall along its middle' as castle-2's did: it may have run with changes 1 to 10 only.",
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T09:00:10.614Z",
+   "elapsed_seconds": 177.75272799600498,
+   "cost": {
+    "amount": "0.512306",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 36,
+    "reference_length": 87.83249463500813,
+    "traced_length": 93.07695526217005,
+    "found_length": 87.83249463500813,
+    "right_length": 91.76836526217005,
+    "found": 1.0,
+    "right": 0.9859407734566081,
+    "combined": 0.9929206214347867,
+    "off": 0.006106467208462656
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 18,
+    "matched": 17,
+    "reference_length": 21.410146052111152,
+    "traced_length": 16.265685424949233,
+    "found_length": 17.601556052111153,
+    "right_length": 16.265685424949233,
+    "found": 0.8221128435681805,
+    "right": 1.0,
+    "combined": 0.9023731394794029,
+    "missing": [
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      }
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      }
+     }
+    ],
+    "extra": [],
+    "blocked": [
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 4.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 4.880859
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 15.0,
+       "y": 6.119141
+      },
+      "b": {
+       "x": 15.0,
+       "y": 6.880859
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "lamp-alcove-n",
+      "position": {
+       "x": 16.4,
+       "y": 8.6
+      }
+     },
+     {
+      "id": "lamp-alcove-s",
+      "position": {
+       "x": 16.4,
+       "y": 11.8
+      }
+     }
+    ]
+   },
+   "picture": "pictures/13b9d9cf1a4c401c8ec7dd1b93c2b92d-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "46d5471f31624c90a6fcf451fb5b52cd",
+   "trace_id": "46d5471f31624c90a6fcf451fb5b52cd",
+   "record_file": "20261214T092750Z-46d5471f31624c90a6fcf451fb5b52cd.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T09:27:50.107Z",
+   "elapsed_seconds": 150.38801438300288,
+   "cost": {
+    "amount": "0.533514",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 42,
+    "reference_length": 87.83249463500813,
+    "traced_length": 90.81393002625323,
+    "found_length": 87.83249463500813,
+    "right_length": 90.65887900053156,
+    "found": 1.0,
+    "right": 0.9982926515163825,
+    "combined": 0.9991455963758252,
+    "off": 0.042663874255778715
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 25,
+    "matched": 23,
+    "reference_length": 21.410146052111152,
+    "traced_length": 20.69350387102907,
+    "found_length": 21.410146052111152,
+    "right_length": 18.893503871029065,
+    "found": 1.0,
+    "right": 0.9130161807677236,
+    "combined": 0.9545305365909824,
+    "missing": [],
+    "extra": [
+     {
+      "id": "p-e-door",
+      "a": {
+       "x": 19.4,
+       "y": 12.05
+      },
+      "b": {
+       "x": 20.1,
+       "y": 12.05
+      }
+     },
+     {
+      "id": "p-alcove",
+      "a": {
+       "x": 17.05,
+       "y": 9.1
+      },
+      "b": {
+       "x": 17.05,
+       "y": 10.2
+      }
+     }
+    ],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 6,
+    "matched": 6,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": [],
+    "extra": []
+   },
+   "picture": "pictures/46d5471f31624c90a6fcf451fb5b52cd-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "ff4cb88a3b92456b932889a38f9ac3cd",
+   "trace_id": "ff4cb88a3b92456b932889a38f9ac3cd",
+   "record_file": "20261214T111813Z-ff4cb88a3b92456b932889a38f9ac3cd.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "team, after the wall and brief fixes",
+   "stage_uncertain": null,
+   "name": null,
+   "traced_by": "team",
+   "way": "team, unsegmented",
+   "segmented": false,
+   "tiles": 1,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T11:18:13.108Z",
+   "elapsed_seconds": 138.63631387799978,
+   "cost": {
+    "amount": "0.467476",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 42,
+    "reference_length": 87.83249463500813,
+    "traced_length": 92.97695526217005,
+    "found_length": 87.83249463500813,
+    "right_length": 91.41094226217005,
+    "found": 1.0,
+    "right": 0.9831569769564484,
+    "combined": 0.9915069642800539,
+    "off": 0.017634312227451765
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 20,
+    "matched": 17,
+    "reference_length": 21.410146052111152,
+    "traced_length": 17.615685424949234,
+    "found_length": 18.094133052111154,
+    "right_length": 17.115685424949234,
+    "found": 0.8451195525743262,
+    "right": 0.9716162052206129,
+    "combined": 0.9039639904777972,
+    "missing": [
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      }
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      }
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      }
+     },
+     {
+      "a": {
+       "x": 18.119141,
+       "y": 8.0
+      },
+      "b": {
+       "x": 18.15,
+       "y": 8.0
+      }
+     }
+    ],
+    "extra": [
+     {
+      "id": "p-h",
+      "a": {
+       "x": 19.5,
+       "y": 12.0
+      },
+      "b": {
+       "x": 20.0,
+       "y": 12.0
+      }
+     }
+    ],
+    "blocked": [
+     {
+      "a": {
+       "x": 8.0,
+       "y": 10.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 10.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 7.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 7.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 8.0,
+       "y": 4.880859
+      },
+      "b": {
+       "x": 8.0,
+       "y": 4.119141
+      },
+      "covered": 1.0
+     },
+     {
+      "a": {
+       "x": 11.0,
+       "y": 3.0
+      },
+      "b": {
+       "x": 12.0,
+       "y": 3.0
+      },
+      "covered": 1.0
+     }
+    ]
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "l2",
+      "position": {
+       "x": 16.0,
+       "y": 8.6
+      }
+     },
+     {
+      "id": "l3",
+      "position": {
+       "x": 16.0,
+       "y": 11.9
+      }
+     }
+    ]
+   },
+   "picture": "pictures/ff4cb88a3b92456b932889a38f9ac3cd-ad1898b4c31b.webp"
+  },
+  {
+   "trace": "debcf30090ab4037a015fb3a6b7ce05a",
+   "trace_id": "debcf30090ab4037a015fb3a6b7ce05a",
+   "record_file": "20261214T113250Z-debcf30090ab4037a015fb3a6b7ce05a.jsonl",
+   "export_file": null,
+   "scored_from": "record",
+   "record_reason": null,
+   "export_agrees": null,
+   "map": "tavern",
+   "stage": "team, tiles",
+   "stage_uncertain": null,
+   "name": "tavern-seg-1",
+   "traced_by": "team",
+   "way": "team, segmented",
+   "segmented": true,
+   "tiles": 4,
+   "models": [
+    {
+     "roles": [
+      "orchestrator",
+      "walls",
+      "portals",
+      "lights",
+      "reviewer"
+     ],
+     "id": "claude-sonnet",
+     "name": "Sonnet",
+     "effort": "high"
+    }
+   ],
+   "model_group": "Sonnet, high",
+   "ending": "completed",
+   "failed_tiles": [],
+   "grid_unconfirmed": null,
+   "started_at": "2026-12-14T11:32:50.959Z",
+   "elapsed_seconds": 245.89760232699336,
+   "cost": {
+    "amount": "0.995800",
+    "currency": "USD"
+   },
+   "walls": {
+    "pieces": 50,
+    "reference_length": 87.83249463500813,
+    "traced_length": 88.98480999065009,
+    "found_length": 87.83249463500813,
+    "right_length": 88.98480999065009,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "off": 0.022828605726045528
+   },
+   "portals": {
+    "reference": 23,
+    "traced": 25,
+    "matched": 19,
+    "reference_length": 21.410146052111152,
+    "traced_length": 21.514025493348296,
+    "found_length": 21.410146052111152,
+    "right_length": 20.613803298554146,
+    "found": 1.0,
+    "right": 0.9581564967898508,
+    "combined": 0.9786311751493069,
+    "missing": [],
+    "extra": [
+     {
+      "id": "door-s",
+      "a": {
+       "x": 19.1,
+       "y": 12.07
+      },
+      "b": {
+       "x": 20.0,
+       "y": 12.05
+      }
+     }
+    ],
+    "blocked": []
+   },
+   "lights": {
+    "reference": 6,
+    "traced": 8,
+    "matched": 6,
+    "found": 1.0,
+    "right": 0.75,
+    "combined": 0.8571428571428571,
+    "missing": [],
+    "extra": [
+     {
+      "id": "lamp-2",
+      "position": {
+       "x": 16.0,
+       "y": 8.3
+      }
+     },
+     {
+      "id": "lamp-3",
+      "position": {
+       "x": 16.0,
+       "y": 11.7
+      }
+     }
+    ]
+   },
+   "picture": "pictures/debcf30090ab4037a015fb3a6b7ce05a-ad1898b4c31b.webp"
+  }
+ ],
+ "not_scored": [],
+ "skipped": []
+}

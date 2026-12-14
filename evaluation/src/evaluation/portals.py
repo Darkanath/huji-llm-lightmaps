@@ -1,6 +1,6 @@
-"""Portals: found and right by length, as walls are; matched one to one for the lists of
-missing and extra portals and for the picture; and the missing ones that are blocked
-(research R6, R7; data-model.md section 5, "Portals"; the owner's decision of T031).
+"""Portals: found and right, missing and extra by length, as walls are; the count matched one
+to one; and the reference portals that are blocked (research R3, R6, R7; data-model.md
+section 5, "Portals"; the owner's decisions of T031 and after it).
 
 A portal is the line between its two bounds. Doors and windows are one kind (spec FR-004).
 """
@@ -21,7 +21,7 @@ from evaluation.geometry import (
 )
 from evaluation.items import Portal
 from evaluation.matching import assign
-from evaluation.walls import by_length, unite
+from evaluation.walls import Part, by_length, parts, stretches, unite
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +51,17 @@ class PortalScore:
     right: float | None
     """`right_length / traced_length`; None is "nothing placed": no traced length."""
     missing: tuple[Piece, ...]
-    """The reference portals not matched, in the reference's order."""
+    """The stretches of reference portals with no traced portal within the portal distance,
+    in the reference's order."""
     extra: tuple[Portal, ...]
-    """The traced portals not matched, in the trace's order, each with its id if it has one."""
+    """The stretches of traced portals with no reference portal within the portal distance,
+    in the trace's order, each with its portal's id if it has one."""
     blocked: tuple[Blocked, ...]
-    """Those of `missing` that are blocked."""
+    """The reference portals that are blocked; each is wholly missing."""
+    reference_parts: tuple[Part, ...]
+    traced_parts: tuple[Part, ...]
+    """Both sides made non-overlapping, with what of each is within the portal distance of
+    the other: for the picture."""
 
 
 def pair_distance(reference: Piece, traced: Piece, scoring: Scoring) -> float | None:
@@ -122,6 +128,26 @@ def _blocked(
     return Blocked(portal, covered) if covered >= scoring.blocked_share else None
 
 
+def _beyond(
+    pieces: Sequence[Piece], others: Sequence[Piece], scoring: Scoring
+) -> list[tuple[Piece, ...]]:
+    """For each piece, its stretches with nothing of `others` within the portal distance;
+    a stretch no longer than the overlap tolerance is no stretch."""
+    with_length = [piece for piece in pieces if length(piece) > 0]
+    found, _ = parts(with_length, others, scoring.portal_distance_cells)
+    by_piece = iter(found)
+    return [
+        tuple(
+            stretch
+            for stretch, _, _ in stretches([next(by_piece)], within=False)
+            if length(stretch) > scoring.overlap_tolerance_cells
+        )
+        if length(piece) > 0
+        else ()
+        for piece in pieces
+    ]
+
+
 def score_portals(
     reference: Sequence[Portal],
     traced: Sequence[Portal],
@@ -130,13 +156,22 @@ def score_portals(
 ) -> PortalScore:
     """The portals of a trace against its reference's; `traced_walls` are for blocked."""
     pairs = assign([[pair_distance(r.piece, t.piece, scoring) for t in traced] for r in reference])
-    matched_reference = {i for i, _ in pairs}
-    matched_traced = {j for _, j in pairs}
-    missing = tuple(r.piece for i, r in enumerate(reference) if i not in matched_reference)
-    blocked = (_blocked(portal, traced, traced_walls, scoring) for portal in missing)
+    reference_pieces = [r.piece for r in reference]
+    traced_pieces = [t.piece for t in traced]
+    missing = tuple(
+        stretch for found in _beyond(reference_pieces, traced_pieces, scoring) for stretch in found
+    )
+    extra = tuple(
+        Portal(stretch, portal.id)
+        for portal, found in zip(
+            traced, _beyond(traced_pieces, reference_pieces, scoring), strict=True
+        )
+        for stretch in found
+    )
+    blocked = (_blocked(r.piece, traced, traced_walls, scoring) for r in reference)
     lengths = by_length(
-        [r.piece for r in reference],
-        [t.piece for t in traced],
+        reference_pieces,
+        traced_pieces,
         scoring.portal_distance_cells,
         scoring.overlap_tolerance_cells,
     )
@@ -151,6 +186,8 @@ def score_portals(
         found=lengths.found,
         right=lengths.right,
         missing=missing,
-        extra=tuple(t for j, t in enumerate(traced) if j not in matched_traced),
+        extra=extra,
         blocked=tuple(b for b in blocked if b is not None),
+        reference_parts=lengths.reference_parts,
+        traced_parts=lengths.traced_parts,
     )

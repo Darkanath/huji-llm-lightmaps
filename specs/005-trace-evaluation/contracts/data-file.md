@@ -1,9 +1,12 @@
-# The data file of a run, `data_version` 1.1.0
+# The data file of a run, `data_version` 1.2.0
 
-1.1.0 adds the four lengths of `portals`, whose found and right are by length (spec
-FR-016, the owner's decision of T031). A file of 1.0.0 has none of them, its portals'
-found and right being by count; it is still read. A file of 1.1.0 without them is not a
-data file.
+In 1.2.0 the `missing` and `extra` of `portals` are stretches of portal length: of a
+reference portal with no traced portal within the portal distance, of a traced portal with
+no reference portal within it (spec FR-016, the owner's decisions of T031 and after it).
+The shape is 1.1.0's. In 1.1.0 they were whole portals left over by the one-to-one
+matching. 1.1.0 added the four lengths of `portals`, whose found and right are by length;
+a file of 1.0.0 has none of them, its portals' found and right being by count. Both older
+versions are still read. A file of 1.1.0 or later without the lengths is not a data file.
 
 `<results_dir>/<date>-<label>.json`. UTF-8 JSON, keys in the order below, one space of
 indentation, a line feed at the end. Every number is unrounded. A value that is not known
@@ -16,7 +19,7 @@ file the suite writes.
 
 ```jsonc
 {
-  "data_version": "1.1.0",
+  "data_version": "1.2.0",
   "settings": {
     "wall_distance_cells": 0.25,
     "portal_distance_cells": 0.25,
@@ -82,11 +85,13 @@ file the suite writes.
       },
       "portals": {
         "reference": 17, "traced": 12, "matched": 12,
-        "reference_length": 16.2, "traced_length": 12.0,  // 1.1.0; absent in 1.0.0
+        "reference_length": 16.2, "traced_length": 12.0,  // from 1.1.0; absent in 1.0.0
         "found_length": 12.0, "right_length": 12.0,
-        "found": 0.7407, "right": 1.0, "combined": 0.8511,  // by length in 1.1.0
+        "found": 0.7407, "right": 1.0, "combined": 0.8511,  // by length from 1.1.0
+        // From 1.2.0 stretches of portal length, by their ends; an extra one with its
+        // portal's id. In 1.1.0 and 1.0.0, the whole portals left over by the matching.
         "missing": [ { "a": { "x": 17.9, "y": 22.0 }, "b": { "x": 17.1, "y": 22.0 } } ],
-        "extra":   [ { "id": "p-tl-e", "a": { "x": 6.0, "y": 3.0 }, "b": { "x": 6.0, "y": 4.0 } } ],
+        "extra":   [ { "id": "p-tl-e", "a": { "x": 6.0, "y": 3.25 }, "b": { "x": 6.0, "y": 4.0 } } ],
         "blocked": [ { "a": { "x": 17.9, "y": 22.0 }, "b": { "x": 17.1, "y": 22.0 }, "covered": 1.0 } ]
       },
       "lights": {

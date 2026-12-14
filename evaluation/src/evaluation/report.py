@@ -22,6 +22,8 @@ from urllib.parse import quote
 from evaluation.datafile import (
     CostData,
     DataFile,
+    EndsData,
+    ExtraPortalData,
     PointData,
     ReferenceData,
     RowData,
@@ -73,6 +75,15 @@ def _position(point: PointData) -> str:
 
 def _ends(a: PointData, b: PointData) -> str:
     return f"{_position(a)} to {_position(b)}"
+
+
+def _long(a: PointData, b: PointData) -> float:
+    return math.hypot(b.x - a.x, b.y - a.y)
+
+
+def _length(stretches: Iterable[EndsData | ExtraPortalData]) -> float:
+    """The total length of portal stretches, in cells."""
+    return math.fsum(_long(p.a, p.b) for p in stretches)
 
 
 def _text(value: str) -> str:
@@ -222,8 +233,8 @@ def _table_row(row: RowData) -> list[str]:
         share(portals.found, "nothing to find"),
         share(portals.right, "nothing placed"),
         share(portals.combined, _NO_FIGURE),
-        str(len(portals.missing)),
-        str(len(portals.extra)),
+        cells(_length(portals.missing), ""),
+        cells(_length(portals.extra), ""),
         str(len(portals.blocked)),
         share(lights.found, "nothing to find"),
         share(lights.right, "nothing placed"),
@@ -253,8 +264,8 @@ def _the_table(data: DataFile) -> list[str]:
                 "Ending",
                 "Grid",
                 *_SCORES,
-                "Portals missing",
-                "Portals extra",
+                "Portal length missing",
+                "Portal length extra",
                 "Portals blocked",
                 "Lights found",
                 "Lights right",
@@ -377,8 +388,17 @@ def _each_trace(data: DataFile) -> list[str]:
             f"![{row.map}, `{row.trace}`: the reference and the trace over the map]"
             f"({quote(row.picture)})",
             "",
-            _listed("Portals missing", (_ends(p.a, p.b) for p in portals.missing)),
-            _listed("Portals extra", (_id(p.id) + _ends(p.a, p.b) for p in portals.extra)),
+            _listed(
+                "Portal length missing",
+                (f"{_ends(p.a, p.b)}, {cells(_long(p.a, p.b), '')} cells" for p in portals.missing),
+            ),
+            _listed(
+                "Portal length extra",
+                (
+                    f"{_id(p.id)}{_ends(p.a, p.b)}, {cells(_long(p.a, p.b), '')} cells"
+                    for p in portals.extra
+                ),
+            ),
             _listed(
                 "Portals blocked",
                 (f"{_ends(p.a, p.b)}, {share(p.covered, '')} covered" for p in portals.blocked),

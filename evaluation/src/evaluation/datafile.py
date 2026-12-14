@@ -1,7 +1,8 @@
-"""The data file of a run, `data_version` 1.1.0 (contracts/data-file.md; data-model.md
+"""The data file of a run, `data_version` 1.2.0 (contracts/data-file.md; data-model.md
 section 6): its model, how it is built from what a run found and scored, and how it is
-written and read. A file of 1.0.0, whose portals were found and right by count and have no
-lengths, is read too.
+written and read. Older files are read too: in 1.1.0 portals' missing and extra are whole
+portals left over by the matching; in 1.0.0 also found and right are by count, with no
+portal lengths.
 
 The file holds no date, no label and no folder, only file names, and every number unrounded,
 so the same traces, references and settings give the same bytes (spec SC-007). A value that
@@ -27,7 +28,7 @@ from evaluation.stages import NOT_GIVEN, StageList, who
 from evaluation.traces import Trace
 from evaluation.uvtt import Reference
 
-DATA_VERSION: Final = "1.1.0"
+DATA_VERSION: Final = "1.2.0"
 COUNTED_PORTALS: Final = "1.0.0"
 """The data version whose portals were found and right by count, with no lengths."""
 
@@ -164,15 +165,19 @@ class PortalsData(_Data):
     traced_length: float | None = None
     found_length: float | None = None
     right_length: float | None = None
-    """The four lengths are in every file of 1.1.0, where found and right are by length; a
+    """The four lengths are in every file from 1.1.0, where found and right are by length; a
     file of 1.0.0 has none of them, and its found and right are by count."""
     found: float | None
     right: float | None
     combined: float | None
     missing: tuple[EndsData, ...]
+    """From 1.2.0 the stretches of reference portals with no traced portal within the
+    portal distance; before, the reference portals not matched."""
     extra: tuple[ExtraPortalData, ...]
+    """From 1.2.0 the stretches of traced portals with no reference portal within the
+    portal distance, with their portal's id; before, the traced portals not matched."""
     blocked: tuple[BlockedData, ...]
-    """A subset of `missing`, by position."""
+    """Each is also in `missing`, whole, by position."""
 
     @property
     def has_lengths(self) -> bool:

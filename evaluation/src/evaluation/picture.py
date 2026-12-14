@@ -5,8 +5,9 @@ Bottom to top: the darkened map; the reference found; the trace right; the refer
 the trace invented; the blocked marks; and under the map the legend strip. So what is wrong
 is never hidden under what is right. Kind is told by shape (a wall is a line, a portal a
 wider line with a tick across each end, a light source a ring for the reference's and a disc
-for the trace's), verdict by colour and stroke together. Wall verdicts are drawn by length:
-the found and the missed part of one reference piece each get their look.
+for the trace's), verdict by colour and stroke together. Wall and portal verdicts are drawn
+by length: the found and the missed part of one reference piece each get their look, and the
+right and the invented part of a traced one; a portal's tick is drawn only at its own ends.
 
 Every colour, width and size of a look is a setting of `[evaluation.picture]`. What is laid
 out here in code (the casing's width, the ticks, the legend strip) is covered by
@@ -32,14 +33,14 @@ from typing import Final, Protocol
 from PIL import Image, ImageDraw, ImageFont
 
 from evaluation.config import Look, PictureSettings, Scoring
-from evaluation.geometry import Interval, Piece, Point, length
+from evaluation.geometry import Piece, Point
 from evaluation.items import Items
 from evaluation.score import Score
 from evaluation.uvtt import Reference
-from evaluation.walls import Part
+from evaluation.walls import Part, stretches
 
-DRAWING_VERSION: Final = 1
-"""Raised with any change to what `draw` draws."""
+DRAWING_VERSION: Final = 2
+"""Raised with any change to what `draw` draws. 2: portals drawn by length."""
 
 _CASING_PX: Final = 2
 """How far the casing shows on each side of a line (--stroke-casing)."""
@@ -154,14 +155,18 @@ class _Disc:
         draw.ellipse([x - reach, y - reach, x + reach, y + reach], fill=colour)
 
 
-def _portal(a: _XY, b: _XY, verdict: Look, factor: float) -> list[_Shape]:
-    """A portal: a line wider than a wall's, with a solid tick across each end."""
+def _portal(
+    a: _XY, b: _XY, verdict: Look, factor: float, ticks: tuple[bool, bool] = (True, True)
+) -> list[_Shape]:
+    """A portal, or a stretch of one: a line wider than a wall's, with a solid tick across
+    each end that is the portal's own (`ticks`, for the first and the last)."""
     width = round(verdict.width_px * factor)
     size = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
     nx, ny = -(b[1] - a[1]) / size * 2 * width, (b[0] - a[0]) / size * 2 * width
+    ends = [end for end, tick in zip((a, b), ticks, strict=True) if tick]
     return [
         _Line(a, b, width, verdict.dash_px, verdict.gap_px),
-        *(_Line((x - nx, y - ny), (x + nx, y + ny), width, 0, 0) for x, y in (a, b)),
+        *(_Line((x - nx, y - ny), (x + nx, y + ny), width, 0, 0) for x, y in ends),
     ]
 
 
@@ -212,19 +217,7 @@ def _split[T](items: Iterable[T], unmatched: Iterable[T]) -> tuple[list[T], list
 def _stretches(parts: Sequence[Part], within: bool) -> list[Piece]:
     """The stretches of the pieces that are within the distance of the other side, or
     beyond it."""
-    stretches: list[Piece] = []
-    for part in parts:
-        a, b, size = part.piece.a, part.piece.b, length(part.piece)
-        intervals: tuple[Interval, ...] = part.within if within else part.beyond
-        for start, end in intervals:
-            if end > start:
-                stretches.append(
-                    Piece(
-                        Point(a.x + (b.x - a.x) * start / size, a.y + (b.y - a.y) * start / size),
-                        Point(a.x + (b.x - a.x) * end / size, a.y + (b.y - a.y) * end / size),
-                    )
-                )
-    return stretches
+    return [stretch for stretch, _, _ in stretches(parts, within)]
 
 
 def draw(reference: Reference, traced: Items, score: Score, look: PictureSettings) -> Image.Image:
@@ -250,20 +243,17 @@ def draw(reference: Reference, traced: Items, score: Score, look: PictureSetting
     canvas.paste(map_image.point(dimmed), (0, 0))  # type: ignore[reportUnknownMemberType]
     pen = ImageDraw.Draw(canvas)
 
-    found_portals, missed_portals = _split(
-        (portal.piece for portal in reference.items.portals), score.portals.missing
-    )
-    right_portals, invented_portals = _split(traced.portals, score.portals.extra)
     found_lights, missed_lights = _split(
         (light.position for light in reference.items.lights), score.lights.missing
     )
     right_lights, invented_lights = _split(traced.lights, score.lights.extra)
-    walls = score.walls
+    walls, portals = score.walls, score.portals
 
     def layer(
         verdict: Look,
         wall_stretches: Sequence[Piece],
-        portals: Iterable[Piece],
+        portal_parts: Sequence[Part],
+        within: bool,
         lights: Iterable[Point],
         of_reference: bool,
     ) -> None:
@@ -271,33 +261,49 @@ def draw(reference: Reference, traced: Items, score: Score, look: PictureSetting
             _Line(px(w.a), px(w.b), verdict.width_px, verdict.dash_px, verdict.gap_px)
             for w in wall_stretches
         ]
-        for portal in portals:
-            shapes += _portal(px(portal.a), px(portal.b), verdict, look.portal_width_factor)
+        for stretch, first, last in stretches(portal_parts, within):
+            shapes += _portal(
+                px(stretch.a), px(stretch.b), verdict, look.portal_width_factor, (first, last)
+            )
         shapes += [_light(px(p), verdict, look.light_radius_px, of_reference) for p in lights]
         _paint(pen, shapes, verdict.color, look.casing)
 
-    layer(look.found, _stretches(walls.reference_parts, True), found_portals, found_lights, True)
+    layer(
+        look.found,
+        _stretches(walls.reference_parts, True),
+        portals.reference_parts,
+        True,
+        found_lights,
+        True,
+    )
     layer(
         look.right,
         _stretches(walls.traced_parts, True),
-        (p.piece for p in right_portals),
+        portals.traced_parts,
+        True,
         (light.position for light in right_lights),
         False,
     )
     layer(
-        look.missed, _stretches(walls.reference_parts, False), missed_portals, missed_lights, True
+        look.missed,
+        _stretches(walls.reference_parts, False),
+        portals.reference_parts,
+        False,
+        missed_lights,
+        True,
     )
     layer(
         look.invented,
         _stretches(walls.traced_parts, False),
-        (p.piece for p in invented_portals),
+        portals.traced_parts,
+        False,
         (light.position for light in invented_lights),
         False,
     )
     for light in invented_lights:
         _hole(pen, px(light.position), look.light_radius_px, look.casing)
 
-    for blocked in score.portals.blocked:
+    for blocked in portals.blocked:
         (ax, ay), (bx, by) = px(blocked.piece.a), px(blocked.piece.b)
         middle = ((ax + bx) / 2, (ay + by) / 2)
         _paint(

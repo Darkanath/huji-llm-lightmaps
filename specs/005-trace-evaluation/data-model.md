@@ -167,9 +167,9 @@ One trace against its reference.
 | `off` | Research R5; blank when `found_length` is 0 |
 | `pieces` | The traced pieces read |
 
-**Portals.** Found and right by length, as walls (research R3, R4, with the portal
-distance); matched one to one as research R6 for `missing[]` and `extra[]` (the owner's
-decision of T031).
+**Portals.** By length, as walls (research R3, R4, with the portal distance): found and
+right, and the stretches missing and extra; matched one to one as research R6 for the count
+`matched` alone (the owner's decisions of T031 and after it).
 
 | Field | Meaning |
 |---|---|
@@ -179,10 +179,13 @@ decision of T031).
 | `found` | `found_length / reference_length`; "nothing to find" when the reference has no length |
 | `right` | `right_length / traced_length`; "nothing placed" when the trace has no length |
 | `combined` | Below |
-| `missing[]`, `extra[]`, `blocked[]` | As for light sources below; `blocked[]` as research R7 |
+| `missing[]` | The stretches of reference portals with no traced portal within the portal distance, by their two ends, in the reference's order; a stretch no longer than `overlap_tolerance_cells` is left out |
+| `extra[]` | The stretches of traced portals with no reference portal within the portal distance, by their two ends, with their portal's `id` where a record gives it, in the trace's order |
+| `blocked[]` | The reference portals that are blocked (research R7), with their ends and the share covered; each is wholly in `missing[]` |
 
-A data file of `data_version` 1.0.0 has no portal lengths; its portals' found and right
-are `matched / reference` and `matched / traced`.
+Older data files: in `data_version` 1.1.0 portals' `missing[]` and `extra[]` are the whole
+portals left over by the matching; 1.0.0 has no portal lengths either, and its portals'
+found and right are `matched / reference` and `matched / traced`.
 
 **Light sources.** Matched as research R6.
 
@@ -192,9 +195,8 @@ are `matched / reference` and `matched / traced`.
 | `found` | `matched / reference`; "nothing to find" when 0 |
 | `right` | `matched / traced`; "nothing placed" when 0 |
 | `combined` | Below |
-| `missing[]` | Reference items not matched: the two ends (a portal) or the position |
-| `extra[]` | Traced items not matched: the same, with the item's `id` where a record gives it |
-| `blocked[]` | Portals only: the missing portals that are blocked (research R7), with their ends and the share covered |
+| `missing[]` | Reference light sources not matched, by their position |
+| `extra[]` | Traced light sources not matched, the same, with the item's `id` where a record gives it |
 
 **The combined figure** (FR-020): the harmonic mean of found and right. 0 when either is 0,
 and when right is "nothing placed" (found is then 0). Blank when found is "nothing to

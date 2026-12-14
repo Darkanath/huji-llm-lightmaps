@@ -149,7 +149,7 @@ def _box(piece: Piece) -> _Box:
     )
 
 
-def _parts(
+def parts(
     pieces: Sequence[Piece], others: Sequence[Piece], d: float
 ) -> tuple[tuple[Part, ...], tuple[tuple[Piece, ...], ...]]:
     """Each piece with what of it is within `d` of `others`, and the others that come so near."""
@@ -172,6 +172,30 @@ def _parts(
         parts.append(Part(piece, covered, _rest(covered, length(piece))))
         near.append(tuple(came_near))
     return tuple(parts), tuple(near)
+
+
+def stretches(parts: Sequence[Part], within: bool) -> list[tuple[Piece, bool, bool]]:
+    """The stretches of the parts' pieces that are within the distance of the other side,
+    or beyond it; each with whether it starts at its piece's first end and ends at its last."""
+    found: list[tuple[Piece, bool, bool]] = []
+    for part in parts:
+        a, b, size = part.piece.a, part.piece.b, length(part.piece)
+        intervals: tuple[Interval, ...] = part.within if within else part.beyond
+        for start, end in intervals:
+            if end > start:
+                found.append(
+                    (
+                        Piece(
+                            Point(
+                                a.x + (b.x - a.x) * start / size, a.y + (b.y - a.y) * start / size
+                            ),
+                            Point(a.x + (b.x - a.x) * end / size, a.y + (b.y - a.y) * end / size),
+                        ),
+                        start == 0,
+                        end == size,
+                    )
+                )
+    return found
 
 
 def _covered_length(parts: Sequence[Part]) -> float:
@@ -243,8 +267,8 @@ def by_length(
     line within `tolerance` are united first, so that length on top of length counts once."""
     reference_pieces = non_overlapping(reference, tolerance)
     traced_pieces = non_overlapping(traced, tolerance)
-    reference_parts, near = _parts(reference_pieces, traced_pieces, d)
-    traced_parts, _ = _parts(traced_pieces, reference_pieces, d)
+    reference_parts, near = parts(reference_pieces, traced_pieces, d)
+    traced_parts, _ = parts(traced_pieces, reference_pieces, d)
     return ByLength(
         reference_length=total_length(reference_pieces),
         traced_length=total_length(traced_pieces),

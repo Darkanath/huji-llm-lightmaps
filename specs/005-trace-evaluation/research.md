@@ -145,9 +145,10 @@ exact integration (several times the code for a difference no report shows).
 
 ## R6. One-to-one matching (FR-015, FR-018)
 
-Since the owner's decision of T031, portals' found and right are by length, as walls'
-(R3, R4, with the portal distance); the matching below gives their missing and extra lists,
-and light sources' found and right.
+Since the owner's decisions of T031 and after it, portals are measured by length, as walls
+(R3, R4, with the portal distance): found and right, and the stretches missing and extra.
+The matching below gives portals only the count `matched`, and light sources their found,
+right, missing and extra.
 
 **Decision**: a table of costs between reference items and traced items of a kind, with a
 pair that may not match marked as such. The assignment with the most matches and, among

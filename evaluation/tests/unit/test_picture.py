@@ -15,7 +15,14 @@ from PIL import Image
 from evaluation.config import MapSettings, PictureSettings
 from evaluation.geometry import Piece, Point
 from evaluation.items import Items, Light, Portal, Wall
-from evaluation.picture import draw, ensure, file_name, fingerprint, picture_settings_sha256
+from evaluation.picture import (
+    DRAWING_VERSION,
+    draw,
+    ensure,
+    file_name,
+    fingerprint,
+    picture_settings_sha256,
+)
 from evaluation.score import Score, score
 from evaluation.uvtt import Reference, read_reference
 from tests.folders import settings
@@ -179,6 +186,41 @@ def test_a_portal_is_wider_than_a_wall_and_has_end_ticks(
     # A tick across each end, where the line itself does not reach.
     assert image.getpixel((60, 66)) == right
     assert image.getpixel((80, 66)) == (45, 90, 18)
+
+
+def test_a_reference_portal_is_drawn_found_and_missed_by_length(
+    reference: Reference, look: PictureSettings
+) -> None:
+    # The traced portal (1.5, 1.5)-(1.9, 1.5) on the first reference portal, (1.5, 1.5)-
+    # (2.5, 1.5): the reference portal is found up to x 2.15 (pixel 86) and missed beyond.
+    # The traced portal's tick at pixel 76 and its casing reach pixel 80.
+    traced = Items((), (Portal(piece((1.5, 1.5), (1.9, 1.5)), "p1"),), ())
+    image = draw(reference, traced, score(reference.items, traced, scoring()), look)
+    assert image.getpixel((83, 60)) == rgb(look.found.color)
+    assert image.getpixel((96, 60)) == rgb(look.missed.color)
+    # A tick at the portal's own end, x 2.5 (pixel 100), and none where found meets missed.
+    assert image.getpixel((100, 70)) == rgb(look.missed.color)
+    assert image.getpixel((86, 70)) == (45, 90, 18)
+
+
+def test_a_traced_portal_is_drawn_right_and_invented_by_length(
+    reference: Reference, look: PictureSettings
+) -> None:
+    # The traced portal (1.5, 1.5)-(3, 1.5) over the first reference portal: right up to
+    # x 2.75 (pixel 110), invented beyond it, broken, its first dash from 110 to 118.
+    traced = Items((), (Portal(piece((1.5, 1.5), (3.0, 1.5)), "p1"),), ())
+    image = draw(reference, traced, score(reference.items, traced, scoring()), look)
+    assert image.getpixel((90, 60)) == rgb(look.right.color)
+    assert image.getpixel((113, 60)) == rgb(look.invented.color)
+    # A tick at the traced portal's own end, x 3 (pixel 120), and none at pixel 110; looked
+    # at above the line, away from the missed light source's ring at (120, 80).
+    assert image.getpixel((120, 52)) == rgb(look.invented.color)
+    assert image.getpixel((110, 52)) == (45, 90, 18)
+
+
+def test_the_drawing_is_version_2() -> None:
+    # Portals drawn by length (the owner's decision after T031): new pictures beside the old.
+    assert DRAWING_VERSION == 2
 
 
 def test_the_legend_strip_holds_the_five_looks(
