@@ -579,6 +579,9 @@ function FeedLines() {
           <FeedLine kind="item_ignored" label="Ignored">
             An item outside the grid was left out.
           </FeedLine>
+          <FeedLine kind="change" label="Changed">
+            Reviewer removed 2 items: the edges of a table, not walls.
+          </FeedLine>
           <FeedLine kind="reasoning" label="Thinking">
             A long line of reasoning that runs past the width of the feed and wraps onto a second line, to show that the
             label column stays where it is.
@@ -591,14 +594,34 @@ function FeedLines() {
 
 function Legends() {
   return (
-    <Section title="Legend and map marks" note="The marks are told apart by shape; the map draws the same ones.">
-      <Legend wallLabel="Walls" portalLabel="Portals" lightLabel="Light sources" />
+    <Section
+      title="Legend and map marks"
+      note="The marks are told apart by shape; the map draws the same ones. An item that can still change keeps its shape and colour and has a broken or dotted line, or a hollow marker."
+    >
+      <Legend
+        wallLabel="Walls"
+        portalLabel="Portals"
+        lightLabel="Light sources"
+        provisionalLabel="Can still change"
+      />
       <svg className={styles.map} viewBox="0 0 300 80" role="img" aria-label="The three marks as the map draws them">
         <WallMark a={{ x: 20, y: 20 }} b={{ x: 120, y: 20 }} />
         <WallMark a={{ x: 120, y: 20 }} b={{ x: 120, y: 60 }} />
         <PortalMark a={{ x: 150, y: 40 }} b={{ x: 210, y: 40 }} barLength={12} />
         <PortalMark a={{ x: 235, y: 15 }} b={{ x: 235, y: 65 }} barLength={12} />
         <LightMark position={{ x: 270, y: 40 }} size={12} />
+      </svg>
+      <svg
+        className={styles.map}
+        viewBox="0 0 300 80"
+        role="img"
+        aria-label="The three marks as the map draws an item that can still change"
+      >
+        <WallMark a={{ x: 20, y: 20 }} b={{ x: 120, y: 20 }} state="provisional" />
+        <WallMark a={{ x: 120, y: 20 }} b={{ x: 120, y: 60 }} state="provisional" />
+        <PortalMark a={{ x: 150, y: 40 }} b={{ x: 210, y: 40 }} barLength={12} state="provisional" />
+        <PortalMark a={{ x: 235, y: 15 }} b={{ x: 235, y: 65 }} barLength={12} state="provisional" />
+        <LightMark position={{ x: 270, y: 40 }} size={12} state="provisional" />
       </svg>
     </Section>
   );

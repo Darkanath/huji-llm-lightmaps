@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest";
 
 import type { CancelAccepted, ConfirmedGrid, MapDetails, Problem, Settings, TraceStart, TraceStarted } from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
+import { CONTRACT_VERSION } from "../contract/generated/version";
 import { itemCount, shownCounts } from "../trace/machine";
 import { createController, type ControllerDependencies } from "./controller";
-import { mapMustBeLoadedAgain, traceNotCancelledProblem } from "./messages";
+import { mapMustBeLoadedAgain, problemMessage, traceNotCancelledProblem } from "./messages";
 import { resultNotDownloaded, startTraceAvailability } from "./state";
 
 // The trace in the controller (T083): starting, reading the stream, and what ends it. The
@@ -37,7 +38,7 @@ const COMPLETED = recorded("completed");
 const TRACE_ID = COMPLETED[0]?.trace_id ?? "";
 
 const settings: Settings = {
-  contract_version: "1.0.0",
+  contract_version: CONTRACT_VERSION,
   simulated: true,
   accepted_formats: [{ id: "f1", label: "F1", media_type: "image/f1", extensions: [".f1"] }],
   max_image_dimension_px: 8192,
@@ -263,7 +264,10 @@ describe("starting a trace", () => {
   it("sends the map and the selected model, and says the start is awaited", async () => {
     const { controller, backend } = await prepared("m-2");
     void controller.startTrace();
-    expect(backend.starts.map((start) => start.sent)).toEqual([{ map_id: "map-1", model_id: "m-2" }]);
+    // Contract 1.1.0, CR-014: every start states that this screen applies changes to items.
+    expect(backend.starts.map((start) => start.sent)).toEqual([
+      { map_id: "map-1", model_id: "m-2", segment: false, changeable_geometry: true },
+    ]);
     expect(controller.getState().workspace.traceStart).toEqual({ status: "starting" });
     expect(controller.getState().trace.status).toBe("idle");
     expect(backend.streams).toHaveLength(0);
@@ -324,6 +328,22 @@ describe("starting a trace", () => {
     void controller.startTrace();
     expect(backend.starts).toHaveLength(2);
     expect(controller.getState().workspace.traceStart).toEqual({ status: "starting" });
+  });
+
+  it("holds the refusal of a backend this screen is too old for, and says to reload", async () => {
+    const { controller, backend } = await prepared();
+    const problem: Problem = { kind: "screen_too_old", message: "TEXT WRITTEN BY THE BACKEND" };
+    const done = controller.startTrace();
+    backend.starts[0]?.answer.resolve({ outcome: "problem", problem });
+    await done;
+    const { traceStart } = controller.getState().workspace;
+    expect(traceStart).toEqual({ status: "refused", problem });
+    expect(controller.getState().trace.status).toBe("idle");
+    expect(backend.streams).toHaveLength(0);
+    if (traceStart.status !== "refused") throw new Error("the start was refused");
+    const shown = problemMessage(traceStart.problem);
+    expect(shown).toMatch(/reload the page/i);
+    expect(shown).not.toContain("TEXT WRITTEN BY THE BACKEND");
   });
 
   it.each([
@@ -428,7 +448,7 @@ describe("the events of the stream", () => {
     const before = context.changes();
     context.frames.run();
     expect(context.changes()).toBe(before + 1);
-    expect(context.controller.getState().workspace.openStep).toBe(4);
+    expect(context.controller.getState().workspace.openStep).toBe(5);
     expect(resultNotDownloaded(context.controller.getState().workspace, context.controller.getState().trace)).toBe(true);
   });
 
@@ -817,8 +837,8 @@ describe("recovering with no reload (FR-066)", () => {
     const second = await running(context, "trace-second");
     expect(second).not.toBe(first);
     expect(context.backend.starts.map((start) => start.sent)).toEqual([
-      { map_id: "map-1", model_id: "m-1" },
-      { map_id: "map-1", model_id: "m-1" },
+      { map_id: "map-1", model_id: "m-1", segment: false, changeable_geometry: true },
+      { map_id: "map-1", model_id: "m-1", segment: false, changeable_geometry: true },
     ]);
     const { trace } = context.controller.getState();
     expect(trace.status === "running" && trace.traceId).toBe("trace-second");
@@ -917,5 +937,88 @@ it("needs no frame source of its own in a test: events wait for the frame given"
   await settle();
   expect(context.controller.getState().trace.status === "running" && context.controller.getState().trace).toMatchObject({
     lastSeq: 0,
+  });
+});
+
+// Contract 1.1.0: items change, leave the map and are accepted (orchestrated trace, FR-035).
+describe("geometry that changes", () => {
+  /** The recorded sequence, brought from the 40 by 30 grid it was recorded on into this one. */
+  const scaled = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(scaled);
+    if (typeof value !== "object" || value === null) return value;
+    const record = value as Record<string, unknown>;
+    if (typeof record["x"] === "number" && typeof record["y"] === "number") {
+      return { x: (record["x"] * grid.columns) / 40, y: (record["y"] * grid.rows) / 30 };
+    }
+    return Object.fromEntries(Object.entries(record).map(([name, inner]) => [name, scaled(inner)]));
+  };
+  const CHANGES = recorded("changes").map((value) => scaled(value) as TraceEvent);
+
+  /** The items the events so far leave on the map, counted here without the trace machine. */
+  function left(events: readonly TraceEvent[]): { walls: number; portals: number; lights: number } {
+    const on = new Map<string, "walls" | "portals" | "lights">();
+    for (const value of events) {
+      if (value.type === "wall_placed") on.set(value.id, "walls");
+      if (value.type === "portal_placed") on.set(value.id, "portals");
+      if (value.type === "light_placed") on.set(value.id, "lights");
+      if (value.type === "items_removed") value.ids.forEach((id) => on.delete(id));
+      if (value.type === "wall_opened") {
+        on.delete(value.wall_id);
+        value.pieces.forEach((piece) => on.set(piece.id, "walls"));
+        on.set(value.portal.id, "portals");
+      }
+    }
+    const kinds = [...on.values()];
+    const count = (kind: string): number => kinds.filter((held) => held === kind).length;
+    return { walls: count("walls"), portals: count("portals"), lights: count("lights") };
+  }
+
+  it("counts, after every event, exactly the items on the map", async () => {
+    const context = await prepared();
+    const stream = await running(context);
+    for (const [index, value] of CHANGES.entries()) {
+      send(stream, [value]);
+      context.frames.run();
+      const { trace } = context.controller.getState();
+      if (trace.status === "idle") throw new Error("the trace was started");
+      const expected = left(CHANGES.slice(0, index + 1));
+      expect(shownCounts(trace), `after event ${value.seq}`).toEqual(expected);
+      expect({ walls: trace.walls.length, portals: trace.portals.length, lights: trace.lights.length }).toEqual(expected);
+      expect(itemCount(trace)).toBe(expected.walls + expected.portals + expected.lights);
+    }
+    const { trace } = context.controller.getState();
+    expect(trace.status).toBe("completed");
+    // Nothing of the sequence was turned away by the validator or left out of the map.
+    expect(trace.status !== "idle" && trace.feed.some((entry) => entry.kind === "item_ignored")).toBe(false);
+    expect(trace.status !== "idle" && trace.feed.filter((entry) => entry.kind === "change")).toHaveLength(5);
+  });
+
+  it("gives the same map when the whole sequence arrives in one frame", async () => {
+    const one = await prepared();
+    const streamOne = await running(one);
+    for (const value of CHANGES) {
+      send(streamOne, [value]);
+      one.frames.run();
+    }
+    const all = await prepared();
+    await (async () => {
+      const stream = await running(all);
+      send(stream, CHANGES);
+      all.frames.run();
+    })();
+    expect(all.controller.getState().trace).toEqual(one.controller.getState().trace);
+  });
+
+  it("ends the trace as a lost stream when an event names an item the screen does not hold (CR-015)", async () => {
+    const context = await prepared();
+    const stream = await running(context);
+    const accepted = CHANGES.find((value) => value.type === "items_accepted");
+    if (accepted === undefined) throw new Error("changes.jsonl holds no items_accepted");
+    send(stream, [...CHANGES.slice(0, 5), { ...accepted, seq: 6, ids: ["never-placed"] }]);
+    context.frames.run();
+    const { trace } = context.controller.getState();
+    expect(trace.status).toBe("failed");
+    expect(trace.status === "failed" && trace.reason).toEqual({ source: "connection_lost" });
+    expect(shownCounts(trace)).toEqual(left(CHANGES.slice(0, 5)));
   });
 });

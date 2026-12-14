@@ -22,12 +22,13 @@ own. This module names no adapter and imports none. A provider's API key is neve
 the file holds only the name of its variable, and a key that is absent is not an error.
 """
 
+import re
 import tempfile
 import tomllib
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Final, Literal
 from urllib.parse import urlsplit
 
@@ -40,7 +41,13 @@ from pydantic import (
     ValidationError,
 )
 
-from tracer.fixed import BYTES_PER_MEGABYTE, SYSTEM_PROMPT_FILE, TOOLBOX_SNAP_TOLERANCE_CELLS
+from tracer.fixed import (
+    BYTES_PER_MEGABYTE,
+    SYSTEM_PROMPT_FILE,
+    TEAM_ROLE_ORDER,
+    TEAM_TOOLS,
+    USER_MODEL,
+)
 
 CONFIG_VARIABLE: Final[str] = "LIGHTMAPS_CONFIG"
 """Names the shared configuration file. It must be set: there are no defaults to fall back on."""
@@ -169,12 +176,138 @@ class WorkspaceSettings:
         return self.max_file_size_mb * BYTES_PER_MEGABYTE
 
 
+type AgentChoice = Literal["team", "single"]
+"""Who traces (``[tracer].agent``)."""
+
+type RoleName = Literal["walls", "portals", "lights", "reviewer"]
+"""The four roles that have one prompt and one list of tools each."""
+
+
+@dataclass(frozen=True, slots=True)
+class TeamLimits:
+    """The cap and the time limit of a trace of the team, for one of its two modes."""
+
+    budget_cap: Decimal
+    max_trace_seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentedSettings:
+    """``[tracer.team.segmented]``: the limits of a trace cut into tiles, and how it is cut.
+
+    The limits grow with the tiles: a fixed part, for the brief and the final check, and a
+    part for each tile (data-model.md section 1)."""
+
+    budget_cap_fixed: Decimal
+    budget_cap_per_tile: Decimal
+    max_trace_seconds_fixed: float
+    max_trace_seconds_per_tile: float
+    tile_size_cells: int
+    """A tile's side."""
+    tile_overlap_cells: int
+    """The least overlap between neighbours; below the tile's side."""
+
+    def limits(self, tiles: int) -> TeamLimits:
+        """The cap and the time limit of a trace cut into ``tiles`` tiles: the fixed part
+        and one part per tile."""
+        return TeamLimits(
+            self.budget_cap_fixed + tiles * self.budget_cap_per_tile,
+            self.max_trace_seconds_fixed + tiles * self.max_trace_seconds_per_tile,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TeamPhases:
+    """``[tracer.team.phases]``: the texts shown as phases, each with exactly its places."""
+
+    brief: str
+    tile: str
+    """With ``{tile}``, ``{tiles}`` and ``{role}``."""
+    tile_alone: str
+    """With ``{role}``: the text when the map is one tile."""
+    again: str
+    """With ``{phase}``: the text after a send-back."""
+    final_check: str
+
+
+@dataclass(frozen=True, slots=True)
+class RoleSettings:
+    """``[tracer.team.roles.<role>]`` of the walls, portals, light-sources or reviewer role."""
+
+    name: str
+    """Shown in phases and in ``by``."""
+    model: str
+    """``"user"`` for the model the user picked, or the id of a configured model."""
+    prompt: str
+    prompt_path: Path
+    """The prompt's file under the prompts folder. It exists."""
+    tools: tuple[str, ...]
+    """The toolbox actions offered, in the order listed."""
+
+
+@dataclass(frozen=True, slots=True)
+class OrchestratorSettings:
+    """``[tracer.team.roles.orchestrator]``: the brief, the final check, and the text the
+    three placing roles are given after a send-back."""
+
+    name: str
+    model: str
+    prompt_brief: str
+    prompt_brief_path: Path
+    prompt_final_check: str
+    prompt_final_check_path: Path
+    prompt_again: str
+    prompt_again_path: Path
+    tools_brief: tuple[str, ...]
+    tools_final_check: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TeamSettings:
+    """``[tracer.team]`` and its tables (orchestrated trace, data-model.md section 1)."""
+
+    steps_per_conversation: int
+    final_check_steps: int
+    review_rounds: int
+    hand_over_candidates: bool
+    max_candidates_handed_over: int
+    opening_tolerance_cells: float
+    max_brief_chars: int
+    close_look_px_per_cell: int
+    near_miss_cells: float
+    max_reason_chars: int
+    feed_share_brief: int
+    feed_share_final_check: int
+    unsegmented: TeamLimits
+    segmented: SegmentedSettings
+    phases: TeamPhases
+    orchestrator: OrchestratorSettings
+    walls: RoleSettings
+    portals: RoleSettings
+    lights: RoleSettings
+    reviewer: RoleSettings
+
+    def role(self, name: RoleName) -> RoleSettings:
+        """The settings of the role with this name."""
+        roles: dict[RoleName, RoleSettings] = {
+            "walls": self.walls,
+            "portals": self.portals,
+            "lights": self.lights,
+            "reviewer": self.reviewer,
+        }
+        return roles[name]
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """The settings, checked. Nothing here can be changed after ``load``."""
 
     path: Path
     """The file the settings were read from, for messages."""
+    agent: AgentChoice
+    """Who traces. ``budget_cap``, ``step_limit``, ``max_trace_seconds`` and ``phases`` below
+    govern the single agent only; every other setting here governs both."""
+    team: TeamSettings
     budget_cap: Decimal
     currency: str
     step_limit: int
@@ -199,6 +332,9 @@ class Settings:
     """``[toolbox].snap_tolerance``: how far from a grid line, in cells, the toolbox still
     snaps a point to it. A measured grid further than this from the corner is recorded as
     not starting there."""
+    toolbox_max_output_image_px: int
+    """``[toolbox].max_output_image_px``: the longer side of the largest picture the toolbox
+    returns. A hand-over's picture beyond it is asked for in parts."""
     records_dir: Path
     light: LightDefaults
     portal: PortalDefaults
@@ -298,9 +434,91 @@ class _PortalTable(BaseModel):
     state: PortalState
 
 
+class _TeamLimitsTable(BaseModel):
+    model_config = _STRICT
+
+    budget_cap: _Cap
+    max_trace_seconds: _Seconds
+
+
+class _SegmentedTable(BaseModel):
+    model_config = _STRICT
+
+    budget_cap_fixed: _Cap
+    budget_cap_per_tile: _Cap
+    max_trace_seconds_fixed: _Seconds
+    max_trace_seconds_per_tile: _Seconds
+    tile_size_cells: _Whole1
+    tile_overlap_cells: _Whole0
+
+
+class _TeamPhasesTable(BaseModel):
+    model_config = _STRICT
+
+    brief: _Text
+    tile: _Text
+    tile_alone: _Text
+    again: _Text
+    final_check: _Text
+
+
+class _RoleTable(BaseModel):
+    model_config = _STRICT
+
+    name: _Text
+    model: _Text
+    prompt: _Text
+    tools: list[str]
+
+
+class _OrchestratorTable(BaseModel):
+    model_config = _STRICT
+
+    name: _Text
+    model: _Text
+    prompt_brief: _Text
+    prompt_final_check: _Text
+    prompt_again: _Text
+    tools_brief: list[str]
+    tools_final_check: list[str]
+
+
+class _RolesTable(BaseModel):
+    model_config = _STRICT
+
+    orchestrator: _OrchestratorTable
+    walls: _RoleTable
+    portals: _RoleTable
+    lights: _RoleTable
+    reviewer: _RoleTable
+
+
+class _TeamTable(BaseModel):
+    model_config = _STRICT
+
+    steps_per_conversation: _Whole1
+    final_check_steps: _Whole1
+    review_rounds: _Whole1
+    hand_over_candidates: bool
+    max_candidates_handed_over: _Whole1
+    opening_tolerance_cells: _Seconds
+    max_brief_chars: _Whole1
+    close_look_px_per_cell: _Whole1
+    near_miss_cells: _Seconds
+    max_reason_chars: _Whole1
+    feed_share_brief: _Whole0
+    feed_share_final_check: _Whole0
+    unsegmented: _TeamLimitsTable
+    segmented: _SegmentedTable
+    phases: _TeamPhasesTable
+    roles: _RolesTable
+
+
 class _TracerTable(BaseModel):
     model_config = _STRICT
 
+    agent: AgentChoice
+    team: _TeamTable
     budget_cap: _Cap
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
     step_limit: _Whole1
@@ -371,9 +589,13 @@ class _ToolboxTable(BaseModel):
     model_config = _LENIENT
 
     max_input_image_px: Annotated[int, Field(gt=0)]
-    # The toolbox's own setting, which its table may leave out; then it is the toolbox's
-    # default. The one setting read here that has a default, because it is not the tracer's.
-    snap_tolerance: _Seconds = TOOLBOX_SNAP_TOLERANCE_CELLS
+    # The toolbox's snap tolerance, its bound on the candidates one call may ask for, and its
+    # largest picture. All are the toolbox's settings; the shared file states them, and they
+    # are required here, so that the tracer never assumes a default the toolbox was not
+    # started with.
+    snap_tolerance: _Seconds
+    largest_max_candidates: _Whole1
+    max_output_image_px: _Whole1
 
 
 class _File(BaseModel):
@@ -421,6 +643,7 @@ def load(
     _providers_and_models(tracer, workspace, adapters, faults)
     _prompts(tracer, prompts_dir, faults)
     _feed(tracer, faults)
+    _team(tracer, workspace, file.toolbox, prompts_dir, faults)
     records_dir = Path(tracer.records_dir)
     _records(records_dir, faults)
     if faults:
@@ -429,11 +652,14 @@ def load(
     owner = {m.id: p.id for p in workspace.providers for m in p.models}
     return Settings(
         path=path,
+        agent=tracer.agent,
+        team=_team_settings(tracer.team, prompts_dir),
         budget_cap=tracer.budget_cap,
         currency=tracer.currency,
         step_limit=tracer.step_limit,
         max_trace_seconds=tracer.max_trace_seconds,
         snap_tolerance_cells=file.toolbox.snap_tolerance,
+        toolbox_max_output_image_px=file.toolbox.max_output_image_px,
         max_actions_per_step=tracer.max_actions_per_step,
         max_committed_items=tracer.max_committed_items,
         max_feed_lines=tracer.max_feed_lines,
@@ -645,6 +871,162 @@ def _feed(tracer: _TracerTable, faults: list[str]) -> None:
             f"[tracer].step_limit * (2 + [tracer].max_actions_per_step) = "
             f"{tracer.step_limit} * (2 + {tracer.max_actions_per_step}) = {needed}"
         )
+
+
+_PLACE: Final = re.compile(r"\{([^{}]*)\}")
+"""A place of a phase text: ``{name}``."""
+
+_PHASE_PLACES: Final[Mapping[str, tuple[str, ...]]] = {
+    "brief": (),
+    "tile": ("tile", "tiles", "role"),
+    "tile_alone": ("role",),
+    "again": ("phase",),
+    "final_check": (),
+}
+"""The places each text of ``[tracer.team.phases]`` holds: each once, and no other."""
+
+
+def _team(
+    tracer: _TracerTable,
+    workspace: _WorkspaceTable,
+    toolbox: _ToolboxTable,
+    prompts_dir: Path,
+    faults: list[str],
+) -> None:
+    """The checks at start of the team's settings that one setting's own type does not hold
+    (orchestrated trace, data-model.md section 1, "Checks at start")."""
+    team = tracer.team
+    name = "[tracer].team"
+    size, overlap = team.segmented.tile_size_cells, team.segmented.tile_overlap_cells
+    if overlap >= size:
+        faults.append(
+            f"{name}.segmented.tile_overlap_cells is {overlap}, which must be below "
+            f"{name}.segmented.tile_size_cells = {size}"
+        )
+    shares = team.feed_share_brief + team.feed_share_final_check
+    if shares >= tracer.max_feed_lines:
+        faults.append(
+            f"{name}.feed_share_brief + {name}.feed_share_final_check = "
+            f"{team.feed_share_brief} + {team.feed_share_final_check} = {shares}, which must "
+            f"be below [tracer].max_feed_lines = {tracer.max_feed_lines}"
+        )
+    if team.max_candidates_handed_over > toolbox.largest_max_candidates:
+        faults.append(
+            f"{name}.max_candidates_handed_over is {team.max_candidates_handed_over}, above "
+            f"the toolbox's bound, [toolbox].largest_max_candidates = "
+            f"{toolbox.largest_max_candidates}"
+        )
+    for key, places in _PHASE_PLACES.items():
+        text: str = getattr(team.phases, key)
+        found = _PLACE.findall(text)
+        stray = text.count("{") != len(found) or text.count("}") != len(found)
+        if stray or sorted(found) != sorted(places):
+            wanted = ", ".join(f"{{{place}}}" for place in places) or "no placeholder"
+            faults.append(
+                f"{name}.phases.{key} is {text!r}, which must hold exactly: {wanted}"
+                + (", each once" if places else "")
+            )
+    models = [m.id for p in workspace.providers for m in p.models]
+    roles = team.roles
+    for role_name in ("orchestrator", *TEAM_ROLE_ORDER):
+        table: _RoleTable | _OrchestratorTable = getattr(roles, role_name)
+        where = f"{name}.roles.{role_name}"
+        if table.model != USER_MODEL and table.model not in models:
+            faults.append(
+                f'{where}.model is {table.model!r}, which must be "{USER_MODEL}" for the '
+                f"model the user picked, or a model of [workspace]: {', '.join(models)}"
+            )
+        for key in ("prompt", "prompt_brief", "prompt_final_check", "prompt_again"):
+            prompt: str | None = getattr(table, key, None)
+            if prompt is not None:
+                _team_prompt(f"{where}.{key}", prompt, prompts_dir, faults)
+        for key in ("tools", "tools_brief", "tools_final_check"):
+            tools: list[str] | None = getattr(table, key, None)
+            if tools is not None:
+                _team_tools(f"{where}.{key}", tools, faults)
+
+
+def _team_prompt(name: str, prompt: str, prompts_dir: Path, faults: list[str]) -> None:
+    """A prompt of the team is a file under the prompts folder, named from that folder."""
+    given = PurePosixPath(prompt)
+    if given.is_absolute() or ".." in given.parts or "\\" in prompt:
+        faults.append(
+            f"{name} is {prompt!r}, which must name a file under the prompts folder, "
+            "from that folder"
+        )
+    elif not (prompts_dir / prompt).is_file():
+        faults.append(f"{name} is {prompt!r}, but {prompts_dir} has no such file")
+
+
+def _team_tools(name: str, tools: list[str], faults: list[str]) -> None:
+    """Each entry is one of the six toolbox actions of the team, and none is listed twice."""
+    for index, tool in enumerate(tools):
+        if tool not in TEAM_TOOLS:
+            faults.append(
+                f"{name}[{index}] is {tool!r}, not a toolbox action a role may be offered: "
+                f"{', '.join(TEAM_TOOLS)}"
+            )
+        elif tool in tools[:index]:
+            faults.append(f"{name}[{index}] is {tool!r}, which the list already holds")
+
+
+def _team_settings(team: _TeamTable, prompts_dir: Path) -> TeamSettings:
+    def role(table: _RoleTable) -> RoleSettings:
+        return RoleSettings(
+            name=table.name,
+            model=table.model,
+            prompt=table.prompt,
+            prompt_path=prompts_dir / table.prompt,
+            tools=tuple(table.tools),
+        )
+
+    lead = team.roles.orchestrator
+    return TeamSettings(
+        steps_per_conversation=team.steps_per_conversation,
+        final_check_steps=team.final_check_steps,
+        review_rounds=team.review_rounds,
+        hand_over_candidates=team.hand_over_candidates,
+        max_candidates_handed_over=team.max_candidates_handed_over,
+        opening_tolerance_cells=team.opening_tolerance_cells,
+        max_brief_chars=team.max_brief_chars,
+        close_look_px_per_cell=team.close_look_px_per_cell,
+        near_miss_cells=team.near_miss_cells,
+        max_reason_chars=team.max_reason_chars,
+        feed_share_brief=team.feed_share_brief,
+        feed_share_final_check=team.feed_share_final_check,
+        unsegmented=TeamLimits(team.unsegmented.budget_cap, team.unsegmented.max_trace_seconds),
+        segmented=SegmentedSettings(
+            budget_cap_fixed=team.segmented.budget_cap_fixed,
+            budget_cap_per_tile=team.segmented.budget_cap_per_tile,
+            max_trace_seconds_fixed=team.segmented.max_trace_seconds_fixed,
+            max_trace_seconds_per_tile=team.segmented.max_trace_seconds_per_tile,
+            tile_size_cells=team.segmented.tile_size_cells,
+            tile_overlap_cells=team.segmented.tile_overlap_cells,
+        ),
+        phases=TeamPhases(
+            brief=team.phases.brief,
+            tile=team.phases.tile,
+            tile_alone=team.phases.tile_alone,
+            again=team.phases.again,
+            final_check=team.phases.final_check,
+        ),
+        orchestrator=OrchestratorSettings(
+            name=lead.name,
+            model=lead.model,
+            prompt_brief=lead.prompt_brief,
+            prompt_brief_path=prompts_dir / lead.prompt_brief,
+            prompt_final_check=lead.prompt_final_check,
+            prompt_final_check_path=prompts_dir / lead.prompt_final_check,
+            prompt_again=lead.prompt_again,
+            prompt_again_path=prompts_dir / lead.prompt_again,
+            tools_brief=tuple(lead.tools_brief),
+            tools_final_check=tuple(lead.tools_final_check),
+        ),
+        walls=role(team.roles.walls),
+        portals=role(team.roles.portals),
+        lights=role(team.roles.lights),
+        reviewer=role(team.roles.reviewer),
+    )
 
 
 def _records(records_dir: Path, faults: list[str]) -> None:

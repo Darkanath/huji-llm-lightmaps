@@ -31,7 +31,9 @@ single agent only. Every other setting of `[tracer]` governs both.
 | `hand_over_candidates` | `true` | Whether the walls role is handed candidate lines (spec FR-037) |
 | `max_candidates_handed_over` | `60` | Passed to `detect_segments`; within the toolbox's own bound |
 | `opening_tolerance_cells` | `0.25` | How far a named end of an opening may lie from the wall |
-| `max_brief_chars` | `1200` | The brief's five texts together; longer is unusable output |
+| `max_brief_chars` | `3000` | The brief's five texts together; longer is unusable output |
+| `close_look_px_per_cell` | `100` | A cell counts as seen closely by a conversation when a picture it was given, hand-over included, showed the cell at this many pixels per cell or more (spec FR-019a) |
+| `near_miss_cells` | `0.15` | A wall's end within this distance of another wall, without touching it, is a near miss. Two walls or two portals, or a portal and a wall, that run within this distance of one another for more than this length are a double (spec FR-019a) |
 | `max_reason_chars` | `200` | A reason is shortened to this, visibly |
 | `feed_share_brief` | `10` | Feed lines set aside for the brief |
 | `feed_share_final_check` | `100` | Feed lines set aside for the final check |
@@ -40,12 +42,30 @@ single agent only. Every other setting of `[tracer]` governs both.
 
 | Setting | Unsegmented | Segmented | Meaning |
 |---------|-------------|-----------|---------|
-| `budget_cap` | `"2.00"` | `"6.00"` | The most the trace may cost, in `[tracer].currency` |
-| `max_trace_seconds` | `900` | `2700` | The longest the trace may run |
+| `budget_cap` | `"2.00"` | | The most the trace may cost, in `[tracer].currency` |
+| `max_trace_seconds` | `900` | | The longest the trace may run |
+| `budget_cap_fixed` | | `"1.00"` | The part of the cap that does not depend on the tiles |
+| `budget_cap_per_tile` | | `"1.00"` | Added to the cap for each tile |
+| `max_trace_seconds_fixed` | | `300` | The part of the time limit that does not depend on the tiles |
+| `max_trace_seconds_per_tile` | | `360` | Added to the time limit for each tile |
 | `tile_size_cells` | | `14` | A tile's side |
 | `tile_overlap_cells` | | `3` | The least overlap between neighbours |
 
-The segmented pair applies when the map was cut into more than one tile (research R11).
+A trace of a map cut into `n` tiles, `n` above 1, may cost `budget_cap_fixed + n *
+budget_cap_per_tile` and run for `max_trace_seconds_fixed + n * max_trace_seconds_per_tile`:
+with these values 5.00 USD and 1,740 seconds for 4 tiles, 10.00 USD and 3,540 seconds for 9.
+A map that fits one tile is held to the unsegmented pair, also with the switch on (research
+R11). Changed on 2026-12-14 from one fixed pair (6.00 USD, 2,700 seconds) for every
+segmented trace, whatever its number of tiles; the part per tile raised the same afternoon
+from 0.60 USD and 180 seconds, after the provider traces of User Story 6.
+
+### `[toolbox]`, read by the tracer
+
+`max_input_image_px`, `max_output_image_px`, `largest_max_candidates` and `snap_tolerance`
+are the toolbox's own settings. The tracer reads them from the shared file, where each is
+stated, and has no default for any of them. `snap_tolerance` was optional in Feature 3
+(its data-model.md, section 1), with the toolbox's default assumed when it was left out;
+from 2026-12-14 it is required like the others.
 
 ### `[tracer.team.phases]`: texts shown as phases
 
@@ -197,7 +217,24 @@ The single agent's state without its phases:
 | `conversation` | append-only list | Starts with the hand-over |
 | `pending` | the last answer, or none | |
 | `ended` | none, or how | `done`, `brief_written`, `accepted`, `sent_back`, `check_ended` |
-| `told_unconnected` | bool | Walls only: the first `done` was answered with the unconnected ends |
+| `told_skipped` | bool | The first ending was answered with what the conversation skipped (spec FR-019, FR-019a); the next ending is accepted |
+
+Beside the routing state, and kept by the team for the length of the conversation:
+
+- **what it was shown closely**: the range of cells of each picture it was given, hand-over
+  included, that showed its cells at `close_look_px_per_cell` or more. A cell is seen
+  closely when such a picture shows its middle.
+- **what its first ending was answered with**, when it was: the areas not seen closely, as
+  rectangles of whole cells (at most `SKIPPED_LISTED` of them, those with the most items
+  first, and how many more there were), the doubles, each with its kind, its two items and
+  the stretch they share (the same limit), or the near misses, each with the wall, its end, the wall it
+  nearly meets and the distance, and, on a map of several tiles, the unconnected ends of
+  earlier tiles' walls and portals inside the tile, each with the wall or portal and its end (the same answer,
+  the same limit on each list). The trace record takes it from here.
+
+An area is the rectangle around cells that touch one another, sides or corners. Both
+`SKIPPED_LISTED` (8) and `TOUCHING_CELLS` (a millionth of a cell: nearer than this is
+touching) are fixed in `fixed.py`.
 
 **Outcome**, returned to the team graph: one of the endings above, or `out_of_steps`, or
 `unusable_output`. For a role or a reviewer the last two fail the tile; for the brief or the
@@ -272,11 +309,16 @@ Additions only; a reader of 1.0.0 still reads every line it knows.
 |------|-------|
 | `trace` | `agent` (`team` or `single`); `segment_requested`; `tiles` (each with number and rectangle); `roles` (each agent's model and provider); `candidates_handed_over`; the settings of `[tracer.team]` |
 | `brief` (new) | The five texts |
-| `conversation` (new) | Its actor, its steps, its outcome, its start and end |
+| `conversation` (new) | Its actor, its steps, its outcome, its start and end. `pushed_back`, when its first ending was answered with what it skipped: `not_seen_closely` (the areas listed and how many more) or `near_misses` (each with wall, end, the wall nearby and the distance) and `unconnected` (the ends of earlier tiles' walls, and the free ends of earlier tiles' portals, inside the tile with nothing connected: each with `wall` or `portal` and its end, and how many more), and `doubles` (each with `kind`: `walls`, `portals`, `portal_on_wall` or `portals_end_to_end` (the two ends that touch, length 0); `first` and `second`, the two items, for `portal_on_wall` the portal and the wall; `a` and `b`, the ends of the stretch they share; `length`; and how many more) |
 | `model_call`, `toolbox_call` | The actor. On `toolbox_call`: `handed_over` (true for the backend's own hand-over calls) |
 | `item` (new) | One per history entry: `what` (`placed`, `changed`, `removed`, `opened`, `accepted`), the item or items, the actor, the reason |
 | `tile` (new) | Number, outcome, rounds, `failed_by` |
 | `summary` | `toolbox_calls`: a count per agent, per tile and per tool, handed-over calls apart; `failed_tiles`; `feed_lines_left_out`; `export_partial_because` |
+
+`partial` is true whenever an export of the trace is partial (section 11). After a trace
+that did not complete, `export_partial_because` is its ending, as `partial_because` is. After
+a completed trace in which a tile failed it is `failed_tile`, `failed_tiles` names the tiles,
+and `partial_because`, which is the ending's, is left out (decided in T045).
 
 `commit` lines are written for the single agent only. The record still holds no key, no
 image data, no provider's text and no conversation.

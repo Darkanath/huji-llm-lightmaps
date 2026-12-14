@@ -71,6 +71,10 @@ class FakeToolbox:
     )
     """The tools the service can call: the eight offered and its own three."""
 
+    largest_output_px: ClassVar[int] = MAX_OUTPUT_IMAGE_PX
+    """The longer side of the largest picture this toolbox returns; a larger one it refuses
+    with ``output_too_large``, as the real one does."""
+
     def __init__(
         self, store: Store, clock: Clock, *, refuse_forbidden_inputs: bool = False
     ) -> None:
@@ -183,17 +187,17 @@ class FakeToolbox:
         scale = float(arguments.get("scale", 1.0))
         out_width = max(1, round(region["width_px"] * scale))
         out_height = max(1, round(region["height_px"] * scale))
-        if max(out_width, out_height) > MAX_OUTPUT_IMAGE_PX:
+        if max(out_width, out_height) > self.largest_output_px:
             raise _Refused(
                 "output_too_large",
                 "scale",
-                f"the enlarged image would exceed {MAX_OUTPUT_IMAGE_PX} pixels",
+                f"the enlarged image would exceed {self.largest_output_px} pixels",
                 "a smaller scale or a smaller region",
                 "Use the stated largest scale, or a smaller region",
             )
         data = io.BytesIO()
-        colour = (shade, int(region["x_px"]) % 256, int(region["y_px"]) % 256)
-        Image.new("RGB", (out_width, out_height), colour).save(data, format="PNG")
+        painted = self._paint(arguments, region, (out_width, out_height), shade)
+        painted.save(data, format="PNG", compress_level=1)
         return {
             "image_id": self._store.write_image(data.getvalue()),
             "width_px": out_width,
@@ -201,6 +205,15 @@ class FakeToolbox:
             "region": region,
             "scale": scale,
         }
+
+    def _paint(
+        self, arguments: dict[str, Any], region: dict[str, Any], size: tuple[int, int], shade: int
+    ) -> Image.Image:
+        """The picture a tool returns: here a plain one of the right size. A test that needs
+        the map and the items in it overrides this."""
+        del arguments
+        colour = (shade, int(region["x_px"]) % 256, int(region["y_px"]) % 256)
+        return Image.new("RGB", size, colour)
 
     # --- the tools ----------------------------------------------------------------------------
 

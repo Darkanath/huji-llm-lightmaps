@@ -1,6 +1,6 @@
 # Workspace contract
 
-**Contract version**: 1.0.0
+**Contract version**: 1.1.0
 
 Everything the workspace screen asks of the backend and everything it receives
 (spec `specs/002-ui-workspace/spec.md`, "Backend Contract"). The screen depends on this folder
@@ -45,7 +45,7 @@ refusals apart by `kind`, never by status code or by the text of `message`.
 |---------|-------|
 | Submit a map | `format_not_accepted`, `file_too_large`, `dimension_too_large` (each with `limit`), `not_an_image`, `trace_running` |
 | Confirm a grid | `columns_out_of_range` (with `limit`), `cell_too_small`, `no_complete_row`, `crop_too_large` (with `nearest_columns`), `crop_consent_required`, `trace_running` |
-| Start a trace | `grid_not_confirmed`, `model_unknown`, `provider_key_missing`, `trace_running` |
+| Start a trace | `grid_not_confirmed`, `model_unknown`, `provider_key_missing`, `trace_running`, `screen_too_old` |
 | Stream | `stream_already_opened` |
 | Export | `nothing_to_export`, `trace_running`, `export_unavailable` |
 | Any | `map_not_found`, `trace_not_found`, `invalid_request`, `internal_error` |
@@ -87,12 +87,20 @@ they are not kinds of this contract.
 | `wall_placed` | `id`, `a`, `b` | No |
 | `portal_placed` | `id`, `a`, `b` | No |
 | `light_placed` | `id`, `position` | No |
+| `items_changed` | `items` (`{id, a, b}` or `{id, position}`), `by`, `reason` | No |
+| `items_removed` | `ids`, `by`, `reason` | No |
+| `wall_opened` | `wall_id`, `pieces` (none, one or two), `portal`, `by`, `reason` | No |
+| `items_accepted` | `ids` | No |
 | `completed` | `counts`, `elapsed_seconds`, `cost`, `model` | Yes |
 | `failed` | `reason_kind`, `reason`, `counts`; `elapsed_seconds` and `cost` or null | Yes |
 | `capped` | `reason`, `counts`, `elapsed_seconds`, `cost` | Yes |
 | `cancelled` | `counts`; `elapsed_seconds` and `cost` or null | Yes |
 
-Every event also carries `type`, `trace_id` and `seq`.
+Every event also carries `type`, `trace_id` and `seq`. `wall_placed`, `portal_placed` and
+`light_placed` also carry an optional `state`, `provisional` or `accepted`; absent, it is
+`accepted`. The four events from `items_changed` on arrive with 1.1.0; each is specified with
+its effect on the map and its feed line in CR-011 to CR-016 below and in the contract
+additions of Feature 004 (`specs/004-orchestrated-trace/contracts/workspace-1.1.0.md`).
 
 ## Rules
 
@@ -121,6 +129,22 @@ The numbers are those of the specification.
   or the page is reloaded or closed, the backend stops that trace as it would on a cancel. A
   trace cannot be rejoined: a second request for its stream is refused with
   `stream_already_opened`.
+- **CR-011**: An item is `provisional` or `accepted`. It changes or leaves the map only by
+  `items_changed`, `items_removed`, `wall_opened` and `items_accepted`. An item named by one of
+  them is one the stream placed earlier and has not removed; a backend never names another.
+- **CR-012**: `counts` of an ending event are the items on the map when it is sent, both
+  states together. A screen's own counts while the trace runs are the items it holds.
+- **CR-013**: The export contains exactly the items on the map when the trace ended, both
+  states together (this extends CR-005).
+- **CR-014**: A backend that may send `items_changed`, `items_removed` or `wall_opened` in a
+  trace refuses to start that trace without `changeable_geometry: true`, with
+  `screen_too_old` (409), before doing any work.
+- **CR-015**: A screen that receives one of the four events naming an item it does not hold
+  treats the stream as it treats a gap in `seq`: the trace failed, reason "connection lost".
+  An item the screen itself declined to draw (outside the grid) is not such a case.
+- **CR-016**: An export may be marked `partial` after a `completed` trace, when the backend
+  knows part of the map was not finished. The screen shows the mark as it does after any
+  other ending. (1.0.0 said only when it must be partial, not that it is complete otherwise.)
 
 ### The grid rule
 
@@ -155,6 +179,11 @@ is refused; the nearest usable number of columns is 58.
   field, a new `kind`, a new request. A correction to wording raises the patch version.
 - A screen built against `1.m` works with a backend reporting `1.n` where `n >= m`, and
   refuses any other version, saying so.
+- A screen of `1.0` accepts a backend of `1.1`, by the rule above, but cannot show a trace in
+  which items change or leave the map: it would keep drawing them. From `1.1.0` the check has
+  a second half. The start of a trace states `changeable_geometry`, and a backend that needs
+  it refuses a start without it (CR-014). A backend that only places items, as every backend
+  of `1.0` did, needs no such statement and serves a `1.0` screen as before.
 - A new event `type` is treated by an existing screen as an event it cannot understand: it
   is not drawn, the feed records that an item was ignored, and the trace continues.
 - The contract files, the version, the generated code and the contract tests change together

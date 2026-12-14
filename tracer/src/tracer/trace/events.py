@@ -16,7 +16,7 @@ The queue has one reader. The route itself is not here.
 """
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any, Final, Literal
 
 from tracer.clock import Clock
@@ -26,6 +26,9 @@ from tracer.contract.models import (
     Completed,
     Counts,
     Failed,
+    ItemsAccepted,
+    ItemsChanged,
+    ItemsRemoved,
     LightPlaced,
     ModelRef,
     Money,
@@ -34,6 +37,7 @@ from tracer.contract.models import (
     Reasoning,
     ToolCall,
     TraceEvent,
+    WallOpened,
     WallPlaced,
 )
 from tracer.trace.committed import LightSource, Point, Portal, Wall
@@ -45,12 +49,25 @@ type Event = (
     | WallPlaced
     | PortalPlaced
     | LightPlaced
+    | ItemsChanged
+    | ItemsRemoved
+    | WallOpened
+    | ItemsAccepted
     | Completed
     | Failed
     | Capped
     | Cancelled
 )
 """One event of the stream, as the generated contract model."""
+
+type ItemKind = Literal["wall", "portal", "light"]
+"""The kind of an item on the map."""
+
+type ItemState = Literal["provisional", "accepted"]
+"""Whether an item can still change (contract 1.1.0, CR-011)."""
+
+type Points = tuple[Point, ...]
+"""An item's place: its two ends for a wall or a portal, its position for a light source."""
 
 ENDING_TYPES: Final = frozenset({"completed", "failed", "capped", "cancelled"})
 """The event types that end a trace; exactly one is emitted (CR-003)."""
@@ -77,6 +94,20 @@ END: Final = _Marker("END")
 
 def _xy(point: Point) -> dict[str, float]:
     return {"x": point[0], "y": point[1]}
+
+
+def _state(state: ItemState | None) -> dict[str, str]:
+    return {} if state is None else {"state": state}
+
+
+def _piece(item_id: str, a: Point, b: Point, state: ItemState) -> dict[str, Any]:
+    return {"id": item_id, "a": _xy(a), "b": _xy(b), "state": state}
+
+
+def _counted(kind: ItemKind, points: Points) -> None:
+    wanted = 1 if kind == "light" else 2
+    if len(points) != wanted:
+        raise ValueError(f"a {kind} has {wanted} point(s), not {len(points)}")
 
 
 class EventQueue:
@@ -157,22 +188,91 @@ class EventQueue:
         assert isinstance(event, ToolCall)
         return event
 
-    def emit_wall_placed(self, item_id: str, a: Point, b: Point) -> WallPlaced:
-        """A wall was committed."""
-        event = self.emit("wall_placed", id=item_id, a=_xy(a), b=_xy(b))
+    def emit_wall_placed(
+        self, item_id: str, a: Point, b: Point, state: ItemState | None = None
+    ) -> WallPlaced:
+        """A wall was placed. Without ``state`` the event carries none, which the contract
+        reads as accepted: the single agent's committed items."""
+        event = self.emit("wall_placed", id=item_id, a=_xy(a), b=_xy(b), **_state(state))
         assert isinstance(event, WallPlaced)
         return event
 
-    def emit_portal_placed(self, item_id: str, a: Point, b: Point) -> PortalPlaced:
-        """A portal was committed."""
-        event = self.emit("portal_placed", id=item_id, a=_xy(a), b=_xy(b))
+    def emit_portal_placed(
+        self, item_id: str, a: Point, b: Point, state: ItemState | None = None
+    ) -> PortalPlaced:
+        """A portal was placed; ``state`` as for a wall."""
+        event = self.emit("portal_placed", id=item_id, a=_xy(a), b=_xy(b), **_state(state))
         assert isinstance(event, PortalPlaced)
         return event
 
-    def emit_light_placed(self, item_id: str, position: Point) -> LightPlaced:
-        """A light source was committed."""
-        event = self.emit("light_placed", id=item_id, position=_xy(position))
+    def emit_light_placed(
+        self, item_id: str, position: Point, state: ItemState | None = None
+    ) -> LightPlaced:
+        """A light source was placed; ``state`` as for a wall."""
+        event = self.emit("light_placed", id=item_id, position=_xy(position), **_state(state))
         assert isinstance(event, LightPlaced)
+        return event
+
+    def emit_placed(
+        self, kind: ItemKind, item_id: str, points: Points, state: ItemState
+    ) -> WallPlaced | PortalPlaced | LightPlaced:
+        """An item of the team's map was placed, in its state: the placed event of its kind.
+        A wall or a portal has two points and a light source one; anything else is refused
+        with ``ValueError`` and nothing is emitted."""
+        _counted(kind, points)
+        if kind == "light":
+            return self.emit_light_placed(item_id, points[0], state)
+        if kind == "wall":
+            return self.emit_wall_placed(item_id, points[0], points[1], state)
+        return self.emit_portal_placed(item_id, points[0], points[1], state)
+
+    def emit_items_changed(
+        self, items: Iterable[tuple[str, Points]], by: str, reason: str
+    ) -> ItemsChanged:
+        """Items already on the map lie elsewhere now: one event for the whole batch."""
+        changed: list[dict[str, Any]] = []
+        for item_id, points in items:
+            if len(points) == 2:
+                changed.append({"id": item_id, "a": _xy(points[0]), "b": _xy(points[1])})
+            elif len(points) == 1:
+                changed.append({"id": item_id, "position": _xy(points[0])})
+            else:
+                raise ValueError(f"the item {item_id!r} is given {len(points)} points")
+        event = self.emit("items_changed", items=changed, by=by, reason=reason)
+        assert isinstance(event, ItemsChanged)
+        return event
+
+    def emit_items_removed(self, ids: Iterable[str], by: str, reason: str) -> ItemsRemoved:
+        """Items left the map: one event for the whole batch."""
+        event = self.emit("items_removed", ids=list(ids), by=by, reason=reason)
+        assert isinstance(event, ItemsRemoved)
+        return event
+
+    def emit_wall_opened(
+        self,
+        wall_id: str,
+        pieces: Sequence[tuple[str, Point, Point, ItemState]],
+        portal: tuple[str, Point, Point, ItemState],
+        by: str,
+        reason: str,
+    ) -> WallOpened:
+        """A wall was cut for a portal: the wall leaves, its pieces and the portal arrive,
+        in one event (so the map never shows one without the other)."""
+        event = self.emit(
+            "wall_opened",
+            wall_id=wall_id,
+            pieces=[_piece(*piece) for piece in pieces],
+            portal=_piece(*portal),
+            by=by,
+            reason=reason,
+        )
+        assert isinstance(event, WallOpened)
+        return event
+
+    def emit_items_accepted(self, ids: Iterable[str]) -> ItemsAccepted:
+        """Items became accepted."""
+        event = self.emit("items_accepted", ids=list(ids))
+        assert isinstance(event, ItemsAccepted)
         return event
 
     def emit_completed(

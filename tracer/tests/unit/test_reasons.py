@@ -16,7 +16,7 @@ from tracer.api import problems
 from tracer.api.problems import problem, status_for
 from tracer.contract.models import Limit, Problem
 from tracer.trace import reasons
-from tracer.trace.reasons import Cause, Reason, reason_for
+from tracer.trace.reasons import Cause, Reason, reason_for, tile_failed
 
 ROOT = Path(__file__).resolve().parents[3]
 OPENAPI = json.loads((ROOT / "contracts/workspace/v1/openapi.json").read_text())
@@ -174,7 +174,7 @@ def _statuses_in_openapi() -> dict[str, set[int]]:
 
 
 def test_the_contract_lists_the_kinds_the_table_expects() -> None:
-    assert len(_problem_kinds_of_the_contract()) == 20
+    assert len(_problem_kinds_of_the_contract()) == 21
 
 
 def test_every_kind_has_the_one_status_openapi_gives_it() -> None:
@@ -281,3 +281,47 @@ def test_the_unknown_address_statuses_are_allowed_for_invalid_request() -> None:
 def test_problems_has_no_web_import() -> None:
     source = Path(problems.__file__).read_text()
     assert not re.search(r"^\s*(import|from)\s+(fastapi|starlette)", source, re.MULTILINE)
+
+
+# --- a failed tile (orchestrated trace, T045; spec FR-052) ------------------------------------
+
+
+def test_a_tile_failed_by_its_steps_names_who_the_limit_and_the_tile() -> None:
+    assert tile_failed("out_of_steps", "Walls, tile 2", tile=2, steps=20) == (
+        "Walls, tile 2 used up its 20 steps before its work was done. Tile 2 is recorded as "
+        "failed; the trace goes on with what is placed."
+    )
+
+
+def test_a_tile_failed_by_unusable_output_names_who_and_the_tile() -> None:
+    assert tile_failed("unusable_output", "Reviewer, tile 3", tile=3) == (
+        "Reviewer, tile 3 gave output that could not be used. Tile 3 is recorded as failed; "
+        "the trace goes on with what is placed."
+    )
+
+
+def test_a_map_of_one_tile_is_named_as_the_map() -> None:
+    assert tile_failed("unusable_output", "Portals", tile=None) == (
+        "Portals gave output that could not be used. The map is recorded as failed; the "
+        "trace goes on with what is placed."
+    )
+
+
+def test_one_step_is_singular() -> None:
+    assert tile_failed("out_of_steps", "Walls", tile=None, steps=1).startswith(
+        "Walls used up its 1 step before its work was done."
+    )
+
+
+def test_a_tile_failed_by_its_steps_requires_the_limit() -> None:
+    with pytest.raises(ValueError, match="needs the steps"):
+        tile_failed("out_of_steps", "Walls", tile=None)
+
+
+def test_a_tile_failed_by_unusable_output_refuses_a_limit() -> None:
+    with pytest.raises(ValueError, match="takes no steps"):
+        tile_failed("unusable_output", "Walls", tile=None, steps=20)
+
+
+def test_every_way_a_tile_fails_has_a_sentence_and_no_other() -> None:
+    assert set(reasons.TILE_FAILURES) == {"out_of_steps", "unusable_output"}

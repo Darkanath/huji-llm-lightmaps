@@ -94,6 +94,7 @@ function fakeController(changes: Partial<WorkspaceState>, trace: TraceState = id
     confirmGrid: () => Promise.resolve(),
     selectModel: () => undefined,
     setShowToolCalls: () => undefined,
+    setSegmentMap: () => undefined,
     startTrace: () => Promise.resolve(),
     cancelTrace: () => Promise.resolve(),
     download: () => Promise.resolve(),
@@ -432,7 +433,7 @@ describe.skip("where the focus goes (FR-096)", () => {
     const controller = fakeController({ ...withMap, drawerOpen: false, openStep: 3 }, runningTrace);
     render(<Workspace controller={controller} />);
     drawerButton().focus();
-    controller.set({ drawerOpen: true, openStep: 4 });
+    controller.set({ drawerOpen: true, openStep: 5 });
     expect(document.activeElement).toBe(stepHeader("Export"));
   });
 

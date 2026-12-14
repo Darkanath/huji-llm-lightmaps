@@ -33,6 +33,19 @@ const groups: Groups = [
   },
 ];
 
+/** Options with a mark between the label and the description. */
+const marked: Groups = [
+  {
+    id: "marked",
+    legend: "Marked",
+    options: [
+      { value: "m1", label: "Gamma Two", mark: <span>Last used</span>, description: "Slow", trailing: <span>New</span> },
+      { value: "m2", label: "Gamma Three", mark: <span>Last used</span> },
+      { value: "m3", label: "Gamma Four", description: "Quick" },
+    ],
+  },
+];
+
 function Harness(props: {
   initial?: string | null;
   onChange?: (value: string) => void;
@@ -99,6 +112,20 @@ describe("RadioGroup", () => {
     expect(describedBy(radio("Alpha Two"))).toBe("Even | Last used");
     expect(describedBy(radio("Gamma One"))).toBe("New");
     expect(radio("Alpha Three").hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("shows a mark between the label and the description, and reads it first", () => {
+    render(<RadioGroup name="marked" label="Marked options" groups={marked} value="m1" onChange={() => {}} />);
+    const all = radio("Gamma Two").closest("label");
+    expect(all?.textContent).toBe("Gamma TwoLast usedSlowNew");
+    expect([...(all?.querySelectorAll("[data-slot]") ?? [])].map((slot) => slot.getAttribute("data-slot"))).toEqual([
+      "mark",
+      "description",
+      "trailing",
+    ]);
+    expect(describedBy(radio("Gamma Two"))).toBe("Last used | Slow | New");
+    expect(describedBy(radio("Gamma Three"))).toBe("Last used");
+    expect(radio("Gamma Four").closest("label")?.querySelector("[data-slot='mark']")).toBe(null);
   });
 
   it("shows the description before the trailing content, and nothing in place of an absent one", () => {

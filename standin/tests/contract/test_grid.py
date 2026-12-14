@@ -25,6 +25,7 @@ from tests.contract.conftest import (
     Document,
     StartBackend,
     read_json,
+    trace_start,
     validate_body,
     validate_problem,
 )
@@ -487,7 +488,7 @@ def test_confirming_a_grid_discards_the_trace(backend: Backend, client: httpx.Cl
     map_id = submit_flat(backend, client, 400, 300)
     confirmed(confirm(client, map_id, 4, False))
     model_id = backend.configuration["workspace"]["providers"][0]["models"][0]["id"]
-    started = client.post(f"{API}/traces", json={"map_id": map_id, "model_id": model_id})
+    started = client.post(f"{API}/traces", json=trace_start(map_id, model_id))
     assert started.status_code == 201, started.text
     trace: Document = started.json()
 
@@ -503,7 +504,7 @@ def test_a_trace_discarded_by_a_new_grid_cannot_be_cancelled(
     map_id = submit_flat(backend, client, 400, 300)
     confirmed(confirm(client, map_id, 4, False))
     model_id = backend.configuration["workspace"]["providers"][0]["models"][0]["id"]
-    started = client.post(f"{API}/traces", json={"map_id": map_id, "model_id": model_id})
+    started = client.post(f"{API}/traces", json=trace_start(map_id, model_id))
     assert started.status_code == 201, started.text
     trace: Document = started.json()
 

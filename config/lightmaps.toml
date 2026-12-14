@@ -9,7 +9,10 @@
 [toolbox]
 
 # Tolerance defaults, in grid cells (FR-049, FR-050); the angle is in degrees.
-# snap_tolerance = 0.25
+# snap_tolerance is stated, not commented out, because the tracer reads it too and has no
+# default of its own: a grid whose origin lies further than this from the image's corner is
+# reported as offset from the corner.
+snap_tolerance = 0.25
 # join_tolerance = 0.10
 # merge_gap_tolerance = 0.10
 # duplicate_tolerance = 0.10
@@ -22,7 +25,9 @@
 # max_tolerance = 2
 # max_merge_angle_tolerance_deg = 15
 # max_candidates = 60
-# largest_max_candidates = 500
+# largest_max_candidates is stated, not commented out, because the tracer reads it too and has
+# no default of its own: it checks [tracer.team].max_candidates_handed_over against it.
+largest_max_candidates = 500
 # max_proposals = 5
 # largest_max_proposals = 10
 # max_areas = 256
@@ -33,7 +38,9 @@
 # max_input_image_px is stated, not commented out, because the workspace's backend reads it
 # too and has no defaults of its own (specs/002-ui-workspace/research.md R4).
 max_input_image_px = 8192
-# max_output_image_px = 4096
+# max_output_image_px is stated for the same reason: the tracer asks for a picture beyond it
+# in parts and joins them.
+max_output_image_px = 4096
 # max_scale = 8
 
 # Export checks stated in pixels.
@@ -130,6 +137,10 @@ duration_seconds = 30
 # The API keys are not in this file: it holds only the name of each provider's variable.
 [tracer]
 
+# Who traces: "team" (an orchestrator, three placing roles and a reviewer, with the settings
+# of [tracer.team]) or "single" (one agent through the phases of [[tracer.phases]]).
+agent = "team"
+
 # --- Limits and timing -------------------------------------------------------------------
 # The most one trace may cost, as text so that no binary rounding touches it, and its currency.
 budget_cap = "1.00"
@@ -142,8 +153,9 @@ max_actions_per_step = 4
 # The most items a trace may commit.
 max_committed_items = 2000
 # The most feed lines a trace may produce. step_limit * (2 + max_actions_per_step) must not
-# exceed it: with these values 80 * 6 = 480 against 500.
-max_feed_lines = 500
+# exceed it: with these values 80 * 6 = 480 against 2000. A trace of the team divides these
+# lines among its parts ([tracer.team].feed_share_brief and feed_share_final_check).
+max_feed_lines = 2000
 # The longest note and the longest provider reasoning line, in characters.
 max_note_chars = 200
 max_reasoning_chars = 300
@@ -178,6 +190,102 @@ intensity = 1.0
 [tracer.portal]
 # "closed" or "open".
 state = "closed"
+
+# --- The team (orchestrated trace) -------------------------------------------------------
+# Used when agent = "team". budget_cap, step_limit, max_trace_seconds and [[tracer.phases]]
+# above govern the single agent only; every other setting of [tracer] governs both.
+[tracer.team]
+# The most model calls of one role on one tile in one round, and of the final check.
+steps_per_conversation = 20
+final_check_steps = 20
+# Rounds of review per tile. The last cannot send work back.
+review_rounds = 2
+# Whether the walls role is handed candidate lines found by the toolbox, and how many at most.
+# The number must be within the toolbox's own bound, [toolbox].largest_max_candidates.
+hand_over_candidates = true
+max_candidates_handed_over = 60
+# How far, in cells, a named end of an opening may lie from the wall it opens.
+opening_tolerance_cells = 0.25
+# The brief's five texts together; a longer brief is unusable output.
+max_brief_chars = 3000
+# A cell counts as seen closely by a conversation when a picture it was given, hand-over
+# included, showed the cell at this many pixels per cell or more. An agent that ends its
+# turn with items in cells it has not seen closely is told so once (spec FR-019a).
+close_look_px_per_cell = 100
+# A wall's end within this distance, in cells, of another wall without touching it is a
+# near miss. The walls role is told of its own once, when it first ends its turn.
+near_miss_cells = 0.15
+# A reason is shortened to this many characters, visibly.
+max_reason_chars = 200
+# Feed lines set aside for the brief and for the final check. The rest of max_feed_lines is
+# divided among the tiles; the two together must be below max_feed_lines.
+feed_share_brief = 10
+feed_share_final_check = 100
+
+# The limits of a trace of the whole map as one tile.
+[tracer.team.unsegmented]
+budget_cap = "2.00"
+max_trace_seconds = 900
+
+# The limits of a trace of a map cut into more than one tile, and how it is cut. The limits
+# grow with the tiles: a fixed part, for the brief and the final check, and a part for each
+# tile. With these values a map of 4 tiles may cost 1.00 + 4 * 1.00 = 5.00 and run for
+# 300 + 4 * 360 = 1740 seconds. A map that fits one tile is held to [tracer.team.unsegmented].
+# A tile's side and the least overlap between neighbours are in cells; the overlap must be
+# below the side.
+[tracer.team.segmented]
+budget_cap_fixed = "1.00"
+budget_cap_per_tile = "1.00"
+max_trace_seconds_fixed = 300
+max_trace_seconds_per_tile = 360
+tile_size_cells = 14
+tile_overlap_cells = 3
+
+# The texts shown as phases. Each must hold exactly the places it holds here.
+[tracer.team.phases]
+brief = "Reading the map"
+tile = "Tile {tile} of {tiles}: {role}"
+tile_alone = "{role}"
+again = "{phase}, again"
+final_check = "Checking the whole map"
+
+# One table per agent of the team. name is shown in phases and beside each change; model is
+# "user" for the model the user picked, or the id of a model of [workspace]; a prompt is a
+# file under tracer/prompts/; tools are the toolbox actions offered, among crop_region,
+# overlay_geometry, detect_segments, snap_points, merge_segments and join_endpoints.
+[tracer.team.roles.orchestrator]
+name = "Orchestrator"
+model = "user"
+prompt_brief = "team/brief.md"
+prompt_final_check = "team/final_check.md"
+# What a placing role is given after the reviewer sent its work back.
+prompt_again = "team/again.md"
+tools_brief = []
+tools_final_check = ["crop_region", "overlay_geometry", "detect_segments", "join_endpoints"]
+
+[tracer.team.roles.walls]
+name = "Walls"
+model = "user"
+prompt = "team/walls.md"
+tools = ["crop_region", "detect_segments", "snap_points", "merge_segments", "join_endpoints", "overlay_geometry"]
+
+[tracer.team.roles.portals]
+name = "Portals"
+model = "user"
+prompt = "team/portals.md"
+tools = ["crop_region", "overlay_geometry"]
+
+[tracer.team.roles.lights]
+name = "Light sources"
+model = "user"
+prompt = "team/lights.md"
+tools = ["crop_region", "overlay_geometry"]
+
+[tracer.team.roles.reviewer]
+name = "Reviewer"
+model = "user"
+prompt = "team/reviewer.md"
+tools = ["crop_region", "overlay_geometry"]
 
 # --- Phases, in order -------------------------------------------------------------------
 # name is shown to the user; prompt is a file in tracer/prompts/.

@@ -96,6 +96,12 @@ class _Action(_Shape):
     description: ClassVar[str]
 
 
+Shape = _Shape
+ActionShape = _Action
+"""The base of every part and of every action's shape, for the shapes of the team
+(``tracer.team.actions``)."""
+
+
 # --- toolbox actions -------------------------------------------------------------------------
 
 
@@ -298,12 +304,16 @@ def _schema(shape: type[_Action]) -> dict[str, Any]:
     return schema
 
 
+def tool_definitions(offered: Mapping[str, type[_Action]]) -> tuple[ToolDefinition, ...]:
+    """The tool definition of each offered action, in the order given."""
+    return tuple(
+        ToolDefinition(name, shape.description, _schema(shape)) for name, shape in offered.items()
+    )
+
+
 def offered_tools() -> tuple[ToolDefinition, ...]:
     """The thirteen tool definitions, in the order of ``OFFERED_ACTIONS``."""
-    return tuple(
-        ToolDefinition(name, shape.description, _schema(shape))
-        for name, shape in OFFERED_ACTIONS.items()
-    )
+    return tool_definitions(OFFERED_ACTIONS)
 
 
 # --- the check of an answer -------------------------------------------------------------------

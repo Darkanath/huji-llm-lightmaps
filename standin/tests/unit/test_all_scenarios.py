@@ -1,11 +1,14 @@
-"""The six scenarios the stand-in ships (FR-077; data-model.md, section 4 "Scenario").
+"""The scenarios the stand-in ships: the six of FR-077 (data-model.md, section 4 "Scenario")
+and ``changes``, added with contract 1.1.0 (specs/004-orchestrated-trace/data-model.md,
+section 9).
 
-The committed ``standin/scenarios`` folder holds exactly six files. All six are loaded and
+The committed ``standin/scenarios`` folder holds exactly these seven files. All are loaded and
 checked at startup whichever one is active, so a broken one stops the service, naming it.
 What ``failure``, ``capped`` and ``no-key`` change of the sample is in ``test_scenarios.py``;
 what ``estimated-grid`` and ``rejected-upload`` change is here.
 """
 
+import asyncio
 import json
 import shutil
 import tomllib
@@ -15,6 +18,8 @@ from typing import Any
 import pytest
 
 from standin import config, scenarios
+from standin.player import play
+from standin.session import Trace
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 COMMITTED_FOLDER = REPOSITORY / "standin" / "scenarios"
@@ -22,6 +27,9 @@ COMMITTED_CONFIG = REPOSITORY / "config" / "lightmaps.toml"
 
 FR_077 = ("success", "failure", "capped", "no-key", "estimated-grid", "rejected-upload")
 """The named scenarios the stand-in must offer. Stated here once."""
+SHIPPED = (*FR_077, "changes")
+"""Every file of the committed folder."""
+CONTRACT_EXAMPLES = REPOSITORY / "contracts" / "workspace" / "v1" / "examples"
 
 type File = dict[str, Any]
 
@@ -52,28 +60,28 @@ def differing(file: File, sample: File) -> set[str]:
 # The folder
 
 
-def test_the_committed_folder_holds_exactly_the_six_scenarios_of_fr_077() -> None:
+def test_the_committed_folder_holds_exactly_the_six_scenarios_of_fr_077_and_changes() -> None:
     """One file more or one fewer fails this: the folder is what the image ships."""
     held = sorted(entry.name for entry in COMMITTED_FOLDER.iterdir())
 
-    assert held == sorted(f"{name}{config.SCENARIO_SUFFIX}" for name in FR_077)
-    assert config.scenario_names(COMMITTED_FOLDER) == sorted(FR_077)
+    assert held == sorted(f"{name}{config.SCENARIO_SUFFIX}" for name in SHIPPED)
+    assert config.scenario_names(COMMITTED_FOLDER) == sorted(SHIPPED)
 
 
-def test_the_committed_configuration_names_one_of_the_six() -> None:
+def test_the_committed_configuration_names_one_of_them() -> None:
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
 
-    assert started.config.scenario in FR_077
+    assert started.config.scenario in SHIPPED
 
 
 # Startup
 
 
-@pytest.mark.parametrize("active", FR_077)
-def test_all_six_load_at_startup_whichever_is_active(tmp_path: Path, active: str) -> None:
+@pytest.mark.parametrize("active", SHIPPED)
+def test_all_load_at_startup_whichever_is_active(tmp_path: Path, active: str) -> None:
     started = scenarios.startup(configuration(tmp_path, active), COMMITTED_FOLDER)
 
-    assert sorted(started.scenarios) == sorted(FR_077)
+    assert sorted(started.scenarios) == sorted(SHIPPED)
     assert started.config.scenario == active
     assert started.active is started.scenarios[active]
     assert started.active.name == active
@@ -81,12 +89,12 @@ def test_all_six_load_at_startup_whichever_is_active(tmp_path: Path, active: str
         assert scenario.name == name
 
 
-@pytest.mark.parametrize("broken", FR_077)
+@pytest.mark.parametrize("broken", SHIPPED)
 def test_a_broken_file_stops_startup_naming_it_though_another_is_active(
     tmp_path: Path, broken: str
 ) -> None:
     """The broken file is a copy of the committed one without its ending event."""
-    active = FR_077[(FR_077.index(broken) + 1) % len(FR_077)]
+    active = SHIPPED[(SHIPPED.index(broken) + 1) % len(SHIPPED)]
     folder = tmp_path / "scenarios"
     shutil.copytree(COMMITTED_FOLDER, folder)
     path = folder / f"{broken}{config.SCENARIO_SUFFIX}"
@@ -139,3 +147,186 @@ def test_the_rejected_upload_scenario_rejects_with_the_kind_that_states_no_limit
     started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
 
     assert started.scenarios["rejected-upload"].upload_reject == "not_an_image"
+
+
+# Contract 1.1.0 changed the player; the six play as they did
+
+
+class _NoWait:
+    """A clock on which every event is due at once."""
+
+    def now(self) -> float:
+        return 0.0
+
+    async def sleep(self, seconds: float) -> None:
+        raise AssertionError("nothing to wait for")
+
+
+PLACED = {"wall_placed": "walls", "portal_placed": "portals", "light_placed": "lights"}
+COLUMNS, ROWS = 40, 30
+
+
+def _expected(file: File, model: config.Model) -> list[File]:
+    """The events of a file as 1.0.0 played them, worked out from the file alone."""
+
+    def point(position: File) -> File:
+        snap = position["snap"]
+        return {
+            "x": round(position["u"] * COLUMNS * snap) / snap,
+            "y": round(position["v"] * ROWS * snap) / snap,
+        }
+
+    counts = dict.fromkeys(PLACED.values(), 0)
+    expected = list[File]()
+    for seq, timed in enumerate(file["trace"]["events"], start=1):
+        event: File = {**timed["event"], "trace_id": "t", "seq": seq}
+        for field in ("a", "b", "position"):
+            if field in event and event["type"] in PLACED:
+                event[field] = point(event[field])
+        if event["type"] in PLACED:
+            counts[PLACED[event["type"]]] += 1
+        if event["type"] in ("completed", "failed", "capped"):
+            event |= {"counts": dict(counts), "elapsed_seconds": 0.0}
+            event["cost"] = file["trace"]["cost"]
+        if event["type"] == "completed":
+            event["model"] = {"id": model.id, "name": model.name}
+        expected.append(event)
+    return expected
+
+
+@pytest.mark.parametrize("name", FR_077)
+def test_each_of_the_six_plays_the_same_events_as_before(name: str) -> None:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    model = started.config.providers[0].models[0]
+    file = committed(name)
+    if "same_as" in file["trace"]:
+        file = committed(file["trace"]["same_as"])
+    trace = Trace("t", model)
+    trace.open_stream()
+
+    async def collect() -> list[File]:
+        return [
+            event.model_dump(mode="json", exclude_unset=True)
+            async for event in play(
+                started.scenarios[name],
+                trace,
+                columns=COLUMNS,
+                rows=ROWS,
+                duration_seconds=0,
+                clock=_NoWait(),
+            )
+        ]
+
+    events = asyncio.run(collect())
+
+    assert events == _expected(file, model)
+    assert not any("state" in event for event in events)
+    assert not started.scenarios[name].changes_geometry
+
+
+# The seventh scenario: geometry that changes
+
+
+def _changes() -> scenarios.Scenario:
+    started = scenarios.startup({config.CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    return started.scenarios["changes"]
+
+
+def _of[Scripted](kind: type[Scripted]) -> list[Scripted]:
+    return [timed.event for timed in _changes().events if isinstance(timed.event, kind)]
+
+
+def test_changes_places_about_twenty_items_all_provisional_in_three_phases() -> None:
+    walls, portals, lights = (
+        _of(scenarios.ScriptedWall),
+        _of(scenarios.ScriptedPortal),
+        _of(scenarios.ScriptedLight),
+    )
+
+    assert 18 <= len(walls) + len(portals) + len(lights) <= 22
+    assert min(len(walls), len(portals), len(lights)) >= 2
+    assert {item.state for item in (*walls, *portals, *lights)} == {"provisional"}
+    assert [(phase.position, phase.total) for phase in _of(scenarios.ScriptedPhase)] == [
+        (1, 3),
+        (2, 3),
+        (3, 3),
+    ]
+
+
+def test_changes_holds_two_changes_two_removals_one_opened_wall_and_two_acceptances() -> None:
+    changed = _of(scenarios.ScriptedItemsChanged)
+    removed = _of(scenarios.ScriptedItemsRemoved)
+    opened = _of(scenarios.ScriptedWallOpened)
+
+    assert (len(changed), len(removed), len(opened)) == (2, 2, 1)
+    assert len(_of(scenarios.ScriptedItemsAccepted)) == 2
+    assert isinstance(_changes().ending, scenarios.ScriptedCompleted)
+    assert _changes().changes_geometry
+    # A wall and a light source each move, and each leave: both shapes of an item are shown.
+    assert sorted(item.position is None for event in changed for item in event.items) == [
+        False,
+        True,
+    ]
+    assert len(opened[0].pieces) == 2
+    for event in (*changed, *removed, *opened):
+        assert event.by.strip()
+        assert event.reason.strip()
+
+
+def test_changes_ends_with_every_item_on_the_map_accepted() -> None:
+    state = dict[str, str]()
+    for timed in _changes().events:
+        event = timed.event
+        if isinstance(
+            event, scenarios.ScriptedWall | scenarios.ScriptedPortal | scenarios.ScriptedLight
+        ):
+            assert event.state is not None
+            state[event.id] = event.state
+        elif isinstance(event, scenarios.ScriptedItemsRemoved):
+            for item_id in event.ids:
+                del state[item_id]
+        elif isinstance(event, scenarios.ScriptedWallOpened):
+            del state[event.wall_id]
+            for piece in (*event.pieces, event.portal):
+                state[piece.id] = piece.state
+        elif isinstance(event, scenarios.ScriptedItemsAccepted):
+            for item_id in event.ids:
+                assert state[item_id] == "provisional", f"{item_id} is accepted once"
+                state[item_id] = "accepted"
+
+    assert set(state.values()) == {"accepted"}
+
+
+def test_the_contracts_example_is_the_changes_scenario_as_played() -> None:
+    """``examples/changes.jsonl`` is recorded from the scenario: on the grid of the contract's
+    worked example, 40 by 30, over 30 seconds, by the model of the other examples."""
+    model = config.Model(id="example-model", name="Example Model", description=None)
+    trace = Trace("trace-0001", model)
+    trace.open_stream()
+
+    class Clock:
+        time = 0.0
+
+        def now(self) -> float:
+            return self.time
+
+        async def sleep(self, seconds: float) -> None:
+            self.time += seconds
+
+    async def collect() -> list[str]:
+        return [
+            event.model_dump_json(exclude_unset=True)
+            async for event in play(
+                _changes(), trace, columns=COLUMNS, rows=ROWS, duration_seconds=30, clock=Clock()
+            )
+        ]
+
+    played = asyncio.run(collect())
+    recorded = (CONTRACT_EXAMPLES / "changes.jsonl").read_text(encoding="utf-8").splitlines()
+
+    assert [json.loads(line) for line in recorded[:-1]] == [
+        json.loads(line) for line in played[:-1]
+    ]
+    ending, played_ending = json.loads(recorded[-1]), json.loads(played[-1])
+    assert ending.pop("elapsed_seconds") == pytest.approx(played_ending.pop("elapsed_seconds"))  # pyright: ignore[reportUnknownMemberType]
+    assert ending == played_ending

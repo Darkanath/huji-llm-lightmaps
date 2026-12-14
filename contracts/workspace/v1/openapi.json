@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "VTT Lightmap Tracer: workspace contract",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "summary": "Everything the workspace screen asks of the backend and everything it receives.",
     "description": "The rules that go with these requests are in README.md beside this file. Body shapes are in schemas/api.schema.json and the events of a trace's stream in schemas/events.schema.json. Every refusal has a Problem body; the screen tells refusals apart by its kind, not by the status code. Any request may be refused with invalid_request (422) or internal_error (500)."
   },
@@ -377,7 +377,7 @@
             }
           },
           "409": {
-            "description": "grid_not_confirmed, provider_key_missing or trace_running.",
+            "description": "grid_not_confirmed, provider_key_missing, trace_running or screen_too_old (the backend may change or remove items in this trace and the start does not state that the screen applies such changes).",
             "content": {
               "application/json": {
                 "schema": {

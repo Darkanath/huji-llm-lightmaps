@@ -10,8 +10,9 @@ A point is an ``(x, y)`` tuple of floats, in grid cells from the top-left corner
 image (x to the right, y down). Coordinates are kept exactly as the model gave them.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 type Point = tuple[float, float]
 """A position in grid cells: ``(x, y)``."""
@@ -52,6 +53,37 @@ KIND_NAMES: dict[type, str] = {Wall: "wall", Portal: "portal", LightSource: "lig
 def kind_name(item: Item) -> str:
     """The word for the item's kind."""
     return KIND_NAMES[type(item)]
+
+
+class _Ends(Protocol):
+    @property
+    def id(self) -> str: ...
+    @property
+    def a(self) -> Point: ...
+    @property
+    def b(self) -> Point: ...
+
+
+class _Position(Protocol):
+    @property
+    def id(self) -> str: ...
+    @property
+    def position(self) -> Point: ...
+
+
+class ItemsOnTheMap(Protocol):
+    """What the export and the counts read of whatever holds the items on the map: the single
+    agent's ``CommittedItems`` or the team's ``tracer.trace.items.MapItems``."""
+
+    @property
+    def count(self) -> int: ...
+    @property
+    def walls(self) -> Sequence[_Ends]: ...
+    @property
+    def portals(self) -> Sequence[_Ends]: ...
+    @property
+    def lights(self) -> Sequence[_Position]: ...
+    def item_with_id(self, item_id: str) -> object | None: ...
 
 
 class CommittedItems:

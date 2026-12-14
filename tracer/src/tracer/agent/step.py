@@ -25,7 +25,7 @@ Nothing here knows which provider is in use.
 
 import asyncio
 import io
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, Literal, NoReturn, Protocol, cast
@@ -66,6 +66,7 @@ from tracer.toolbox import (
     ToolboxUnreachable,
     ToolFailed,
     ToolOutcome,
+    ToolSucceeded,
 )
 from tracer.trace.calls import (
     CAPPED,
@@ -217,6 +218,19 @@ def correction(
     return entries
 
 
+def why_unusable(turn: ModelTurn, unusable: Unusable | None) -> str:
+    """Why an answer was not acted on, for the trace record: in the backend's own words,
+    with none of the model's. ``unusable`` is what the check of the answer found; none when
+    the answer did not end by asking for its actions, so that it was not checked."""
+    if not turn.tool_requests:
+        return "the answer asked for no action"
+    if unusable is None:
+        if turn.stop == "truncated":
+            return "the answer was cut off at the most output tokens"
+        return "the answer did not end by asking for its actions"
+    return "; ".join(f"action {reason.position}: {reason.problem}" for reason in unusable.reasons)
+
+
 # --- pictures ---------------------------------------------------------------------------------
 
 _MEDIA_TYPES: Final[frozenset[str]] = frozenset({"image/png", "image/jpeg", "image/webp"})
@@ -351,13 +365,27 @@ async def call_model(
 # --- one toolbox action -----------------------------------------------------------------------
 
 
+type Dress = Callable[[ToolboxAction, Mapping[str, object], bytes], bytes]
+"""Given the action, the tool's output and the picture it stored, the picture the model is to
+be shown: a conversation of the team adds the whole map's cell numbers to it."""
+
+
 async def toolbox_action(
-    parts: StepParts, *, step: int, request_id: str, action: ToolboxAction
+    parts: StepParts,
+    *,
+    step: int,
+    request_id: str,
+    action: ToolboxAction,
+    summary: str | None = None,
+    dress: Dress | None = None,
 ) -> ToolResultEntry:
     """Carry out one toolbox action: the call, its result for the model with any picture,
-    its line in the feed. The entry is failed when the action did not succeed."""
+    its line in the feed. The entry is failed when the action did not succeed.
+
+    ``summary`` is what the feed and the kept call say was asked for, when the caller words
+    it itself. ``dress`` is applied to the picture before the model is shown it."""
     started = parts.clock.now()
-    request_summary = summarise_request(action)
+    request_summary = summarise_request(action) if summary is None else summary
 
     def keep(outcome: ToolboxOutcome, summary: str, error_code: str | None = None) -> None:
         parts.calls.add(
@@ -394,6 +422,8 @@ async def toolbox_action(
     images: tuple[Picture, ...] = ()
     if result.image_id is not None:
         data = await asyncio.to_thread(parts.store.read_image, result.image_id)
+        if dress is not None and isinstance(outcome, ToolSucceeded):
+            data = await asyncio.to_thread(dress, action, outcome.output, data)
         max_px = parts.settings.model_image_max_px
         images = (await asyncio.to_thread(_picture, data, max_px),)
     said: Literal["succeeded", "failed"] = "succeeded" if result.succeeded else "failed"

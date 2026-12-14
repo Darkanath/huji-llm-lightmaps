@@ -7,8 +7,8 @@ a feed that can add a prefix or send nothing, items held by another store than t
 items, and a list of offered actions of its own.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal, NoReturn
@@ -17,7 +17,8 @@ import pytest
 from pydantic import BaseModel, ConfigDict
 
 from tests.replay.adapter import ask, turn
-from tests.replay.kit import Kit, build, play
+from tests.replay.kit import Kit, build, picture_size, play
+from tests.replay.service import image_bytes
 from tracer.adapters.base import ModelAdapter, ToolResultEntry, UserEntry
 from tracer.agent import answer
 from tracer.agent.actions import CropRegion, OverlayGeometry, Region, parse_answer
@@ -30,6 +31,7 @@ from tracer.agent.step import (
     call_model,
     correction,
     toolbox_action,
+    why_unusable,
 )
 from tracer.agent.toolbox_actions import PlacedItems, Supplied, call_for
 from tracer.clock import Clock
@@ -39,6 +41,7 @@ from tracer.store import Store
 from tracer.team.actor import Actor
 from tracer.toolbox import Toolbox, ToolFailed
 from tracer.trace.calls import CAPPED, NO_PHASE, Calls, Ending, ModelCall
+from tracer.trace.calls import ToolboxAction as KeptToolboxAction
 from tracer.trace.committed import LightSource, Portal, Wall
 from tracer.trace.cost import CostMeter, Usage
 
@@ -423,3 +426,126 @@ def test_an_answer_that_did_not_stop_for_its_actions_is_answered_so(stop: str, s
     (entry,) = correction(turn(request, stop=stop), None)  # type: ignore[arg-type]  # a Stop
 
     assert isinstance(entry, ToolResultEntry) and entry.failed and said in entry.text
+
+
+# --- what the team adds to a toolbox action (task T030) ---------------------------------------
+
+
+async def test_a_toolbox_action_can_be_summarised_in_the_callers_words(tmp_path: Path) -> None:
+    kit = build(tmp_path, [])
+    region = Region(x=0.0, y=0.0, width=1.0, height=1.0)
+
+    await play(
+        toolbox_action(
+            parts_of(kit),
+            step=1,
+            request_id="r1",
+            action=CropRegion(note="Look.", region=region),
+            summary="A closer look.",
+        ),
+        kit.clock,
+    )
+
+    assert kit.agent.calls.toolbox[0].request_summary == "A closer look."
+    assert kit.of(ToolCall)[0].request_summary == "A closer look."
+
+
+async def test_the_picture_of_a_toolbox_action_can_be_dressed_before_the_model_sees_it(
+    tmp_path: Path,
+) -> None:
+    """The caller is given the tool's output and the stored picture, and returns the picture
+    the model is shown: the team adds the whole map's cell numbers this way."""
+    kit = build(tmp_path, [])
+    seen: list[tuple[str, object, int]] = []
+
+    def dress(action: object, output: Mapping[str, object], data: bytes) -> bytes:
+        seen.append((type(action).__name__, output["region"], len(data)))
+        return image_bytes(12, 34)
+
+    entry = await play(
+        toolbox_action(
+            parts_of(kit),
+            step=1,
+            request_id="r1",
+            action=CropRegion(note="Look.", region=Region(x=1.0, y=0.0, width=2.0, height=1.0)),
+            dress=dress,
+        ),
+        kit.clock,
+    )
+
+    assert picture_size(entry.images[0]) == (12, 34)
+    assert seen[0][:2] == (
+        "CropRegion",
+        {"x_px": 100, "y_px": 0, "width_px": 200, "height_px": 100},
+    )
+
+
+async def test_a_failed_toolbox_action_has_no_picture_to_dress(tmp_path: Path) -> None:
+    kit = build(tmp_path, [])
+
+    def dress(action: object, output: Mapping[str, object], data: bytes) -> bytes:
+        raise AssertionError("nothing to dress")
+
+    entry = await play(
+        toolbox_action(
+            parts_of(kit),
+            step=1,
+            request_id="r1",
+            action=CropRegion(note="Look.", region=Region(x=900.0, y=0.0, width=2.0, height=1.0)),
+            dress=dress,
+        ),
+        kit.clock,
+    )
+
+    assert entry.failed and entry.images == ()
+
+
+def test_a_kept_toolbox_call_is_not_handed_over_unless_said() -> None:
+    """A hand-over's call is the backend's own, and is counted apart (spec FR-048)."""
+    kept = KeptToolboxAction(1, "crop_region", "Crop.", "succeeded", "A picture.", 0.0, 0.1)
+
+    assert kept.handed_over is False
+    assert replace(kept, handed_over=True).handed_over is True
+
+
+# --- why an answer was not acted on, for the record (T050) --------------------------------------
+
+
+def test_an_answer_with_no_action_is_said_to_ask_for_none() -> None:
+    assert why_unusable(turn(text="Words only."), None) == "the answer asked for no action"
+    assert why_unusable(turn(text="Wor", stop="truncated"), None) == (
+        "the answer asked for no action"
+    )
+
+
+def test_an_answer_cut_off_or_not_ended_by_its_actions_is_said_to_be() -> None:
+    request = ask("crop_region", note="Looking.")
+
+    assert why_unusable(turn(request, stop="truncated"), None) == (
+        "the answer was cut off at the most output tokens"
+    )
+    assert why_unusable(turn(request, stop="end"), None) == (
+        "the answer did not end by asking for its actions"
+    )
+
+
+def test_an_answer_that_failed_its_check_is_said_with_each_actions_problem() -> None:
+    requests = (ask("crop_region", note="Looking."), ask("crop_region", note="Again."))
+    found = Unusable(
+        (answer.Reason(1, "a", "crop_region: region: is required"), answer.Reason(2, "b", "No."))
+    )
+
+    assert why_unusable(turn(*requests), found) == (
+        "action 1: crop_region: region: is required; action 2: No."
+    )
+
+
+def test_the_reason_is_kept_with_the_call_marked_unusable() -> None:
+    usage = Usage(input_tokens=1, cached_input_tokens=0, cache_write_tokens=0, output_tokens=1)
+    calls = Calls()
+    calls.add(ModelCall(2, NO_PHASE, 1, 0.0, 1.0, "answered", usage, Decimal(1), WALLS_ON_TILE_2))
+
+    calls.last_answer_was_unusable("the answer asked for no action")
+
+    assert calls.model[0].outcome == "unusable"
+    assert calls.model[0].unusable_because == "the answer asked for no action"

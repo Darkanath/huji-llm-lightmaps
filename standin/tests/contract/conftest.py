@@ -17,7 +17,7 @@ import os
 import socket
 import threading
 import tomllib
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -149,6 +149,76 @@ def test_configuration(
 
 
 test_configuration.__test__ = False  # pyright: ignore[reportFunctionMemberAccess]
+
+
+# A start, and the map a stream's events leave (contract 1.1.0)
+
+
+def trace_start(map_id: str, model_id: str, **stated: object) -> Document:
+    """The body of a start as a screen of 1.1 sends it: it always states that it applies
+    changes to placed items (CR-014). ``stated`` adds to the body or replaces what it states."""
+    return {"map_id": map_id, "model_id": model_id, "changeable_geometry": True} | stated
+
+
+PLACED_KIND = {"wall_placed": "walls", "portal_placed": "portals", "light_placed": "lights"}
+"""The events that place an item, each with the name of its count in an ending event."""
+CHANGING_EVENTS = frozenset({"items_changed", "items_removed", "wall_opened"})
+"""The events a backend sends only to a screen that stated ``changeable_geometry`` (CR-014)."""
+
+
+def replayed(events: Iterable[Document]) -> dict[str, Document]:
+    """The items on the map after these events, by identifier: each with its ``kind`` (the
+    name of its count), its ``state`` and its position.
+
+    Fails where the events break CR-011: an event names an item that was not placed or was
+    removed, an identifier is used twice, or a change gives an item the wrong shape.
+    """
+    on_map = dict[str, Document]()
+    used = set[str]()
+
+    def place(seq: object, kind: str, item: Document) -> None:
+        assert item["id"] not in used, f"seq {seq}: {item['id']} was used before"
+        used.add(item["id"])
+        position = {key: item[key] for key in ("a", "b", "position") if key in item}
+        on_map[item["id"]] = {"kind": kind, "state": item.get("state", "accepted")} | position
+
+    def held(seq: object, item_id: str) -> Document:
+        assert item_id in on_map, f"seq {seq}: {item_id} is not on the map"
+        return on_map[item_id]
+
+    for event in events:
+        kind, seq = event["type"], event.get("seq")
+        if kind in PLACED_KIND:
+            place(seq, PLACED_KIND[kind], event)
+        elif kind == "items_changed":
+            for item in event["items"]:
+                on = held(seq, item["id"])
+                moved = {key: value for key, value in item.items() if key != "id"}
+                shape = {"position"} if on["kind"] == "lights" else {"a", "b"}
+                assert set(moved) == shape, f"seq {seq}: {item['id']} is one of the {on['kind']}"
+                on |= moved
+        elif kind == "items_removed":
+            for item_id in event["ids"]:
+                held(seq, item_id)
+                del on_map[item_id]
+        elif kind == "wall_opened":
+            assert held(seq, event["wall_id"])["kind"] == "walls", f"seq {seq}: not a wall"
+            del on_map[event["wall_id"]]
+            for piece in event["pieces"]:
+                place(seq, "walls", piece)
+            place(seq, "portals", event["portal"])
+        elif kind == "items_accepted":
+            for item_id in event["ids"]:
+                held(seq, item_id)["state"] = "accepted"
+    return on_map
+
+
+def counted(on_map: Mapping[str, Document]) -> dict[str, int]:
+    """The items of a map as an ending event counts them (CR-012)."""
+    counts = dict.fromkeys(PLACED_KIND.values(), 0)
+    for item in on_map.values():
+        counts[item["kind"]] += 1
+    return counts
 
 
 # The backend

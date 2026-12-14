@@ -22,14 +22,19 @@ from standin.app import session_of
 from standin.session import Trace
 from tests.contract.conftest import (
     API,
+    CHANGING_EVENTS,
+    PLACED_KIND,
     SCENARIO_FOLDER,
     Backend,
     Document,
     StartBackend,
     StreamedEvent,
+    counted,
     iter_stream,
     read_json,
     read_stream,
+    replayed,
+    trace_start,
     validate_body,
     validate_event,
     validate_problem,
@@ -46,7 +51,7 @@ from tests.contract.test_maps import accepted_image, map_details, submit
 
 TRACES = f"{API}/traces"
 ENDINGS = {"completed", "failed", "capped", "cancelled"}
-PLACED = {"wall_placed": "walls", "portal_placed": "portals", "light_placed": "lights"}
+PLACED = PLACED_KIND
 
 LONG_SECONDS = 30.0
 """A duration no test waits out: the trace is still running whenever the test acts."""
@@ -73,8 +78,9 @@ def first_model(backend: Backend) -> Document:
 # The requests
 
 
-def start(http: httpx.Client, map_id: str, model_id: str) -> httpx.Response:
-    return http.post(TRACES, json={"map_id": map_id, "model_id": model_id})
+def start(http: httpx.Client, map_id: str, model_id: str, **stated: object) -> httpx.Response:
+    """Start a trace as a screen of 1.1 does: ``changeable_geometry`` is always stated."""
+    return http.post(TRACES, json=trace_start(map_id, model_id, **stated))
 
 
 def started(response: httpx.Response) -> Document:
@@ -204,6 +210,8 @@ def test_a_start_on_an_unknown_map_is_not_found(backend: Backend, client: httpx.
         {"map_id": 7, "model_id": "a-model"},
         {"map_id": "a-map", "model_id": ["a-model"]},
         {"map_id": "", "model_id": "a-model"},
+        {"map_id": "a-map", "model_id": "a-model", "segment": "yes"},
+        {"map_id": "a-map", "model_id": "a-model", "changeable_geometry": 1},
         ["a-map", "a-model"],
         "a-map",
     ],
@@ -288,11 +296,7 @@ def test_the_ending_reports_what_was_sent_and_the_model_chosen(
     events = [event.data for event in read_stream(client, trace["events_url"])]
 
     ending = events[-1]
-    sent = dict.fromkeys(PLACED.values(), 0)
-    for event in events:
-        if event["type"] in PLACED:
-            sent[PLACED[event["type"]]] += 1
-    assert ending["counts"] == sent
+    assert ending["counts"] == counted(replayed(events))
     assert ending["model"] == {"id": model["id"], "name": model["name"]}
     assert ending["elapsed_seconds"] > 0
     assert ending["cost"] == read_json(SCENARIO_FOLDER / "success.json")["trace"]["cost"]
@@ -571,3 +575,133 @@ def test_a_completed_trace_is_logged_as_completed(
         f"trace {trace['trace_id']} ended: completed, with {counts['walls']} walls, "
         f"{counts['portals']} portals and {counts['lights']} lights placed"
     ]
+
+
+# Contract 1.1.0: geometry that changes (CR-011 to CR-014)
+
+
+def exported_counts(http: httpx.Client, map_id: str) -> dict[str, int] | None:
+    """How many items of each kind the exported file holds; None when there is no file."""
+    response = http.get(f"{API}/maps/{map_id}/export")
+    if response.status_code != 200:
+        validate_problem(response, 409, "nothing_to_export")
+        return None
+    file: Document = response.json()
+    return {
+        "walls": len(file["line_of_sight"]),
+        "portals": len(file["portals"]),
+        "lights": len(file["lights"]),
+    }
+
+
+def assert_holds_the_rules_of_changing_geometry(
+    http: httpx.Client, map_id: str, model_id: str, events: list[Document]
+) -> dict[str, Document]:
+    """What CR-011 to CR-014 ask of one trace read to its end, whatever the backend; the map
+    its events leave is returned."""
+    for event in events:
+        validate_event(event)
+    # CR-011: ``replayed`` fails at an event naming an item that is not on the map.
+    on_map = replayed(events)
+    # CR-012: the ending counts what is on the map, both states together.
+    assert events[-1]["counts"] == counted(on_map)
+    # CR-013: the export holds those items. A simulated backend gives its one sample file.
+    simulated = http.get(f"{API}/settings").json()["simulated"]
+    held = exported_counts(http, map_id)
+    if not on_map:
+        assert held is None
+    elif not simulated:
+        assert held == counted(on_map)
+    # CR-014: a trace that changed, removed or opened is refused to a screen that does not
+    # state that it applies such changes, and that refusal starts nothing.
+    if CHANGING_EVENTS & {event["type"] for event in events}:
+        for stated in ({"changeable_geometry": False}, {"changeable_geometry": None}):
+            body = trace_start(map_id, model_id, **stated)
+            if body["changeable_geometry"] is None:
+                del body["changeable_geometry"]
+            problem = validate_problem(http.post(TRACES, json=body), 409, "screen_too_old")
+            assert problem["message"].strip()
+    return on_map
+
+
+def test_a_trace_holds_the_rules_of_changing_geometry(
+    backend: Backend, client: httpx.Client
+) -> None:
+    """Run against every backend, with whatever trace it gives."""
+    map_id = with_grid(backend, client)
+    model_id = first_model(backend)["id"]
+    trace = started(start(client, map_id, model_id))
+
+    events = [event.data for event in read_stream(client, trace["events_url"])]
+
+    assert_holds_the_rules_of_changing_geometry(client, map_id, model_id, events)
+
+
+def test_a_start_may_state_the_segment_choice(backend: Backend, client: httpx.Client) -> None:
+    """``segment`` is optional and a backend that does not offer segmentation ignores it."""
+    map_id = with_grid(backend, client)
+    model_id = first_model(backend)["id"]
+
+    for segment in (True, False):
+        started(start(client, map_id, model_id, segment=segment))
+
+
+def test_the_changes_scenario_changes_removes_opens_and_accepts(
+    start_backend: StartBackend,
+) -> None:
+    """The stand-in's seventh scenario shows every addition of 1.1.0 in one trace."""
+    backend = start_backend(scenario="changes")
+    with backend.client() as http:
+        map_id = with_grid(backend, http)
+        model_id = first_model(backend)["id"]
+        trace = started(start(http, map_id, model_id))
+        events = [event.data for event in read_stream(http, trace["events_url"])]
+
+        on_map = assert_holds_the_rules_of_changing_geometry(http, map_id, model_id, events)
+
+    types = [event["type"] for event in events]
+    assert {kind: types.count(kind) for kind in sorted(CHANGING_EVENTS)} == {
+        "items_changed": 2,
+        "items_removed": 2,
+        "wall_opened": 1,
+    }
+    assert types.count("items_accepted") == 2
+    assert types[-1] == "completed"
+    placed_events = [event for event in events if event["type"] in PLACED]
+    assert {event["state"] for event in placed_events} == {"provisional"}
+    assert counted(on_map) != counted(replayed(placed_events)), "the map is not what was placed"
+    assert {item["state"] for item in on_map.values()} == {"accepted"}
+
+
+def test_the_changes_scenario_is_refused_to_a_screen_of_1_0(start_backend: StartBackend) -> None:
+    """CR-014: a start that states nothing is a 1.0 screen's, and no trace exists after it."""
+    backend = start_backend(scenario="changes")
+    with backend.client() as http:
+        map_id = with_grid(backend, http)
+        model_id = first_model(backend)["id"]
+
+        refusal = http.post(TRACES, json={"map_id": map_id, "model_id": model_id})
+
+        validate_problem(refusal, 409, "screen_too_old")
+        assert backend.application is not None
+        assert session_of(backend.application).trace is None
+        # Nothing is running, so the same screen can still confirm another grid.
+        confirmed(confirm(http, map_id, 4, True))
+
+
+def test_a_scenario_that_only_places_serves_a_screen_of_1_0(
+    start_backend: StartBackend,
+) -> None:
+    """The versioning paragraph of the README: a backend that only places needs no statement."""
+    backend = start_backend(scenario="success")
+    with backend.client() as http:
+        map_id = with_grid(backend, http)
+
+        response = http.post(
+            TRACES, json={"map_id": map_id, "model_id": first_model(backend)["id"]}
+        )
+
+        trace = started(response)
+        events = [event.data for event in read_stream(http, trace["events_url"])]
+    assert not CHANGING_EVENTS & {event["type"] for event in events}
+    assert not any("state" in event for event in events)

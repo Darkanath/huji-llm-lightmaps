@@ -32,8 +32,10 @@ from tests.contract.conftest import (
     Document,
     StartBackend,
     StreamedEvent,
+    counted,
     iter_stream,
     read_stream,
+    replayed,
     validate_body,
     validate_event,
     validate_problem,
@@ -50,7 +52,6 @@ from tests.contract.test_grid import confirm, confirmed, working_image_address
 from tests.contract.test_traces import (
     ENDINGS,
     LONG_SECONDS,
-    PLACED,
     first_model,
     start,
     start_on_a_grid,
@@ -110,12 +111,9 @@ class Cancelled:
 
 
 def placed(events: list[StreamedEvent]) -> dict[str, int]:
-    """How many items of each kind the events placed, as an ending event counts them."""
-    counts = dict.fromkeys(PLACED.values(), 0)
-    for event in events:
-        if event.event in PLACED:
-            counts[PLACED[event.event]] += 1
-    return counts
+    """How many items of each kind are on the map after the events, as an ending event
+    counts them (CR-012); every item an event names must be on the map then (CR-011)."""
+    return counted(replayed(event.data for event in events))
 
 
 def read_then_cancel(

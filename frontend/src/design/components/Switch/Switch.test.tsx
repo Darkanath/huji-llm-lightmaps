@@ -161,3 +161,35 @@ describe("Switch", () => {
     expect(node).toBe(screen.getByRole("switch", { name: "Grid" }));
   });
 });
+
+describe("a description of the caller's own (orchestrated trace, T040)", () => {
+  it("ties the switch to the text with the identifier given", () => {
+    render(
+      <>
+        <Switch checked={false} onChange={() => {}} label="Cut it" describedBy="help" />
+        <p id="help">What cutting does.</p>
+      </>,
+    );
+    expect(screen.getByRole("switch").getAttribute("aria-describedby")).toBe("help");
+  });
+
+  it("keeps the caller's description beside the reason while disabled", () => {
+    render(
+      <>
+        <Switch checked onChange={() => {}} label="Cut it" describedBy="help" disabled disabledReason="Not now." />
+        <p id="help">What cutting does.</p>
+      </>,
+    );
+    const described = (screen.getByRole("switch").getAttribute("aria-describedby") ?? "").split(" ");
+    expect(described[0]).toBe("help");
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      "What cutting does.",
+      "Not now.",
+    ]);
+  });
+
+  it("has no description when none is given and it is available", () => {
+    render(<Switch checked={false} onChange={() => {}} label="Cut it" />);
+    expect(screen.getByRole("switch").hasAttribute("aria-describedby")).toBe(false);
+  });
+});

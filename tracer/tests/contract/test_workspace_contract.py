@@ -5,9 +5,14 @@ The contract's own test suite lives with the stand-in, in ``standin/tests/contra
 addresses a backend only through HTTP, and with ``$CONTRACT_BASE_URL`` set it addresses the
 backend at that address instead of starting the stand-in. Here it is run that way, as a
 separate process of the stand-in's own project, against this service: under Uvicorn in this
-test process, with the scripted model behind the replay adapter for all three providers, and
+test process, with a scripted model behind the replay adapter for all three providers, and
 the **real toolbox** of the fixture of T019. No provider is called and no key is needed: each
 provider's variable holds a made-up key so that every configured model can start a trace.
+
+It is run twice: with the team tracing, which is what the service ships with, and with the
+single agent, which one setting still selects (orchestrated trace, T036; spec FR-002). The
+team changes, removes and opens, so with it the suite's checks of changing geometry (the
+contract's CR-011 to CR-014) have something to look at; this test holds that they did.
 
 Nothing under ``standin/`` is edited and nothing of it is imported. Every test of the suite
 then falls in one of three groups, and this test holds the sorting:
@@ -28,8 +33,11 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 from tests.conftest import RealToolbox
-from tests.replay.scripted import ScriptedModel
+from tests.replay.adapter import Script
+from tests.replay.scripted import ScriptedModel, ScriptedTeam
 from tests.replay.service import (
     REPOSITORY,
     Service,
@@ -41,6 +49,8 @@ from tracer.api.app import create_app
 from tracer.clock import RealClock
 from tracer.store import Store
 from tracer.toolbox import ToolboxClient
+from tracer.trace.record import write_record
+from tracer.trace.run import TraceRun
 
 STANDIN = REPOSITORY / "standin"
 SUITE_SECONDS = 600.0
@@ -71,6 +81,21 @@ NOT_APPLICABLE: dict[str, str] = {
 }
 """Each test that depends on the stand-in's own data, with why it does not apply here."""
 
+NOT_APPLICABLE_TO_THE_TEAM: dict[str, str] = {
+    "tests/contract/test_traces.py::test_the_sample_trace_holds_what_fr_081_asks_for": (
+        "It requires of the sample trace that each phase_started has the position after "
+        "the one before, and that there are as many as the total. That is how the "
+        "stand-in's sample and the single agent report phases; the contract states no such "
+        "rule. The team's positions are the brief, each tile and the final check, and "
+        "phase_started is sent again at a tile's position each time the role at work "
+        "changes (specs/004-orchestrated-trace/research.md, R3). What else it asserts (at "
+        "least three phases, one total, reasoning, a toolbox call that succeeded and one "
+        "that failed, an item of each kind placed) is held by tests/api/test_team_start.py::"
+        "test_with_the_team_configured_a_started_trace_is_the_teams."
+    ),
+}
+"""What does not apply when the team traces, besides the tests above."""
+
 SUITES_OWN_REASONS = frozenset(
     {
         "$CONTRACT_BASE_URL is set: the test cannot choose a scenario or a setting",
@@ -83,9 +108,22 @@ SUITES_OWN_REASONS = frozenset(
 )
 """Every reason the suite itself gives for skipping a test at another backend."""
 
-RUN, SKIPPED = 197, 204
-"""How many tests ran and how many the suite skipped, when this was last looked at. A change
-of the stand-in's suite shows here first."""
+CHANGING_GEOMETRY = (
+    "tests/contract/test_traces.py::test_a_trace_holds_the_rules_of_changing_geometry"
+)
+"""The suite's test of CR-011 to CR-014 against whatever trace the backend gives. It replays
+every event onto a map and fails at one that names an item not on it (CR-011), compares the
+ending's counts and the export with that map (CR-012, CR-013), and, when the trace changed,
+removed or opened, requires a start that does not state ``changeable_geometry`` to be
+refused with ``screen_too_old`` (CR-014). With the single agent, which only places, the last
+and the changing part of the first have nothing to look at; with the team they do."""
+
+CHANGING_EVENTS = frozenset({"items_changed", "items_removed", "wall_opened"})
+
+EXPECTED: dict[str, tuple[int, int]] = {"team": (330, 230), "single": (331, 230)}
+"""For each agent, how many tests ran and how many the suite skipped, when this was last
+looked at. A change of the stand-in's suite shows here first. The suite's tests of the
+stand-in's ``changes`` scenario choose a scenario, so the suite skips them here itself."""
 
 
 @dataclass(frozen=True)
@@ -134,13 +172,22 @@ async def run_the_suite(base_url: str, config: Path, junit: Path) -> tuple[int, 
     return process.returncode, said.decode("utf-8", errors="replace")
 
 
+@pytest.mark.parametrize("agent", ["team", "single"])
 async def test_the_stand_ins_contract_tests_hold_for_this_service(
-    tmp_path: Path, real_toolbox: RealToolbox
+    tmp_path: Path, real_toolbox: RealToolbox, agent: str
 ) -> None:
     clock = RealClock()
-    entries, adapter = replay_entries(ScriptedModel(), clock)
-    settings = settings_for(tmp_path, entries, prompts_dir=None)
+    script: Script = ScriptedTeam() if agent == "team" else ScriptedModel()
+    entries, adapter = replay_entries(script, clock)
+    settings = settings_for(tmp_path, entries, prompts_dir=None, agent=agent)
     toolbox = ToolboxClient(real_toolbox.url, settings.toolbox_call_timeout_seconds, clock)
+    sent: list[set[str]] = []
+    """The types of the events of each trace that ended while the suite ran."""
+
+    def record(run: TraceRun) -> None:
+        sent.append({event.type for event in run.events.events})
+        write_record(run)
+
     app = create_app(
         settings,
         environ_with_keys(),
@@ -148,7 +195,9 @@ async def test_the_stand_ins_contract_tests_hold_for_this_service(
         toolbox,
         clock,
         store=Store(real_toolbox.store_root),
+        record=record,
     )
+    not_applicable = NOT_APPLICABLE | (NOT_APPLICABLE_TO_THE_TEAM if agent == "team" else {})
     junit = tmp_path / "contract-tests.xml"
     try:
         async with Service(app) as service:
@@ -164,9 +213,18 @@ async def test_the_stand_ins_contract_tests_hold_for_this_service(
 
     assert by_kind["error"] == [], said[-4000:]
     # Not applicable: exactly the tests named, each failing as its reason says it must.
-    assert sorted(o.test for o in by_kind["failed"]) == sorted(NOT_APPLICABLE), said[-6000:]
+    assert sorted(o.test for o in by_kind["failed"]) == sorted(not_applicable), said[-6000:]
     # Skipped: by the suite itself, for a reason of its own.
     assert {o.message for o in by_kind["skipped"]} <= SUITES_OWN_REASONS
     # Run: everything else, and something of every request of the contract.
-    assert (len(by_kind["passed"]), len(by_kind["skipped"])) == (RUN, SKIPPED)
+    assert (len(by_kind["passed"]), len(by_kind["skipped"])) == EXPECTED[agent]
+    # CR-011 to CR-014: the suite's test passed, and with the team every trace it read
+    # changed, removed and opened, so all of its checks ran; the single agent only places.
+    assert CHANGING_GEOMETRY in {o.test for o in by_kind["passed"]}
+    assert sent, "no trace ended while the suite ran"
+    completed = [types for types in sent if "completed" in types]
+    assert completed, "no trace was read to its end"
+    for types in completed:
+        assert types & CHANGING_EVENTS == (CHANGING_EVENTS if agent == "team" else set())
+        assert ("items_accepted" in types) is (agent == "team")
     assert len(adapter.requests) > 0, "no trace was run through the scripted model"

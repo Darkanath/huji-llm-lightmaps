@@ -71,7 +71,7 @@ from standin.problems import Refusal
 from standin.scenarios import ProposalUnavailable, Startup
 from standin.session import Map, Session, StreamAlreadyOpened, Trace
 
-CONTRACT_VERSION: Final = "1.0.0"
+CONTRACT_VERSION: Final = "1.1.0"
 """``info.version`` of the contract's ``openapi.json``, which a contract test compares."""
 API: Final = "/api/v1"
 """Where every address of the contract starts."""
@@ -123,6 +123,8 @@ def settings_of(startup: Startup) -> Settings:
         max_zoom_percent=config.max_zoom_percent,
         default_theme=Theme(config.default_theme),
         default_show_tool_calls=config.show_tool_calls,
+        # The stand-in accepts the choice and plays the same scenario whatever it is.
+        offers_segmentation=True,
         providers=[
             Provider(
                 id=provider.id,
@@ -345,9 +347,13 @@ def _add_grid_routes(app: FastAPI, startup: Startup, session: Session) -> None:
 
 
 class _TraceStartAsWritten(TraceStart):
-    """The contract's ``TraceStart``, read strictly: an id is text, as the contract gives it."""
+    """The contract's ``TraceStart``, read strictly: an id is text, as the contract gives it,
+    and each of the two statements of 1.1.0 is true or false, false when absent."""
 
     model_config = ConfigDict(strict=True)
+
+    segment: bool = False  # pyright: ignore[reportIncompatibleVariableOverride]
+    changeable_geometry: bool = False  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
 def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: Clock) -> None:
@@ -374,6 +380,9 @@ def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: C
         provider, model = offered
         if provider.id in without_key:
             raise Refused(problems.provider_key_missing(provider.name))
+        # CR-014: before any work. ``segment`` is accepted and changes nothing here.
+        if scenario.changes_geometry and not start.changeable_geometry:
+            raise Refused(problems.screen_too_old())
         trace = session.start_trace(model)  # Discards the trace before it (CR-004).
         return TraceStarted(trace_id=trace.trace_id, events_url=events_address(trace.trace_id))
 
@@ -422,7 +431,9 @@ def _add_trace_routes(app: FastAPI, startup: Startup, session: Session, clock: C
             clock=clock,
         ):
             yield ServerSentEvent(
-                raw_data=event.model_dump_json(), event=event.type, id=str(event.seq)
+                raw_data=event.model_dump_json(exclude_unset=True),
+                event=event.type,
+                id=str(event.seq),
             )
 
     # The answer says the request was received, and nothing of how the trace ends: that is

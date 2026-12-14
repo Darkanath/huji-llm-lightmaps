@@ -5,7 +5,10 @@ fail on purpose are added to an application, which no contract test can do.
 """
 
 import asyncio
+import json
 import logging
+import shutil
+import tomllib
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -14,9 +17,10 @@ import pytest
 from fastapi import FastAPI
 
 from standin import problems, scenarios
-from standin.app import Refused, create_app
+from standin.app import Refused, create_app, session_of
 from standin.config import CONFIG_VARIABLE
 from standin.contract.models import Problem
+from standin.grid import UsableGrid
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 COMMITTED_CONFIG = REPOSITORY / "config" / "lightmaps.toml"
@@ -141,3 +145,168 @@ def test_a_failed_request_is_logged_with_its_status(
     assert lines[0] == "GET /fails failed"
     assert lines[1].startswith("GET /fails 500 ")
     assert len(lines) == 2
+
+
+# Contract 1.1.0: segmentation offered, and a screen that must apply changes (CR-014)
+
+
+def position(u: float, v: float) -> dict[str, float]:
+    return {"u": u, "v": v, "snap": 1}
+
+
+WALL: dict[str, Any] = {
+    "type": "wall_placed",
+    "id": "w1",
+    "a": position(0, 0),
+    "b": position(1, 0),
+    "state": "provisional",
+}
+WHO: dict[str, str] = {"by": "Reviewer", "reason": "Looked again."}
+CHANGES: dict[str, dict[str, Any]] = {
+    "items_changed": {
+        "type": "items_changed",
+        "items": [{"id": "w1", "a": position(0, 1), "b": position(1, 1)}],
+        **WHO,
+    },
+    "items_removed": {"type": "items_removed", "ids": ["w1"], **WHO},
+    "wall_opened": {
+        "type": "wall_opened",
+        "wall_id": "w1",
+        "pieces": [],
+        "portal": {"id": "p1", "a": position(0, 0), "b": position(1, 0), "state": "provisional"},
+        **WHO,
+    },
+    "items_accepted": {"type": "items_accepted", "ids": ["w1"]},
+}
+"""One event of each of the four kinds, each possible right after ``WALL``."""
+
+
+def application_playing(tmp_path: Path, event_type: str | None) -> FastAPI:
+    """An application whose active scenario places one provisional wall, then holds the event
+    of this type, or nothing more; a map is submitted and its grid confirmed."""
+    events: list[dict[str, Any]] = [{"at": 0, "event": WALL}]
+    if event_type is not None:
+        events.append({"at": 0.5, "event": CHANGES[event_type]})
+    events.append({"at": 1, "event": {"type": "completed"}})
+    folder = tmp_path / "scenarios"
+    shutil.copytree(COMMITTED_FOLDER, folder)
+    (folder / "written-here.json").write_text(
+        json.dumps(
+            {
+                "description": "A scenario of this test.",
+                "providers_without_key": [],
+                "upload": {"reject": None},
+                "proposal": {"available": False, "reason": "none"},
+                "trace": {"events": events, "cost": {"amount": 0.1, "currency": "USD"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    text = COMMITTED_CONFIG.read_text(encoding="utf-8")
+    setting = f'scenario = "{tomllib.loads(text)["standin"]["scenario"]}"'
+    assert text.count(setting) == 1
+    path = tmp_path / "lightmaps.toml"
+    path.write_text(text.replace(setting, 'scenario = "written-here"'), encoding="utf-8")
+    app = create_app(scenarios.startup({CONFIG_VARIABLE: str(path)}, folder))
+    session = session_of(app)
+    session.submit_map(file_name="hall.png", data=b"bytes", format="png", width=280, height=210)
+    session.confirm_grid(
+        UsableGrid(
+            columns=4, rows=3, cell_size_px=70, crop_right_px=0, crop_bottom_px=0, exact=True
+        ),
+        cropped=None,
+    )
+    return app
+
+
+def start(app: FastAPI, **stated: object) -> httpx.Response:
+    """Ask the application to start a trace on its map with its first model."""
+    session = session_of(app)
+    assert session.map is not None
+    startup = scenarios.startup({CONFIG_VARIABLE: str(COMMITTED_CONFIG)}, COMMITTED_FOLDER)
+    body = {
+        "map_id": session.map.map_id,
+        "model_id": startup.config.providers[0].models[0].id,
+        **stated,
+    }
+
+    async def send() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://standin") as client:
+            return await client.post("/api/v1/traces", json=body)
+
+    return asyncio.run(send())
+
+
+def test_the_settings_say_that_segmentation_is_offered(call: Call) -> None:
+    assert call("GET", "/api/v1/settings").json()["offers_segmentation"] is True
+
+
+@pytest.mark.parametrize(
+    "stated",
+    [
+        {},
+        {"segment": True},
+        {"segment": False, "changeable_geometry": False},
+        {"segment": True, "changeable_geometry": True},
+    ],
+)
+def test_a_start_may_state_segment_and_changeable_geometry_and_both_change_nothing(
+    tmp_path: Path, stated: dict[str, bool]
+) -> None:
+    app = application_playing(tmp_path, None)
+
+    response = start(app, **stated)
+
+    assert response.status_code == 201
+    trace = session_of(app).trace
+    assert trace is not None
+    assert response.json() == {
+        "trace_id": trace.trace_id,
+        "events_url": f"/api/v1/traces/{trace.trace_id}/events",
+    }
+
+
+@pytest.mark.parametrize("field", ["segment", "changeable_geometry"])
+@pytest.mark.parametrize("value", ["true", 1, None])
+def test_the_two_statements_of_a_start_are_true_or_false(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    app = application_playing(tmp_path, None)
+
+    response = start(app, **{field: value})
+
+    assert response.status_code == 422
+    assert response.json()["kind"] == "invalid_request"
+    assert session_of(app).trace is None
+
+
+@pytest.mark.parametrize("event_type", ["items_changed", "items_removed", "wall_opened"])
+@pytest.mark.parametrize("stated", [{}, {"changeable_geometry": False}])
+def test_a_trace_that_changes_the_map_is_refused_to_a_screen_that_does_not_say_it_can_show_it(
+    tmp_path: Path, event_type: str, stated: dict[str, bool]
+) -> None:
+    app = application_playing(tmp_path, event_type)
+
+    response = start(app, **stated)
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["kind"] == "screen_too_old"
+    assert "Reload" in body["message"]
+    assert session_of(app).trace is None, "refused before any work: no trace exists"
+
+
+@pytest.mark.parametrize("event_type", ["items_changed", "items_removed", "wall_opened"])
+def test_a_trace_that_changes_the_map_starts_for_a_screen_that_says_it_can_show_it(
+    tmp_path: Path, event_type: str
+) -> None:
+    app = application_playing(tmp_path, event_type)
+
+    assert start(app, changeable_geometry=True).status_code == 201
+
+
+def test_a_trace_that_only_places_and_accepts_needs_no_statement(tmp_path: Path) -> None:
+    app = application_playing(tmp_path, "items_accepted")
+
+    assert start(app).status_code == 201

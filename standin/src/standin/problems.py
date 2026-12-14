@@ -211,6 +211,16 @@ def provider_key_missing(provider_name: str) -> Refusal:
     )
 
 
+def screen_too_old() -> Refusal:
+    """The trace may change or remove items and the start did not state
+    ``changeable_geometry`` (contract 1.1.0, CR-014)."""
+    return _refusal(
+        HTTPStatus.CONFLICT,
+        "screen_too_old",
+        "This screen is older than the service and cannot show its traces. Reload the page.",
+    )
+
+
 # Stream
 
 

@@ -75,12 +75,14 @@ const requests: {
   },
   {
     name: "start trace",
-    call: (fetch) => createClient({ fetch }).startTrace({ map_id: "m1", model_id: "model-a" }),
+    call: (fetch) =>
+      createClient({ fetch }).startTrace({ map_id: "m1", model_id: "model-a", changeable_geometry: true }),
     method: "POST",
     address: "/api/v1/traces",
     status: 201,
     body: { trace_id: "t1", events_url: "/api/v1/traces/t1/events" },
-    sent: { map_id: "m1", model_id: "model-a" },
+    // Contract 1.1.0: the start states that this screen applies changes to placed items.
+    sent: { map_id: "m1", model_id: "model-a", changeable_geometry: true },
   },
   {
     name: "cancel trace",

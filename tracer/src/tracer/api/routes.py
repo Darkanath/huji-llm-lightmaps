@@ -23,7 +23,7 @@ from tracer.agent.toolbox_actions import Supplied
 from tracer.api.problems import problem
 from tracer.api.stream import EventStream, sse_lines
 from tracer.clock import Clock
-from tracer.config import Settings
+from tracer.config import ModelSettings, Settings
 from tracer.contract.models import (
     CancelAccepted,
     ConfirmedGrid,
@@ -51,15 +51,17 @@ from tracer.export import (
     content_disposition,
     export_file_name,
 )
-from tracer.fixed import API_PREFIX, CONTRACT_VERSION
+from tracer.fixed import API_PREFIX, CONTRACT_VERSION, USER_MODEL
 from tracer.maps.grid import GridRefusal, confirm_grid
 from tracer.maps.images import ImageRefused, check_image, crop_to_working_image
 from tracer.maps.proposal import GridMeasurement, measure_grid, proposal_for
 from tracer.session import HeldMap, Session
 from tracer.store import Store
+from tracer.team.actor import AgentName
+from tracer.team.parts import TeamPrompts
 from tracer.toolbox import Toolbox
 from tracer.trace.calls import CANCELLED, READER_WENT_AWAY
-from tracer.trace.run import StreamAlreadyOpened, TraceRun
+from tracer.trace.run import StreamAlreadyOpened, TeamSetup, TraceRun
 
 log = logging.getLogger("tracer.export")
 
@@ -85,6 +87,8 @@ class Deps:
     session: Session[TraceRun]
     prompts: tuple[str, tuple[str, ...]]
     """The system prompt and each phase's prompt, read once when the service starts."""
+    team_prompts: TeamPrompts
+    """The prompts of the team, read once when the service starts."""
     record: Callable[[TraceRun], None]
     """Writes a trace's record when the trace has ended."""
 
@@ -126,6 +130,7 @@ def contract_settings(deps: Deps) -> ContractSettings:
     return ContractSettings(
         contract_version=CONTRACT_VERSION,
         simulated=False,
+        offers_segmentation=deps.settings.agent == "team",
         accepted_formats=[
             ImageFormat(
                 id=accepted.id,
@@ -379,9 +384,67 @@ class _TraceStartAsWritten(TraceStart):
 
     model_config = ConfigDict(strict=True)
 
+    segment: bool = False  # pyright: ignore[reportIncompatibleVariableOverride]
+    changeable_geometry: bool = False  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
+def _cast(settings: Settings, chosen: ModelSettings) -> dict[AgentName, ModelSettings]:
+    """The model of each agent of the team: the one the user chose, unless the configuration
+    gives its role a model of its own (spec FR-042). The start of the service checked that
+    such a model is a configured one."""
+    team = settings.team
+    named: dict[AgentName, str] = {
+        "orchestrator": team.orchestrator.model,
+        "walls": team.walls.model,
+        "portals": team.portals.model,
+        "lights": team.lights.model,
+        "reviewer": team.reviewer.model,
+    }
+    cast: dict[AgentName, ModelSettings] = {}
+    for agent, model_id in named.items():
+        own = None if model_id == USER_MODEL else settings.model(model_id)
+        cast[agent] = chosen if own is None else own
+    return cast
+
 
 def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
     settings = deps.settings
+    provider_names = {provider.id: provider.name for provider in settings.workspace.providers}
+    role_names: dict[AgentName, str] = {
+        "orchestrator": settings.team.orchestrator.name,
+        "walls": settings.team.walls.name,
+        "portals": settings.team.portals.name,
+        "lights": settings.team.lights.name,
+        "reviewer": settings.team.reviewer.name,
+    }
+
+    def team_setup(chosen: ModelSettings) -> TeamSetup:
+        """The team for a trace with the model the user chose, or the refusal of a start
+        when the provider of any model it would use has no key (spec FR-043). The message
+        names the role and the provider, never a key or its variable."""
+        cast = _cast(settings, chosen)
+        missing: list[str] = []
+        for agent, model in cast.items():
+            if model.provider_id in deps.adapters:
+                continue
+            provider = provider_names[model.provider_id]
+            said = (
+                f"The key for {provider}, this model's provider, is not set."
+                if model is chosen
+                else f"The key for {provider}, the provider of the model configured for "
+                f"{role_names[agent]}, is not set."
+            )
+            if said not in missing:
+                missing.append(said)
+        if missing:
+            raise Refused(problem("provider_key_missing", " ".join(missing)))
+        adapters = deps.adapters
+        return TeamSetup(
+            prompts=deps.team_prompts,
+            models=cast,
+            adapter_for=lambda actor: adapters[cast[actor.agent].provider_id],
+        )
+
     names = {
         model.id: (provider.name, model.name)
         for provider in settings.workspace.providers
@@ -422,6 +485,13 @@ def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
                     f"The key for {provider_name}, this model's provider, is not set.",
                 )
             )
+        team: TeamSetup | None = None
+        if settings.agent == "team":
+            team = team_setup(model)
+            # CR-014: the team changes, removes and opens. A screen that does not state that
+            # it applies such changes is refused before a trace exists and any work is done.
+            if not start.changeable_geometry:
+                raise Refused(problem("screen_too_old"))
         map_id = held.map_id
         run = TraceRun(
             trace_id=uuid4().hex,
@@ -439,6 +509,8 @@ def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
             measurement=deps.session.measurement,
             record=deps.record,
             on_measured=lambda measurement: deps.session.keep_measurement(map_id, measurement),
+            team=team,
+            segment_requested=start.segment,
         )
         deps.session.hold_trace(run)  # Discards the trace before it (CR-004).
         return TraceStarted(trace_id=run.trace_id, events_url=events_address(run.trace_id))
@@ -478,8 +550,10 @@ def _add_trace_routes(app: FastAPI, deps: Deps) -> None:
 def _add_export_route(app: FastAPI, deps: Deps) -> None:
     settings = deps.settings
 
-    # Built by the toolbox at each request from what the trace committed (FR-052); nothing of
-    # it is held here. Complete after a completed trace, partial after any other ending.
+    # Built by the toolbox at each request from the items on the map when the trace ended,
+    # provisional and accepted alike (FR-052; orchestrated trace, spec FR-051); nothing of it
+    # is held here. Complete after a completed trace in which no tile failed, partial after
+    # any other (its data-model.md section 11; the workspace contract's CR-016).
     @app.get(f"{API_PREFIX}/maps/{{map_id}}/export", response_class=Response)
     async def export_map(map_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
         held = _held_map(deps, map_id)
@@ -492,7 +566,7 @@ def _add_export_route(app: FastAPI, deps: Deps) -> None:
             grid.working_image_id, grid.grid.cell_size_px, settings.light, settings.portal
         )
         try:
-            data = await build_export(deps.toolbox, deps.store, supplied, run.committed)
+            data = await build_export(deps.toolbox, deps.store, supplied, run.placed)
         except NothingToExport:
             raise Refused(problem("nothing_to_export")) from None
         except ExportUnavailable as unavailable:
@@ -501,12 +575,11 @@ def _add_export_route(app: FastAPI, deps: Deps) -> None:
             raise Refused(problem("export_unavailable")) from None
         if deps.session.trace_with(run.trace_id) is None:  # Discarded while it was built.
             raise Refused(problem("nothing_to_export"))
-        complete = run.ending is not None and run.ending.kind == "completed"
         return Response(
             data,
             media_type="application/octet-stream",
             headers={
                 "Content-Disposition": content_disposition(export_file_name(held.file_name)),
-                COMPLETENESS_HEADER: "complete" if complete else "partial",
+                COMPLETENESS_HEADER: "complete" if run.export_complete else "partial",
             },
         )

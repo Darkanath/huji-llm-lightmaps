@@ -17,15 +17,21 @@ from standin.scenarios import (
     ProposalUnavailable,
     Scenario,
     ScriptedCapped,
+    ScriptedChangedItem,
     ScriptedCompleted,
     ScriptedEvent,
     ScriptedFailed,
+    ScriptedItemsAccepted,
+    ScriptedItemsChanged,
+    ScriptedItemsRemoved,
     ScriptedLight,
     ScriptedPhase,
+    ScriptedPiece,
     ScriptedPortal,
     ScriptedReasoning,
     ScriptedToolCall,
     ScriptedWall,
+    ScriptedWallOpened,
     TimedEvent,
     load_folder,
 )
@@ -490,3 +496,235 @@ def test_a_reader_cancelled_while_the_player_waits_stops_the_trace() -> None:
     asyncio.run(read_until_cancelled())
 
     assert trace.ending == "dropped"
+
+
+# Geometry that changes (contract 1.1.0)
+
+
+def wall(at: float, item_id: str, u: float, state: str | None = "provisional") -> TimedEvent:
+    """A wall from the top of the map to its bottom, at this fraction of the width."""
+    return timed(
+        at,
+        ScriptedWall.model_validate(
+            {"type": "wall_placed", "id": item_id, "a": position(u, 0), "b": position(u, 1)}
+            | ({} if state is None else {"state": state}),
+            strict=False,
+        ),
+    )
+
+
+CHANGING = scenario_of(
+    wall(0, "w1", 0.25),
+    wall(0.1, "w2", 0.5, state=None),
+    wall(0.1, "w3", 0.75, state="accepted"),
+    timed(
+        0.2,
+        ScriptedPortal(
+            type="portal_placed",
+            id="p1",
+            a=position(0, 0.5),
+            b=position(0.25, 0.5),
+            state="provisional",
+        ),
+    ),
+    timed(
+        0.3,
+        ScriptedLight(
+            type="light_placed", id="l1", position=position(0.5, 0.5, 2), state="provisional"
+        ),
+    ),
+    timed(
+        0.3,
+        ScriptedLight(type="light_placed", id="l2", position=position(0.1, 0.1, 2)),
+    ),
+    timed(
+        0.4,
+        ScriptedItemsChanged(
+            type="items_changed",
+            items=(
+                ScriptedChangedItem(id="w1", a=position(0.25, 0.5, 2), b=position(0.25, 1)),
+                ScriptedChangedItem(id="l1", position=position(0.75, 0.25, 4)),
+            ),
+            by="Reviewer",
+            reason="Moved onto the line.",
+        ),
+    ),
+    timed(
+        0.5,
+        ScriptedItemsRemoved(
+            type="items_removed", ids=("p1", "l2"), by="Reviewer", reason="Not there."
+        ),
+    ),
+    timed(
+        0.6,
+        ScriptedWallOpened(
+            type="wall_opened",
+            wall_id="w2",
+            pieces=(
+                ScriptedPiece(
+                    id="w4", a=position(0.5, 0), b=position(0.5, 0.25, 4), state="provisional"
+                ),
+                ScriptedPiece(
+                    id="w5", a=position(0.5, 0.5, 2), b=position(0.5, 1), state="accepted"
+                ),
+            ),
+            portal=ScriptedPiece(
+                id="p2", a=position(0.5, 0.25, 4), b=position(0.5, 0.5, 2), state="provisional"
+            ),
+            by="Portals",
+            reason="A door.",
+        ),
+    ),
+    timed(0.8, ScriptedItemsAccepted(type="items_accepted", ids=("w1", "w4", "p2", "l1"))),
+    timed(1, ScriptedCompleted(type="completed")),
+)
+"""Six items placed; two moved, two removed, one wall opened into two pieces and a portal.
+On the map at the end: w1, w3, w4, w5; p2; l1."""
+
+
+def sent(event: Event) -> dict[str, object]:
+    """The event as the application sends it: what was not set is not there."""
+    return event.model_dump(mode="json", exclude_unset=True)
+
+
+def test_a_placed_item_carries_its_state_only_when_the_file_gives_one() -> None:
+    events, _ = played(CHANGING, columns=4, rows=2)
+
+    first, second, third, portal, light, plain_light = (sent(event) for event in events[:6])
+    assert first["state"] == "provisional"
+    assert "state" not in second
+    assert third["state"] == "accepted"
+    assert (portal["state"], light["state"]) == ("provisional", "provisional")
+    assert "state" not in plain_light
+
+
+def test_a_change_is_scaled_to_the_grid_and_says_who_and_why() -> None:
+    events, _ = played(CHANGING, columns=4, rows=2)
+
+    assert sent(events[6]) == {
+        "type": "items_changed",
+        "trace_id": "trace-1",
+        "seq": 7,
+        "items": [
+            {"id": "w1", "a": {"x": 1, "y": 1}, "b": {"x": 1, "y": 2}},
+            {"id": "l1", "position": {"x": 3, "y": 0.5}},
+        ],
+        "by": "Reviewer",
+        "reason": "Moved onto the line.",
+    }
+
+
+def test_a_removal_names_its_items_and_says_who_and_why() -> None:
+    events, _ = played(CHANGING, columns=4, rows=2)
+
+    assert sent(events[7]) == {
+        "type": "items_removed",
+        "trace_id": "trace-1",
+        "seq": 8,
+        "ids": ["p1", "l2"],
+        "by": "Reviewer",
+        "reason": "Not there.",
+    }
+
+
+def test_an_opened_wall_gives_its_pieces_and_its_portal_scaled_to_the_grid() -> None:
+    events, _ = played(CHANGING, columns=4, rows=2)
+
+    assert sent(events[8]) == {
+        "type": "wall_opened",
+        "trace_id": "trace-1",
+        "seq": 9,
+        "wall_id": "w2",
+        "pieces": [
+            {"id": "w4", "a": {"x": 2, "y": 0}, "b": {"x": 2, "y": 0.5}, "state": "provisional"},
+            {"id": "w5", "a": {"x": 2, "y": 1}, "b": {"x": 2, "y": 2}, "state": "accepted"},
+        ],
+        "portal": {
+            "id": "p2",
+            "a": {"x": 2, "y": 0.5},
+            "b": {"x": 2, "y": 1},
+            "state": "provisional",
+        },
+        "by": "Portals",
+        "reason": "A door.",
+    }
+
+
+def test_an_acceptance_names_its_items() -> None:
+    events, _ = played(CHANGING, columns=4, rows=2)
+
+    assert sent(events[9]) == {
+        "type": "items_accepted",
+        "trace_id": "trace-1",
+        "seq": 10,
+        "ids": ["w1", "w4", "p2", "l1"],
+    }
+
+
+def test_every_event_of_a_changing_trace_is_an_event_of_the_contract_as_sent() -> None:
+    events, _ = played(CHANGING)
+
+    for event in events:
+        assert contract.TraceEvent.model_validate(sent(event)).root == event
+
+
+def test_the_ending_counts_what_is_on_the_map_and_not_what_was_placed() -> None:
+    trace = running_trace()
+
+    events, _ = played(CHANGING, trace=trace)
+
+    ending = events[-1]
+    assert isinstance(ending, contract.Completed)
+    assert ending.counts == contract.Counts(walls=4, portals=1, lights=1)
+    assert counted(events) == contract.Counts(walls=3, portals=1, lights=2)
+    assert (trace.walls, trace.portals, trace.lights) == (4, 1, 1)
+
+
+@pytest.mark.parametrize(
+    ("after", "counts"),
+    [
+        (0.45, contract.Counts(walls=3, portals=1, lights=2)),
+        (0.55, contract.Counts(walls=3, portals=0, lights=1)),
+        (0.7, contract.Counts(walls=4, portals=1, lights=1)),
+    ],
+    ids=["after the change", "after the removal", "after the opened wall"],
+)
+def test_a_cancelled_trace_counts_what_is_on_the_map_then(
+    after: float, counts: contract.Counts
+) -> None:
+    trace = running_trace()
+    clock = FakeClock()
+    clock.at(clock.now() + after * DURATION, trace.request_cancel)
+
+    events, _ = played(CHANGING, trace=trace, clock=clock)
+
+    ending = events[-1]
+    assert isinstance(ending, contract.Cancelled)
+    assert ending.counts == counts
+
+
+def test_a_wall_opened_over_its_whole_length_leaves_only_the_portal() -> None:
+    whole = scenario_of(
+        wall(0, "w1", 0.5),
+        timed(
+            0.5,
+            ScriptedWallOpened(
+                type="wall_opened",
+                wall_id="w1",
+                pieces=(),
+                portal=ScriptedPiece(
+                    id="p1", a=position(0.5, 0), b=position(0.5, 1), state="accepted"
+                ),
+                by="Portals",
+                reason="A doorway.",
+            ),
+        ),
+        timed(1, ScriptedCompleted(type="completed")),
+    )
+
+    events, _ = played(whole)
+
+    assert sent(events[1])["pieces"] == []
+    ending = events[-1]
+    assert isinstance(ending, contract.Completed)
+    assert ending.counts == contract.Counts(walls=0, portals=1, lights=0)

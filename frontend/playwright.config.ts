@@ -44,7 +44,7 @@ const HEIGHT = 800;
  * browser starts with the preference stored, as it is after the user chose that theme.
  */
 function project(width: number, theme: Theme): Project {
-  const remembered: Preferences = { lastModelId: null, showToolCalls: null, theme };
+  const remembered: Preferences = { lastModelId: null, showToolCalls: null, theme, segmentMap: null };
   const grepInvert = leftOut(width, theme);
   return {
     name: `${width}-${theme}`,

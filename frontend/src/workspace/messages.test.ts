@@ -42,6 +42,7 @@ import {
   proposalWaitingMessage,
   tooManyFilesMessage,
   columnsSuggestionLabel,
+  changeMessage,
   feedLabel,
   itemCountLabel,
   itemIgnoredMessage,
@@ -525,7 +526,7 @@ describe("the trace", () => {
     expect(traceStartingMessage()).toMatch(/starting/i);
   });
 
-  it("says what step 5 is for while no trace has begun", () => {
+  it("says what step 4, Tracing, is for while no trace has begun", () => {
     expect(tracingIdleMessage()).toMatch(/what the model writes/i);
     expect(tracingIdleMessage()).toMatch(/trace starts|starts/i);
   });
@@ -576,8 +577,67 @@ describe("the trace", () => {
   });
 
   it("labels the kinds of feed line differently", () => {
-    const labels = (["reasoning", "tool_call", "item_ignored"] as const).map(feedLabel);
-    expect(new Set(labels).size).toBe(3);
+    const labels = (["reasoning", "tool_call", "item_ignored", "change"] as const).map(feedLabel);
+    expect(new Set(labels).size).toBe(4);
+  });
+
+  describe("a change of items on the map (orchestrated trace, FR-034)", () => {
+    // Who and why are the backend's words; the screen adds what happened and to how many.
+    const entry = { kind: "change", seq: 5, by: "Whoever, part 2", reason: "The backend's own reason." } as const;
+
+    it("says who, what happened, to how many items, and why", () => {
+      expect(changeMessage({ ...entry, what: "changed", count: 3 })).toBe(
+        "Whoever, part 2 changed 3 items. The backend's own reason.",
+      );
+      expect(changeMessage({ ...entry, what: "removed", count: 2 })).toBe(
+        "Whoever, part 2 removed 2 items. The backend's own reason.",
+      );
+    });
+
+    it("says one item as one item", () => {
+      expect(changeMessage({ ...entry, what: "changed", count: 1 })).toBe(
+        "Whoever, part 2 changed 1 item. The backend's own reason.",
+      );
+      expect(changeMessage({ ...entry, what: "removed", count: 1 })).toBe(
+        "Whoever, part 2 removed 1 item. The backend's own reason.",
+      );
+    });
+
+    it("says an opened wall as a wall replaced by its pieces and a portal, whatever the count", () => {
+      expect(changeMessage({ ...entry, what: "opened", count: 1 })).toBe(
+        "Whoever, part 2 opened a wall for a portal. The backend's own reason.",
+      );
+    });
+
+    it("writes a large count as the screen writes numbers", () => {
+      expect(changeMessage({ ...entry, what: "removed", count: 1200 })).toContain("removed 1,200 items.");
+    });
+
+    it("says what happened without a name when the backend gives none", () => {
+      expect(changeMessage({ ...entry, by: "", what: "changed", count: 2 })).toBe(
+        "Changed 2 items. The backend's own reason.",
+      );
+      expect(changeMessage({ ...entry, by: "  ", what: "removed", count: 1 })).toBe(
+        "Removed 1 item. The backend's own reason.",
+      );
+      expect(changeMessage({ ...entry, by: "", what: "opened", count: 1 })).toBe(
+        "Opened a wall for a portal. The backend's own reason.",
+      );
+    });
+
+    it("ends after what happened when the backend gives no reason", () => {
+      expect(changeMessage({ ...entry, reason: "", what: "removed", count: 2 })).toBe(
+        "Whoever, part 2 removed 2 items.",
+      );
+      expect(changeMessage({ ...entry, reason: " ", what: "opened", count: 1 })).toBe(
+        "Whoever, part 2 opened a wall for a portal.",
+      );
+    });
+
+    it("shows who and why as received, with no word of its own for a role", () => {
+      const said = changeMessage({ ...entry, by: "<b>R</b>", reason: "a reason without a full stop", what: "changed", count: 2 });
+      expect(said).toBe("<b>R</b> changed 2 items. a reason without a full stop");
+    });
   });
 
   it("says why Start trace is unavailable, differently for each reason (FR-039)", () => {

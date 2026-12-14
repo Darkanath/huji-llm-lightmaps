@@ -11,11 +11,11 @@ import { GeometryLayer, type GeometryLayerProps } from "./GeometryLayer";
 const CELL = 70;
 
 const WALLS: TraceSegment[] = [
-  { id: "w1", a: { x: 0, y: 0 }, b: { x: 40, y: 0 } },
-  { id: "w2", a: { x: 2.5, y: 3 }, b: { x: 2.5, y: 7.25 } },
+  { id: "w1", a: { x: 0, y: 0 }, b: { x: 40, y: 0 }, state: "accepted" },
+  { id: "w2", a: { x: 2.5, y: 3 }, b: { x: 2.5, y: 7.25 }, state: "accepted" },
 ];
-const PORTALS: TraceSegment[] = [{ id: "p1", a: { x: 10, y: 4 }, b: { x: 12, y: 4 } }];
-const LIGHTS: TraceLight[] = [{ id: "l1", position: { x: 5.5, y: 6 } }];
+const PORTALS: TraceSegment[] = [{ id: "p1", a: { x: 10, y: 4 }, b: { x: 12, y: 4 }, state: "accepted" }];
+const LIGHTS: TraceLight[] = [{ id: "l1", position: { x: 5.5, y: 6 }, state: "accepted" }];
 
 /** The layer inside a drawing, as the map holds it. */
 function setup(props: Partial<GeometryLayerProps> = {}) {
@@ -168,11 +168,85 @@ describe("GeometryLayer", () => {
     });
   });
 
+  describe("items that can still change (contract 1.1.0)", () => {
+    const provisional = <T extends { state: string }>(items: readonly T[]): T[] =>
+      items.map((item) => ({ ...item, state: "provisional" }));
+    const drawn = (svg: SVGSVGElement, shape: string): Element[] => [
+      ...svg.querySelectorAll(`[data-shape="${shape}"]`),
+    ];
+    const layer = (walls: TraceSegment[], portals = PORTALS, lights = LIGHTS) => (
+      <svg>
+        <GeometryLayer walls={walls} portals={portals} lights={lights} cellSize={CELL} visible />
+      </svg>
+    );
+
+    it("draws each item with the mark of its state", () => {
+      const walls: TraceSegment[] = [WALLS[0] as TraceSegment, { ...(WALLS[1] as TraceSegment), state: "provisional" }];
+      const { all } = setup({ walls, portals: provisional(PORTALS), lights: provisional(LIGHTS) });
+      const states = (shape: string): (string | null)[] =>
+        all(`[data-shape="${shape}"]`).map((mark) => mark.getAttribute("data-state"));
+      expect(states("wall")).toEqual(["accepted", "provisional"]);
+      expect(states("portal")).toEqual(["provisional"]);
+      expect(states("light")).toEqual(["provisional"]);
+    });
+
+    it("keeps an item's element when the item is accepted: the same mark changes its look", () => {
+      const { svg, rerender } = setup({
+        walls: provisional(WALLS),
+        portals: provisional(PORTALS),
+        lights: provisional(LIGHTS),
+      });
+      const before = ["wall", "portal", "light"].flatMap((shape) => drawn(svg, shape));
+
+      rerender(layer(WALLS));
+
+      const after = ["wall", "portal", "light"].flatMap((shape) => drawn(svg, shape));
+      expect(after).toHaveLength(4);
+      after.forEach((mark, index) => {
+        expect(mark).toBe(before[index]);
+        expect(mark.getAttribute("data-state")).toBe("accepted");
+      });
+    });
+
+    it("keeps an item's element when the item moves, and draws it at its new position", () => {
+      const { svg, rerender } = setup();
+      const before = drawn(svg, "wall");
+      const moved: TraceSegment[] = [
+        WALLS[0] as TraceSegment,
+        { ...(WALLS[1] as TraceSegment), a: { x: 1, y: 1 }, b: { x: 3, y: 1 } },
+      ];
+
+      rerender(layer(moved));
+
+      const after = drawn(svg, "wall");
+      expect(after[1]).toBe(before[1]);
+      expect(ends(after[1]?.querySelector("line") ?? undefined)).toEqual([CELL, CELL, 3 * CELL, CELL]);
+    });
+
+    it("keeps the elements of the items that stay when an earlier one leaves the map", () => {
+      const { svg, rerender } = setup();
+      const before = drawn(svg, "wall");
+
+      rerender(layer([WALLS[1] as TraceSegment]));
+
+      const after = drawn(svg, "wall");
+      expect(after).toHaveLength(1);
+      expect(after[0]).toBe(before[1]);
+      expect(svg.contains(before[0] ?? null)).toBe(false);
+    });
+
+    it("draws nothing once every item has left the map", () => {
+      const { svg, rerender } = setup();
+      rerender(layer([], [], []));
+      expect(svg.childElementCount).toBe(0);
+    });
+  });
+
   describe("as items arrive", () => {
     it("adds the new item and keeps the elements of those already drawn", () => {
       const { svg, rerender } = setup();
       const before = [...svg.querySelectorAll('[data-shape="wall"]')];
-      const more: TraceSegment[] = [...WALLS, { id: "w3", a: { x: 1, y: 1 }, b: { x: 2, y: 2 } }];
+      const more: TraceSegment[] = [...WALLS, { id: "w3", a: { x: 1, y: 1 }, b: { x: 2, y: 2 }, state: "accepted" }];
 
       rerender(
         <svg>
@@ -197,15 +271,18 @@ describe("GeometryLayer", () => {
         id: `w${index}`,
         a: { x: index % 40, y: Math.floor(index / 40) },
         b: { x: (index % 40) + 1, y: Math.floor(index / 40) },
+        state: "accepted",
       }));
       const portals: TraceSegment[] = Array.from({ length: 400 }, (_, index) => ({
         id: `p${index}`,
         a: { x: index % 40, y: 30 },
         b: { x: index % 40, y: 31 },
+        state: "provisional",
       }));
       const lights: TraceLight[] = Array.from({ length: 400 }, (_, index) => ({
         id: `l${index}`,
         position: { x: (index % 40) + 0.5, y: 15.5 },
+        state: "provisional",
       }));
 
       const { all } = setup({ walls, portals, lights });

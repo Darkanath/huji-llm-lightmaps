@@ -8,6 +8,9 @@ import {
   loadMapAgainLabel,
   modelsLockedMessage,
   problemMessage,
+  segmentMapHelp,
+  segmentMapLabel,
+  segmentMapLockedReason,
   startUnavailableMessage,
   traceNotCancelledProblem,
   traceNotCancelledTitle,
@@ -62,6 +65,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
   const handlers = {
     onSelectModel: vi.fn<(modelId: string) => void>(),
     onShowToolCallsChange: vi.fn<(show: boolean) => void>(),
+    onSegmentMapChange: vi.fn<(segment: boolean) => void>(),
     onStart: vi.fn<() => void>(),
     onCancel: vi.fn<() => void>(),
     onLoadMapAgain: vi.fn<() => void>(),
@@ -71,6 +75,7 @@ function setup(props: Partial<ModelStepProps> = {}) {
     selectedModelId: null,
     lastUsedModelId: null,
     showToolCalls: true,
+    segmentMap: false,
     running: false,
     cancelling: false,
     start: AVAILABLE,
@@ -225,12 +230,28 @@ describe("ModelStep", () => {
       expect(row(screen.getByRole("radio", { name: "Plain" })).contains(marks()[0] as HTMLElement)).toBe(true);
     });
 
-    it("is a badge at the far right of the row, after the description", () => {
+    it("is a badge in the row before the model's speed (feature 004, FR-056)", () => {
       setup({ selectedModelId: "sh-swift", lastUsedModelId: "sh-swift" });
       const mark = marks()[0] as HTMLElement;
       expect(mark.closest("[data-tone]")?.getAttribute("data-tone")).toBe("accent");
-      const description = within(row(screen.getByRole("radio", { name: "Swift" }))).getByText("Quickest");
-      expect(description.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const swift = screen.getByRole("radio", { name: "Swift" });
+      const speed = within(row(swift)).getByText("Quickest");
+      expect(mark.compareDocumentPosition(speed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // After the model's name, as before.
+      const name = within(row(swift)).getByText("Swift");
+      expect(name.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("is read before the speed: the radio's description is the mark, then the speed", () => {
+      setup({ selectedModelId: "sh-swift", lastUsedModelId: "sh-swift" });
+      expect(describedBy(screen.getByRole("radio", { name: "Swift" }))).toMatch(
+        new RegExp(`^${lastUsedLabel()}\\s+Quickest`),
+      );
+    });
+
+    it("a row without the mark reads its speed alone", () => {
+      setup({ selectedModelId: "sh-swift", lastUsedModelId: "sh-plain" });
+      expect(describedBy(screen.getByRole("radio", { name: "Swift" })).trim()).toBe("Quickest");
     });
 
     it("is read with the model: the radio is described by it, and still named by the model alone", () => {
@@ -276,6 +297,62 @@ describe("ModelStep", () => {
       const { user, onShowToolCallsChange } = setup({ running: true, selectedModelId: "sh-swift" });
       await user.click(screen.getByRole("checkbox", { name: /tool calls/i }));
       expect(onShowToolCallsChange).toHaveBeenCalledWith(false);
+    });
+  });
+
+  describe("the switch Segment the map (orchestrated trace, T040; spec FR-004, FR-005)", () => {
+    const offering = settings({ offers_segmentation: true });
+    const theSwitch = (): HTMLInputElement =>
+      screen.getByRole<HTMLInputElement>("switch", { name: segmentMapLabel() });
+
+    it("is at the top of the step, before the list of models, named Segment the map", () => {
+      setup({ settings: offering });
+      expect(segmentMapLabel()).toBe("Segment the map");
+      const first = radios()[0] as HTMLElement;
+      expect(theSwitch().compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("has one line that says what it does, tied to the switch", () => {
+      setup({ settings: offering });
+      expect(screen.getByText(segmentMapHelp())).toBeTruthy();
+      expect(segmentMapHelp()).not.toContain("\n");
+      expect(describedBy(theSwitch())).toContain(segmentMapHelp());
+    });
+
+    it("shows whether it is on, and reports a change by pointer and by keyboard", async () => {
+      const { user, onSegmentMapChange, rerender, props } = setup({ settings: offering });
+      expect(theSwitch().checked).toBe(false);
+      await user.click(theSwitch());
+      expect(onSegmentMapChange).toHaveBeenLastCalledWith(true);
+
+      rerender(<ModelStep {...props} segmentMap />);
+      expect(theSwitch().checked).toBe(true);
+      theSwitch().focus();
+      await user.keyboard(" ");
+      expect(onSegmentMapChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it("is unavailable while a trace runs, says why, and reports nothing", async () => {
+      const { user, onSegmentMapChange } = setup({
+        settings: offering,
+        running: true,
+        segmentMap: true,
+        selectedModelId: "sh-swift",
+      });
+      expect(theSwitch().getAttribute("aria-disabled")).toBe("true");
+      expect(theSwitch().checked).toBe(true);
+      expect(describedBy(theSwitch())).toContain(segmentMapLockedReason());
+      await user.click(theSwitch());
+      expect(onSegmentMapChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["does not say whether it offers segmentation", settings()],
+      ["says it does not", settings({ offers_segmentation: false })],
+    ])("is not shown when the backend %s, whatever is remembered", (_name, given) => {
+      setup({ settings: given, segmentMap: true });
+      expect(screen.queryByRole("switch")).toBeNull();
+      expect(screen.queryByText(segmentMapHelp())).toBeNull();
     });
   });
 

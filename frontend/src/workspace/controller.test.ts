@@ -1038,8 +1038,8 @@ describe("opening a step", () => {
     expect(context.controller.getState().workspace.openStep).toBe(2);
     context.controller.openStep(1);
     expect(context.controller.getState().workspace.openStep).toBe(1);
-    context.controller.openStep(4);
-    expect(context.controller.getState().workspace.openStep).toBe(4);
+    context.controller.openStep(5);
+    expect(context.controller.getState().workspace.openStep).toBe(5);
   });
 
   it("does nothing for a step that is unavailable (FR-004)", async () => {
@@ -1050,7 +1050,7 @@ describe("opening a step", () => {
   });
 });
 
-describe("the Tracing step (step 5)", () => {
+describe("the Tracing step (step 4)", () => {
   it("is open from the start, and is opened and closed on its own, apart from the other steps", async () => {
     const context = await withMap();
     expect(context.controller.getState().workspace.tracingOpen).toBe(true);

@@ -76,7 +76,7 @@ class Trace:
     """One trace: its state, what it has placed and how it ended.
 
     Read by the application, changed only through the methods: the request for the stream
-    calls ``open_stream``, the player ``place`` and ``end``; a cancel request calls
+    calls ``open_stream``, the player ``place``, ``remove`` and ``end``; a cancel request calls
     ``request_cancel``.
     """
 
@@ -104,7 +104,7 @@ class Trace:
 
     @property
     def walls(self) -> int:
-        """Wall segments placed so far."""
+        """Wall segments on the map: placed and not removed."""
         return self._placed["wall"]
 
     @property
@@ -113,12 +113,12 @@ class Trace:
 
     @property
     def lights(self) -> int:
-        """Light sources placed so far."""
+        """Light sources on the map: placed and not removed."""
         return self._placed["light"]
 
     @property
     def placed_anything(self) -> bool:
-        """False: there is nothing to export (FR-093)."""
+        """False: nothing is on the map, so there is nothing to export (FR-093, CR-013)."""
         return any(self._placed.values())
 
     @property
@@ -152,6 +152,13 @@ class Trace:
         """Count one item the running trace has placed."""
         self._require_running()
         self._placed[kind] += 1
+
+    def remove(self, kind: ItemKind) -> None:
+        """One item the running trace placed has left the map (contract 1.1.0, CR-012)."""
+        self._require_running()
+        if self._placed[kind] == 0:
+            raise ValueError(f"{self._trace_id} has no {kind} on the map to remove")
+        self._placed[kind] -= 1
 
     def request_cancel(self) -> None:
         """Ask the trace to stop. Kept for a waiting trace; nothing to do for an ended one."""

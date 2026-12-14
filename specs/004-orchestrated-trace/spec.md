@@ -25,7 +25,7 @@ map cut into tiles.
 | Contract 1.1.0         | The additions to the workspace contract that carry the switch and changeable geometry         |
 | Stand-in scenario      | A seventh scenario in which items are placed, changed, removed and accepted                   |
 | Single agent, retained | Feature 3's agent, selectable only by a configuration setting, for comparison                 |
-| Results                | The castle, the tavern and one large map traced the ways listed under User Story 6            |
+| Results                | The traces made during the feature, and the castle traced segmented by each provider's strongest model |
 
 **Terms.** The terms of Features 2 and 3 hold. In addition:
 
@@ -82,6 +82,39 @@ is completed. Whenever the trace stops instead, what is on the map is what can b
 - Q: May a role change or remove an item it placed while still in its first turn on a
   tile, or only after a send-back? → A: Both. A role may change or remove its own
   provisional items of the tile in its first turn and again after a send-back (FR-026).
+
+### Session 2026-12-14
+
+- Q: The first real traces showed agents ending their turn on the hand-over picture alone.
+  May the backend stop that? → A: Once. The first ending of a conversation that skipped
+  something is answered with what it skipped, and the second is accepted. The backend only
+  measures and reports; what to do stays the agent's decision (FR-019a).
+- Q: The segmented traces of the tavern and the castle placed doors twice across a seam and
+  left a wall over two doors. What is added? → A: A measurement of doubles, answered once
+  to the reviewer and the final check (FR-019a); earlier tiles' portals and light sources
+  in the hand-overs (FR-021a); the scale to ask for and areas that fit one picture in the
+  answer about closeness, which the final check of a segmented trace no longer gets
+  (FR-019a); and segmented limits that grow with the tiles (FR-054).
+- Q: The castle's hall door was placed as two portals end to end across a seam, and the
+  wall beyond it went on 0.1 cells off line without the walls role being told. What is
+  added? → A: A portal is not split at a tile's edge (FR-020a); portals end to end on one
+  line are told with the doubles; and the free end of an earlier tile's portal inside the
+  tile counts as an unconnected end (FR-019).
+- Q: Which real traces does User Story 6 still need? → A: Reduced by the owner. The castle
+  traced segmented by the team once with the strongest model of each provider (Opus, Sol,
+  Neon), started by the owner in the screen, to show that the team works with all three
+  providers; and the traces made during the feature listed with their numbers. The
+  comparison matrix (three ways of tracing, a map wider than 40 columns, with and without
+  candidate lines) and SC-016 to SC-018 are deferred to the evaluation feature, which scores
+  traces against reference maps: the comparison is better made by scoring than by eye.
+- Q: In the provider traces a reviewer opened a door up to the seam, leaving it in two
+  pieces, and another removed doors where the brief saw none. What is added? → A: The rule
+  of FR-020a holds for the reviewer too, and its hand-over says which edges of the tile are
+  edges of the map. When it is unclear whether an opening between two structures has a door,
+  a portal is placed or kept; it is removed only when the map plainly shows no opening there,
+  because a portal can be opened in play and a wall cannot (FR-040a). The segmented limits
+  per tile rise to 1.00 USD and 360 seconds (FR-054). The traces and the changes are in
+  `docs/results/orchestrated-trace/README.md`, changes 21 to 23.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -299,29 +332,32 @@ conversation was sent to, and what the record says.
 ### User Story 6 - Results that show what the team and the tiles change (Priority: P3)
 
 The project owner runs real traces and keeps their counts, time, cost, toolbox calls and
-pictures beside the single-pass baseline, then checks the files in Roll20.
+pictures beside the single-pass baseline. Reduced on 2026-12-14 (see Clarifications): the
+traces show that the team works with all three providers; comparing ways of tracing is
+deferred to the evaluation feature.
 
 **Why this priority**: It is the evidence for or against this feature, but it needs
 everything above to exist first and needs paid keys.
 
 **Independent Test**: The results folder holds the traces listed below, each with its
-numbers and pictures, and a note per trace on the three places of the castle.
+counts, time, cost and toolbox calls from its record.
 
 **Acceptance Scenarios**:
 
-1. **Given** the castle and the tavern, **When** the results are complete, **Then** each
-   was traced three ways with the same model (single agent, team unsegmented, team
-   segmented), for at least the strongest model of each of the three providers, with
-   counts, time, cost and toolbox calls side by side.
-2. **Given** one map wider than 40 columns, **When** the results are complete, **Then** it
-   was traced by the team unsegmented and segmented.
-3. **Given** the castle, **When** the results are complete, **Then** it was traced by the
-   team with and without candidate lines handed over, everything else equal.
-4. **Given** each castle trace, **When** its result is looked at, **Then** the results say
-   for the round tower, the small detached building and the fenced area whether that trace
-   got it right.
-5. **Given** each trace, **When** the results are read, **Then** its pictures are saved
+1. **Given** the castle, **When** the results are complete, **Then** it was traced
+   segmented by the team once with the strongest model of each provider (Opus, Sol, Neon),
+   each trace started by the owner in the screen, with its counts, time, cost and toolbox
+   calls.
+2. **Given** the traces made during the feature (Sonnet on the tavern, the castle and the
+   mine), **When** the results are read, **Then** each is listed with its counts, time, cost
+   and toolbox calls from its record.
+3. **Given** each trace, **When** the results are read, **Then** its pictures are saved
    beside those of the single-pass baseline.
+
+The former scenarios (the castle and the tavern traced three ways per provider, a map wider
+than 40 columns unsegmented and segmented, the castle with and without candidate lines, and
+a verdict per castle trace on the round tower, the small detached building and the fenced
+area) are deferred to the evaluation feature by the owner's decision of 2026-12-14.
 
 ---
 
@@ -460,11 +496,54 @@ say so.
 - **FR-019**: Where a wall continues across a seam, the walls role MUST start its wall
   exactly at the end of the wall it continues. Before it ends its work on a tile, it MUST
   be told which ends of earlier tiles' walls inside its tile have nothing connected to
-  them; what to do about each remains its decision.
+  them, and which free ends of earlier tiles' portals there: an end of a portal with no
+  wall and no other portal at it, from which the wall is still to go on. What to do about
+  each remains its decision.
+- **FR-019a**: When an agent ends its turn having skipped something the backend can
+  measure, the backend MUST answer that ending once with what was skipped, and MUST accept
+  the agent's next ending whatever it did in between. The backend only measures and
+  reports: it MUST NOT create, move or remove anything, and what to do remains the agent's
+  decision (as in FR-019).
+  - The portals role's `done`, the reviewer's `accept_tile` and the final check's
+    `end_check` are answered with the areas of the tile (of the whole map for the final
+    check) that hold or touch a placed item and that the conversation was never shown
+    closely. A cell is shown closely by a picture the conversation was given, its hand-over
+    included, that shows the cell at `close_look_px_per_cell` pixels per cell or more. The
+    areas are a short list of ranges of cells. The answer states the scale to ask for, no
+    area is larger than one picture at that scale can show closely, and the areas that hold
+    the most items come first. In a segmented trace the final check is not answered for
+    this: every tile had its reviewer.
+  - The reviewer's `accept_tile` and the final check's `end_check` are also answered with
+    the doubles: two walls, or two portals, that overlap along their length, and a portal
+    that lies along a wall that was not opened; and two portals that touch end to end on
+    one line (FR-020a). Each is named with both its items. They are measured with
+    `near_miss_cells`, as the near misses are.
+  - The final check's `end_check` is also answered with the near misses of the whole map:
+    the ends of walls that lie within `near_miss_cells` of another wall without touching
+    it.
+  - The walls role's `done` is answered with the ends of its own walls that lie within
+    `near_miss_cells` of another wall without touching it, naming the walls, and says that
+    `join_endpoints` closes them. This is the same answer as FR-019's: on a segmented map
+    it also lists the unconnected ends of earlier tiles.
+  - An ending with nothing skipped ends the conversation at once. An answer of this kind
+    does not add to the conversation's steps: an ending at the conversation's last step is
+    accepted, since nothing could follow it. Each such answer is one feed line that may be
+    left out (FR-047), and the trace record states it on the conversation's line with what
+    was listed.
 - **FR-020**: The portals role MUST receive the tile with the walls placed on it drawn in,
   and the brief. It places portals in openings and MAY open walls of its tile (FR-027).
+- **FR-020a**: A portal MUST NOT be split at a tile's edge. The portals role does not place
+  a door, window or gate that reaches an edge of its tile, unless that edge is an edge of
+  the map: the neighbouring tile shows it whole and places it. Its hand-over says which
+  edges of the tile are edges of the map. Two portals that touch end to end on one line
+  are measured with the doubles (FR-019a) and told to the reviewer and the final check as
+  one door in two pieces.
 - **FR-021**: The light-sources role MUST receive the tile and the brief, and places light
   sources.
+- **FR-021a**: As the walls role is handed the walls of earlier tiles inside its tile
+  (FR-019), the portals role MUST be handed the portals, and the light-sources role the
+  light sources, that earlier tiles placed inside its tile: drawn in, listed, and marked
+  as already placed and not to be placed again.
 - **FR-022**: The reviewer MUST receive the tile with every item placed on it drawn over
   it, and the brief. It MAY remove or change provisional items of its tile, MAY open walls
   of its tile, and MUST end by either accepting the tile or sending it back.
@@ -538,11 +617,22 @@ say so.
   each.
 - **FR-040**: The walls role's prompt MUST say that walls may lie anywhere (on grid lines,
   through the middle of cells, diagonally, along curves) and that a wall is placed where it
-  is drawn, never moved to fit the grid. It MUST direct the role to use `snap_points` only
+  is drawn, never moved to fit the grid. It MUST state, as a rule of the project owner and
+  before anything about tools, that a solid wall is traced as one line along the middle of
+  its own thickness; and that a structure wide enough to walk on, with a parapet or edge
+  wall on each side (a curtain wall with a wall-walk, a barbican, a bridge), is not one
+  wall: each parapet is a wall, traced along its own middle, the walkway between them is
+  left open, and a gate or door through such a structure has a portal on each parapet line
+  it passes. It MUST
+  direct the role to use `snap_points` only
   on ends that plainly lie on a grid line or a cell's middle, and never on diagonal, curved
   or otherwise off-grid walls; to use `join_endpoints` on all its walls, so that corners
   close wherever they are; and to follow the candidate chains of `detect_segments` along
   curves.
+- **FR-040a**: When it is unclear whether an opening between two structures has a door,
+  the portals role places a portal there and the reviewer and the final check keep or open
+  one. A portal is removed only when the map plainly shows no opening there: a portal can
+  be opened in play, a wall cannot. *The owner's rule of 2026-12-14.*
 - **FR-041**: No backend code MUST apply `snap_points`, `merge_segments` or
   `join_endpoints` to placed items by itself. They act on what a model passes them, and
   their result goes on the map only by that model's placement or change.
@@ -617,8 +707,9 @@ say so.
   MUST end the whole trace as in Feature 3, keeping everything shown. So MUST a brief or a
   final check that reaches its step limit or cannot be used.
 - **FR-054**: The budget cap and the limit on total time MUST apply to the trace as a
-  whole, all conversations together, with one pair of values for an unsegmented trace and
-  another for a segmented one.
+  whole, all conversations together, with one pair of values for an unsegmented trace. For
+  a segmented trace each of the two is a fixed part plus a part for each tile, so that the
+  limits grow with the map (changed on 2026-12-14 from one fixed pair).
 
 #### Contract 1.1.0 and the stand-in
 
@@ -628,9 +719,15 @@ say so.
   an item removed, a wall opened, and items accepted. Nothing of 1.0.0 is removed or
   changes meaning. The contract's files, version, generated code and contract tests change
   together.
-- **FR-056**: The screen MUST change in two ways only: the switch (FR-004, FR-005) and
-  showing geometry that can still change (FR-031 to FR-035). Phases, marks of role and tile
-  and the notice of a failed tile MUST be carried by what the screen already shows.
+- **FR-056**: The screen MUST change in four ways only: the switch (FR-004, FR-005);
+  showing geometry that can still change (FR-031 to FR-035); and, by the owner's decision
+  of 2026-12-14, the order of the last two steps of the side panel: the Tracing step comes
+  before the Export step, so that Tracing is step 4 and Export step 5. Nothing else about
+  either step changes: Tracing stays open or closed beside the other steps, and Export
+  still opens when a trace completes. And, by the owner's decision of the same day, in a
+  model's row of the Model step the "last used" mark comes before the model's speed, in
+  the row and in what a screen reader reads; nothing else about the row changes. Phases, marks of role and tile and the notice of a
+  failed tile MUST be carried by what the screen already shows.
 - **FR-057**: The contract MUST state, and the real backend MUST enforce, the check of
   OQ-1: the start of a trace says that the screen understands changeable geometry, and a
   backend that may change or remove items MUST refuse a start that does not say so, with a
@@ -704,20 +801,28 @@ project owner may decide otherwise through `/speckit-clarify`.
 - **OQ-2 No toolbox tool opens a wall.** `clip_geometry` cuts by a rectangle, not at two
   points on a wall. *Choice made*: the cutting is deterministic, test-first code of the
   backend (FR-027, FR-062); the toolbox is not changed. *Alternative*: a new toolbox tool,
-  which is a change to the toolbox's contract and is not made in this feature.
+  which is a change to the toolbox's contract and is not made in this feature. *State at
+  the feature's end: closed as chosen.* `open_wall` is the backend's, and was used by the
+  portals role and by reviewers in the real traces.
 - **OQ-3 Toolbox pictures carry no cell numbers.** `crop_region` and `overlay_geometry`
   return pictures without numbers along their edges. *Choice made*: the backend adds the
   numbered edges to every picture before a model sees it, with the drawing code Feature 3
-  already has for its first view; the toolbox is not changed.
+  already has for its first view; the toolbox is not changed. *State at the feature's end:
+  closed as chosen.*
 - **OQ-4 `overlay_geometry` draws every wall in one colour.** Candidate lines and walls
   already on the map, drawn into one picture, differ only by their labels. *Choice made*:
   candidates are labelled with numbers and placed walls with their identifiers, and the
   prompt says which is which. If real traces show the walls role confusing them, a change
-  to the tool is proposed to the project owner; it is not made here.
+  to the tool is proposed to the project owner; it is not made here. *State at the
+  feature's end: open.* No change to the tool was proposed: the faults the traces showed
+  (`docs/results/orchestrated-trace/README.md`) were of reading the map, not of telling a
+  candidate from a wall. Whether it happens is for the evaluation feature, which scores
+  the walls.
 - **OQ-5 `snap_points` describes itself as "most walls follow the grid".** That is the
   opposite of FR-040. *Choice made*: the walls role's prompt carries the rule of FR-040 and
   the role is given the tool under the backend's own description of it, as Feature 3 does
-  for its actions; the toolbox's text is not changed.
+  for its actions; the toolbox's text is not changed. *State at the feature's end: closed
+  as chosen.* None of the three provider traces called `snap_points`.
 - **OQ-6 A trace with a failed tile ends as completed.** A failed tile does not stop the
   trace, so a completed trace can have a tile that was never finished. *Decided by the
   project owner on 2026-12-13*: the trace still ends as completed, but its export is
@@ -726,7 +831,9 @@ project owner may decide otherwise through `/speckit-clarify`.
   the trace itself as failed.
 - **OQ-7 No sample map is wider than 40 columns.** All six sample maps are 25 by 25 cells.
   *Choice made*: the project owner supplies one map wider than 40 columns for the results;
-  it is added to the sample maps under the same terms.
+  it is added to the sample maps under the same terms. *State at the feature's end: open,
+  moved to the evaluation feature* with the comparison matrix (Clarifications, Session
+  2026-12-14). No such map was added; every trace of the feature was of a 25 by 25 map.
 
 ### Key Entities
 
@@ -804,12 +911,18 @@ project owner may decide otherwise through `/speckit-clarify`.
   pictures: the castle and the tavern traced three ways with the strongest model of each of
   the three providers; one map wider than 40 columns traced unsegmented and segmented; and
   the castle traced with and without candidate lines.
+  *Deferred to the evaluation feature by the owner's decision of 2026-12-14: the comparison
+  is better made by scoring than by eye.*
 - **SC-017**: For every castle trace in the results, the round tower, the small detached
   building and the fenced area each have a verdict (right or wrong, and what was wrong),
   given by the project owner from the file in Roll20.
+  *Deferred to the evaluation feature by the owner's decision of 2026-12-14: the comparison
+  is better made by scoring than by eye.*
 - **SC-018**: In the team's real traces of the results, the walls role calls
   `join_endpoints` in every tile it places walls on, for every model. (In the baseline,
   one model of four called it at all.)
+  *Deferred to the evaluation feature by the owner's decision of 2026-12-14: the comparison
+  is better made by scoring than by eye.*
 
 - **SC-019**: With 2,000 items on the map and 2,000 lines in the feed, at a viewport 1280
   px wide: typing in the columns field and toggling a layer each update the screen within
@@ -828,8 +941,10 @@ is a later feature.
   | Setting                                          | Suggested default                         |
   |--------------------------------------------------|-------------------------------------------|
   | Who traces                                       | the team                                  |
-  | Budget cap, unsegmented / segmented              | 2.00 / 6.00 USD                           |
-  | Longest total time, unsegmented / segmented      | 15 / 45 minutes                           |
+  | Budget cap, unsegmented                          | 2.00 USD                                  |
+  | Budget cap, segmented                            | 1.00 USD plus 1.00 USD per tile           |
+  | Longest total time, unsegmented                  | 15 minutes                                |
+  | Longest total time, segmented                    | 5 minutes plus 6 minutes per tile         |
   | Steps per conversation of a role                 | 20                                        |
   | Steps of the final check                         | 20                                        |
   | Tile size / overlap                              | 14 / 3 cells                              |
@@ -837,7 +952,7 @@ is a later feature.
   | Rounds of review                                 | 2 (one send-back)                         |
   | Candidate lines handed over                      | on, at most 60 per tile                   |
   | Tolerance for the ends of an opening             | 0.25 of a cell                            |
-  | Longest brief                                    | 1,200 characters                          |
+  | Longest brief                                    | 3,000 characters                          |
   | Most feed lines; share of brief / final check    | 2,000; 10 / 100                           |
   | Most items on the map                            | 2,000 (unchanged)                         |
   | A model of its own for a role                    | none                                      |
@@ -895,19 +1010,57 @@ is a later feature.
   - *Principle VII, the original image*, and *Principle V, grid origin*: as recorded in
     Features 2 and 3.
   - *Principle VIII, the evaluation gate*: the evaluation run still does not exist. The
-    results of User Story 6, judged by the owner in Roll20, stand in for it.
+    traces of User Story 6 show that the team works with each provider; judging them against
+    reference maps is the evaluation feature's (deferred on 2026-12-14).
 - **Constraints carried over**: one user, one map, one trace at a time, held in memory;
   laptop width only, with no check for any other width; the toolbox used as it is (tool
   contract 0.1.0); the agents built with the orchestration library the constitution fixes;
   the backend in its own container.
 - **Dependencies**: the toolbox of Feature 1; the screen, contract and stand-in of Feature
   2; the backend, adapters, record and recordings of Feature 3; the single-pass baseline;
-  API keys of all three providers for the results; one map wider than 40 columns (OQ-7); a
-  Roll20 account that imports Universal VTT files.
-- **Out of scope**: a model dividing the map; tiles worked on in parallel; merging tiles
+  API keys of all three providers for the results; one map wider than 40 columns (OQ-7, moved
+  to the evaluation feature); a Roll20 account that imports Universal VTT files.
+- **Out of scope**: a model dividing the map; tiles worked on in parallel (the feature the
+  owner has asked for next); merging tiles
   after the fact; choosing a model per role in the screen; scoring against reference maps;
   grid offsets; editing geometry by hand; retrying a failed tile; any change to the
-  toolbox; any change to the screen beyond the two of FR-056.
+  toolbox; any change to the screen beyond the four of FR-056.
+
+## At the feature's end (2026-12-14)
+
+**Decided during the feature**, each recorded where it applies:
+
+- The contract stays 1.1.0 and a 1.0 screen cannot start a trace against this backend
+  (OQ-1, FR-057); a trace with a failed tile ends completed with a partial export (OQ-6,
+  FR-051); the roles after a failed role still work the tile (FR-052); the feed's most is
+  2,000 lines (FR-065); a role may change its own provisional items in its first turn
+  (FR-026). Session 2026-12-13.
+- An ending that skipped something is answered once with what it skipped (FR-019a); doubles,
+  and portals end to end, are measured and told to the reviewer and the final check
+  (FR-019a, FR-020a); earlier tiles' items are in the hand-overs (FR-019, FR-021a); a portal
+  is not split at a tile's edge, by the portals role or the reviewer (FR-020a); a portal in
+  doubt is kept (FR-040a); the owner's rule of walls, solid and walkable (FR-040). Session
+  2026-12-14.
+- The segmented limits grow with the tiles: 1.00 USD and 300 seconds, and 1.00 USD and 360
+  seconds for each tile (FR-054; `config/lightmaps.toml`).
+- The screen: the Tracing step before the Export step, and the "last used" mark before a
+  model's speed (FR-056).
+- User Story 6 reduced to the castle traced segmented once with Opus, Sol and Neon; all
+  three completed with every tile accepted. The traces, their figures and the 23 changes
+  they caused are in `docs/results/orchestrated-trace/README.md`.
+- Task T041, the switch end to end, dropped by the owner: the switch is the standard
+  component, held by unit tests, and was used by hand in every segmented trace.
+
+**Left for later**:
+
+- *To the evaluation feature*: the comparison matrix of User Story 6 (three ways of
+  tracing per provider, with and without candidate lines) and SC-016 to SC-018, which are
+  better decided by scoring against reference maps than by eye; and the large map, wider
+  than 40 columns, unsegmented and segmented (OQ-7).
+- *To the next feature, which the owner has asked for*: tiles worked on in parallel.
+- *Open questions*: OQ-2, OQ-3 and OQ-5 closed as chosen; OQ-4 and OQ-7 open, both for the
+  evaluation feature. OQ-1 and OQ-6 were decided by the owner on 2026-12-13.
+- The changes 21 to 23 have not yet been tried on a real trace.
 
 ## Feature description as given
 

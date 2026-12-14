@@ -19,6 +19,9 @@ export type SwitchProps = {
   disabled?: boolean | undefined;
   /** Why it is unavailable; shown beside the switch and tied to it, only while disabled. */
   disabledReason?: string | undefined;
+  /** The identifier of a text of the caller's that describes the switch, such as a line
+   *  of help beneath it. Read before the reason. */
+  describedBy?: string | undefined;
   ref?: Ref<HTMLInputElement> | undefined;
 };
 
@@ -35,10 +38,12 @@ export function Switch({
   icon,
   disabled = false,
   disabledReason,
+  describedBy,
   ref,
 }: SwitchProps) {
   const reasonId = useId();
   const reason = disabled && disabledReason ? disabledReason : undefined;
+  const described = [describedBy, reason ? reasonId : undefined].filter((id) => id !== undefined);
 
   // While disabled the change is dropped; `checked` is unchanged, so React puts the
   // input back in its state.
@@ -61,7 +66,7 @@ export function Switch({
             onChange={handleChange}
             aria-label={labelHidden ? label : undefined}
             aria-disabled={disabled ? "true" : undefined}
-            aria-describedby={reason ? reasonId : undefined}
+            aria-describedby={described.length === 0 ? undefined : described.join(" ")}
           />
           <svg className={styles.mark} viewBox="0 0 12 12" aria-hidden="true" focusable="false">
             <path

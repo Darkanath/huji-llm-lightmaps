@@ -101,6 +101,63 @@ describe("Feed", () => {
     });
   });
 
+  describe("a change of items on the map (orchestrated trace, FR-034)", () => {
+    const CHANGES: FeedEntry[] = [
+      { kind: "reasoning", seq: 1, text: "Looking again." },
+      { kind: "change", seq: 2, what: "changed", by: "Reviewer, tile 2", reason: "On the line now.", count: 2 },
+      {
+        kind: "tool_call",
+        seq: 3,
+        tool: "look_closer",
+        requestSummary: "a corner",
+        outcome: "succeeded",
+        outcomeSummary: "image returned",
+      },
+      { kind: "change", seq: 4, what: "removed", by: "Reviewer, tile 2", reason: "Not a wall.", count: 1 },
+      { kind: "change", seq: 5, what: "opened", by: "Portals", reason: "A door.", count: 1 },
+    ];
+
+    it("is one line each, in its place, with who, what happened, how many and why", () => {
+      render(<Feed entries={CHANGES} showToolCalls />);
+      expect(kinds()).toEqual(["reasoning", "change", "tool_call_succeeded", "change", "change"]);
+      expect(lines()[1]?.textContent).toBe("ChangedReviewer, tile 2 changed 2 items. On the line now.");
+      expect(lines()[3]?.textContent).toBe("ChangedReviewer, tile 2 removed 1 item. Not a wall.");
+      expect(lines()[4]?.textContent).toBe("ChangedPortals opened a wall for a portal. A door.");
+    });
+
+    it("is shown whether or not tool calls are shown", () => {
+      const { rerender } = render(<Feed entries={CHANGES} showToolCalls={false} />);
+      expect(kinds()).toEqual(["reasoning", "change", "change", "change"]);
+      rerender(<Feed entries={CHANGES} showToolCalls />);
+      expect(kinds()).toEqual(["reasoning", "change", "tool_call_succeeded", "change", "change"]);
+    });
+
+    it("carries a mark that is a picture only", () => {
+      render(<Feed entries={CHANGES} showToolCalls />);
+      const mark = lines()[1]?.querySelector("svg");
+      expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("draws every line of one event: an opened wall and the piece of it that was not drawn", () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const sameEvent: FeedEntry[] = [
+        { kind: "change", seq: 7, what: "opened", by: "Portals", reason: "A door.", count: 1 },
+        { kind: "item_ignored", seq: 7, cause: "outside_grid" },
+        { kind: "item_ignored", seq: 7, cause: "outside_grid" },
+        { kind: "reasoning", seq: 8, text: "Next." },
+      ];
+      const { rerender } = render(<Feed entries={sameEvent} showToolCalls />);
+      expect(kinds()).toEqual(["change", "item_ignored", "item_ignored", "reasoning"]);
+      const first = lines();
+
+      // Lines keep their elements as the feed grows, and no two lines share a key.
+      rerender(<Feed entries={[...sameEvent, { kind: "reasoning", seq: 9, text: "More." }]} showToolCalls />);
+      expect(lines().slice(0, 4)).toEqual(first);
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    });
+  });
+
   describe("the tool-call checkbox (FR-038)", () => {
     it("hides tool calls and keeps everything else, in order", () => {
       render(<Feed entries={ENTRIES} showToolCalls={false} />);

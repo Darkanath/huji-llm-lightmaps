@@ -24,11 +24,19 @@ toolbox and places walls, portals and light sources; the screen shows them as th
 and downloads the Universal VTT file. Running a trace from a command line was planned and
 not built.
 
+Feature 004, the orchestrated trace, is being built: a team traces the map in place of the one
+model. An orchestrator reads the map and writes a brief; a walls role, a portals role and a
+light sources role place items; a reviewer changes, removes or accepts them; the orchestrator
+checks the whole map last. Items appear as provisional, with a broken line, and turn solid
+when accepted. The map can be cut into overlapping tiles, traced one at a time. The single
+agent of Feature 3 is still there, chosen in the configuration.
+
 | Feature              | Spec                                                         | State     |
 |----------------------|--------------------------------------------------------------|-----------|
 | 001 Agent toolbox    | [specs/001-agent-toolbox/spec.md](specs/001-agent-toolbox/spec.md) | Implemented; import into a virtual tabletop being checked by hand |
 | 002 UI workspace     | [specs/002-ui-workspace/spec.md](specs/002-ui-workspace/spec.md) | Implemented; hand checks pending (T121) |
 | 003 Single-pass trace | [specs/003-single-pass-trace/spec.md](specs/003-single-pass-trace/spec.md) | Implemented and closed; the command line dropped, grid proposals on gridless maps deferred |
+| 004 Orchestrated trace | [specs/004-orchestrated-trace/spec.md](specs/004-orchestrated-trace/spec.md) | Being built; the results with real providers not yet made |
 
 What each tool does, accepts and returns, and every error it can give:
 [docs/tool-catalogue.md](docs/tool-catalogue.md).
@@ -112,6 +120,53 @@ Open <http://localhost:8080>. This starts the toolbox, the tracer and the fronte
   are in [`config/lightmaps.toml`](config/lightmaps.toml), under `[tracer]`.
   [tracer/README.md](tracer/README.md) says more.
 
+### Who traces
+
+`agent` under `[tracer]` in [`config/lightmaps.toml`](config/lightmaps.toml) says who traces:
+`"team"` (the default) or `"single"`, the one agent of Feature 3. The team's settings are
+under `[tracer.team]`. `budget_cap`, `step_limit`, `max_trace_seconds` and
+`[[tracer.phases]]` under `[tracer]` govern the single agent only. After a change to the
+file, run `docker compose up -d --force-recreate tracer`.
+
+**The switch "Segment the map"** is at the top of the Model step, off at first. The screen
+remembers it after a reload. On, the team cuts the map into tiles of 14 by 14 cells that
+overlap by at least 3 (`tile_size_cells` and `tile_overlap_cells` under
+`[tracer.team.segmented]`) and traces them one at a time. Off, the whole map is one tile. It
+cannot be changed while a trace runs. The switch is shown when the team traces and with the
+stand-in. It is not shown when `agent = "single"`: the single agent does not cut the map.
+
+**The limits of a trace of the team** are not those of the single agent:
+
+- The whole map as one tile: `budget_cap` and `max_trace_seconds` under
+  `[tracer.team.unsegmented]` (2.00 USD and 900 seconds). A map no larger than one tile is
+  held to these with the switch on too.
+- A map cut into `n` tiles, `n` above 1: a fixed part plus a part per tile, under
+  `[tracer.team.segmented]`. The cap is `budget_cap_fixed + n * budget_cap_per_tile` and the
+  time limit is `max_trace_seconds_fixed + n * max_trace_seconds_per_tile`. With the
+  committed values that is 1.00 + 4 × 1.00 = 5.00 USD and 300 + 4 × 360 = 1,740 seconds
+  for 4 tiles, and 10.00 USD and 3,540 seconds for 9.
+
+**Comparing ways of tracing.** Each is one setting in `config/lightmaps.toml`. Restart the
+tracer after the change:
+
+| To compare | Set |
+|------------|-----|
+| The single agent | `agent = "single"` under `[tracer]` |
+| No candidate lines | `hand_over_candidates = false` under `[tracer.team]`. The walls role is no longer handed the lines the toolbox finds in its tile. It can still ask for them with `detect_segments`. |
+| A model per role | `model = "<model id>"` under `[tracer.team.roles.<role>]`, for `orchestrator`, `walls`, `portals`, `lights` or `reviewer`; for example `model = "claude-opus"` under `[tracer.team.roles.reviewer]`. `"user"` is the model picked on the screen. The id must be a configured model, or the tracer does not start. |
+
+**A role's model of another provider sends the map to that provider.** The map's image and
+the pictures cut from it go to the provider of each role's model. A role whose model is
+OpenAI's sends them to OpenAI, even when the model picked on the screen is Claude. A start
+needs the key of every provider it would use. It is refused, naming the role and the
+provider, when one is missing. The screen shows only the model picked there. The models of
+the roles are visible only in the configuration and in the record.
+
+Each trace's record says who traced (`agent`), the tiles, and each role's model and
+provider. Its last line counts the toolbox calls per role, per tile and per tool:
+`tail -n 1 data/records/<file>.jsonl | python3 -m json.tool`. A record of the single agent
+is the same as in Feature 3.
+
 **The stand-in**, which plays scripted scenarios and calls no provider; it needs no key:
 
 ```bash
@@ -126,7 +181,7 @@ The stand-in ([`standin/`](standin/)) answers the workspace's contract from a sc
 scenario. The scenario is a setting, not a control on the screen: in
 [`config/lightmaps.toml`](config/lightmaps.toml), under `[standin]`, set `scenario` (default
 `success`) and `duration_seconds` (default 30, the time the scenario's events are spread
-over), then run `docker compose up -d --force-recreate standin`. The six scenarios are the
+over), then run `docker compose up -d --force-recreate standin`. The seven scenarios are the
 files in [`standin/scenarios/`](standin/scenarios/):
 
 | Scenario          | What it plays |
@@ -137,8 +192,15 @@ files in [`standin/scenarios/`](standin/scenarios/):
 | `no-key`          | One provider (`google`) has no key; a trace started with one of its models is refused. |
 | `estimated-grid`  | The grid proposal is an estimate to check by eye, not a detected grid. |
 | `rejected-upload` | Every upload is refused as not an image. |
+| `changes`         | Items placed as provisional in three phases, then two changed, two removed, a wall opened for a portal, and two acceptances, each with who and why in the feed. |
 
 The stand-in holds a single map, so keep one browser tab on the workspace.
+
+### The side panel
+
+The panel's steps, top to bottom: Map image, Grid, Model, Tracing, Export. Tracing, the
+thinking feed, comes before Export; it stays open beside the other steps, so the feed can be
+watched while the Model step, with Cancel trace, is open.
 
 ### The map
 
@@ -200,7 +262,7 @@ rebuild first. The images are not rebuilt otherwise.
 - `long-feed` is a scenario for the performance test only: 2,000 items and 2,000 feed
   lines. It is made into `config/.e2e/long-feed.json` and mounted by
   [`compose.e2e.yaml`](compose.e2e.yaml), which nothing else uses. It is never in
-  `standin/scenarios/`, so the stand-in's image holds exactly the six scenarios above.
+  `standin/scenarios/`, so the stand-in's image holds exactly the seven scenarios above.
 
 [specs/002-ui-workspace/quickstart.md](specs/002-ui-workspace/quickstart.md) walks through
 the workspace and its hand checks.
@@ -219,7 +281,8 @@ The project follows spec-driven development with [Spec Kit](https://github.com/g
 - Every component in its own Docker container, started together with one Docker Compose
   command on a CPU-only laptop.
 - One React + TypeScript frontend container; Python backend services.
-- Multi-agent orchestration with LangGraph; the model for each agent role is chosen in the UI.
+- Multi-agent orchestration with LangGraph; the model of each agent role is the one picked on
+  the screen unless the configuration gives the role its own.
 - A fixed set of reference maps with ground truth, used to compare models on quality, latency
   and cost.
 

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CancelAccepted, ConfirmedGrid, MapDetails, Problem, Settings, TraceStarted } from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
+import { CONTRACT_VERSION } from "../contract/generated/version";
 import { createController, saveWithLink, type ControllerDependencies } from "./controller";
 import { downloadNotReceivedMessage, downloadNotSavedMessage, problemMessage } from "./messages";
 import { resultNotDownloaded } from "./state";
@@ -33,7 +34,7 @@ function recorded(name: string): TraceEvent[] {
 const TRACE_ID = recorded("completed")[0]?.trace_id ?? "";
 
 const settings: Settings = {
-  contract_version: "1.0.0",
+  contract_version: CONTRACT_VERSION,
   simulated: true,
   accepted_formats: [{ id: "f1", label: "F1", media_type: "image/f1", extensions: [".f1"] }],
   max_image_dimension_px: 8192,

@@ -41,9 +41,9 @@ import json
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from standin import config
 from standin.contract import models as contract
@@ -51,6 +51,9 @@ from standin.contract import models as contract
 _STRICT: Final = ConfigDict(strict=True, extra="forbid", frozen=True)
 
 type _Text = Annotated[str, Field(min_length=1)]
+type ItemState = Literal["provisional", "accepted"]
+"""Whether an item on the map can still change (contract 1.1.0, CR-011)."""
+type ItemKind = Literal["wall", "portal", "light"]
 type _Fraction = Annotated[float, Field(ge=0, le=1)]
 
 
@@ -111,6 +114,8 @@ class ScriptedWall(BaseModel):
     id: _Text
     a: Position
     b: Position
+    state: ItemState | None = None
+    """Left out of the event when the file gives none; the contract reads that as accepted."""
 
 
 class ScriptedPortal(BaseModel):
@@ -120,6 +125,8 @@ class ScriptedPortal(BaseModel):
     id: _Text
     a: Position
     b: Position
+    state: ItemState | None = None
+    """Left out of the event when the file gives none; the contract reads that as accepted."""
 
 
 class ScriptedLight(BaseModel):
@@ -128,6 +135,74 @@ class ScriptedLight(BaseModel):
     type: Literal["light_placed"]
     id: _Text
     position: Position
+    state: ItemState | None = None
+    """Left out of the event when the file gives none; the contract reads that as accepted."""
+
+
+class ScriptedChangedItem(BaseModel):
+    """An item of ``items_changed``: a wall or portal with both ends, or a light source with
+    its position."""
+
+    model_config = _STRICT
+
+    id: _Text
+    a: Position | None = None
+    b: Position | None = None
+    position: Position | None = None
+
+    @model_validator(mode="after")
+    def _one_shape(self) -> "ScriptedChangedItem":
+        ends = (self.a is not None, self.b is not None)
+        if (self.position is None) != all(ends) or any(ends) != all(ends):
+            raise ValueError("must hold a and b, or position, and not both")
+        return self
+
+
+class ScriptedItemsChanged(BaseModel):
+    model_config = _STRICT
+
+    type: Literal["items_changed"]
+    items: Annotated[tuple[ScriptedChangedItem, ...], Field(min_length=1)]
+    by: str
+    reason: str
+
+
+class ScriptedItemsRemoved(BaseModel):
+    model_config = _STRICT
+
+    type: Literal["items_removed"]
+    ids: Annotated[tuple[_Text, ...], Field(min_length=1)]
+    by: str
+    reason: str
+
+
+class ScriptedPiece(BaseModel):
+    """A piece of an opened wall, or the portal in its opening."""
+
+    model_config = _STRICT
+
+    id: _Text
+    a: Position
+    b: Position
+    state: ItemState
+
+
+class ScriptedWallOpened(BaseModel):
+    model_config = _STRICT
+
+    type: Literal["wall_opened"]
+    wall_id: _Text
+    pieces: Annotated[tuple[ScriptedPiece, ...], Field(max_length=2)]
+    portal: ScriptedPiece
+    by: str
+    reason: str
+
+
+class ScriptedItemsAccepted(BaseModel):
+    model_config = _STRICT
+
+    type: Literal["items_accepted"]
+    ids: Annotated[tuple[_Text, ...], Field(min_length=1)]
 
 
 class ScriptedCompleted(BaseModel):
@@ -153,6 +228,9 @@ class ScriptedCapped(BaseModel):
 
 type ScriptedItem = ScriptedWall | ScriptedPortal | ScriptedLight
 """An event that places something on the map and so counts."""
+type ScriptedChange = ScriptedItemsChanged | ScriptedItemsRemoved | ScriptedWallOpened
+"""An event a screen must understand to show the map as it is: it moves or removes an item
+already placed. A scenario that holds one requires ``changeable_geometry`` (CR-014)."""
 type ScriptedEnding = ScriptedCompleted | ScriptedFailed | ScriptedCapped
 """An event that ends the trace. Exactly one, the last."""
 type ScriptedEvent = (
@@ -162,6 +240,10 @@ type ScriptedEvent = (
     | ScriptedWall
     | ScriptedPortal
     | ScriptedLight
+    | ScriptedItemsChanged
+    | ScriptedItemsRemoved
+    | ScriptedWallOpened
+    | ScriptedItemsAccepted
     | ScriptedCompleted
     | ScriptedFailed
     | ScriptedCapped
@@ -228,6 +310,16 @@ class Scenario:
     """``trace.events``, in order; the last is the ending. Never empty."""
     cost: Cost | None
     """``trace.cost``. None only when the trace ends with ``failed``."""
+
+    @property
+    def changes_geometry(self) -> bool:
+        """Whether the trace changes, removes or opens an item it placed (CR-014)."""
+        return any(
+            isinstance(
+                timed.event, ScriptedItemsChanged | ScriptedItemsRemoved | ScriptedWallOpened
+            )
+            for timed in self.events
+        )
 
     @property
     def ending(self) -> ScriptedEnding:
@@ -405,7 +497,8 @@ def _content_faults(file: _File, provider_ids: Collection[str], configured_in: s
 def _event_faults(events: tuple[TimedEvent, ...], cost: Cost | None) -> list[str]:
     faults = list[str]()
     ended_at: int | None = None
-    item_ids = set[str]()
+    used_ids = set[str]()
+    on_map = dict[str, ItemKind]()
     phases = list[ScriptedPhase]()
     for index, timed in enumerate(events):
         name = f"trace.events[{index}]"
@@ -426,10 +519,7 @@ def _event_faults(events: tuple[TimedEvent, ...], cost: Cost | None) -> list[str
                 faults.append(
                     f"trace.cost is null, but {name}.event is {event.type!r}, which reports a cost"
                 )
-        if isinstance(event, ScriptedWall | ScriptedPortal | ScriptedLight):
-            if event.id in item_ids:
-                faults.append(f"{name}.event.id is {event.id!r}, the id of an earlier item")
-            item_ids.add(event.id)
+        faults.extend(f"{name}.event.{fault}" for fault in _map_faults(event, used_ids, on_map))
         if isinstance(event, ScriptedPhase):
             if event.position != len(phases) + 1:
                 faults.append(
@@ -452,11 +542,91 @@ def _event_faults(events: tuple[TimedEvent, ...], cost: Cost | None) -> list[str
     return faults
 
 
+_KIND_OF: Final[dict[str, ItemKind]] = {
+    "wall_placed": "wall",
+    "portal_placed": "portal",
+    "light_placed": "light",
+}
+_NAMED: Final[dict[ItemKind, str]] = {"wall": "wall", "portal": "portal", "light": "light source"}
+
+
+def _map_faults(event: ScriptedEvent, used_ids: set[str], on_map: dict[str, ItemKind]) -> list[str]:
+    """What the event asks of the scripted map that the map cannot give, each fault starting
+    with the field at fault. The map is then changed as the event changes it.
+
+    ``used_ids`` holds every identifier ever placed, ``on_map`` the items placed and not
+    removed, with their kind (contract CR-011).
+    """
+    faults = list[str]()
+
+    def place(field: str, item_id: str, kind: ItemKind) -> None:
+        if item_id in used_ids:
+            faults.append(f"{field} is {item_id!r}, the id of an earlier item")
+        used_ids.add(item_id)
+        on_map[item_id] = kind
+
+    def held(field: str, item_id: str) -> ItemKind | None:
+        kind = on_map.get(item_id)
+        if kind is None:
+            faults.append(
+                f"{field} is {item_id!r}, which is not on the map at this point: "
+                "an event names only an item placed earlier and not removed"
+            )
+        return kind
+
+    match event:
+        case ScriptedWall() | ScriptedPortal() | ScriptedLight():
+            place("id", event.id, _KIND_OF[event.type])
+        case ScriptedItemsChanged():
+            for index, item in enumerate(event.items):
+                kind = held(f"items[{index}].id", item.id)
+                if kind == "light" and item.position is None:
+                    faults.append(
+                        f"items[{index}].id is {item.id!r}: "
+                        "a light source has a position, not two ends"
+                    )
+                elif kind in ("wall", "portal") and item.position is not None:
+                    faults.append(
+                        f"items[{index}].id is {item.id!r}: a {kind} has two ends, not a position"
+                    )
+        case ScriptedItemsRemoved():
+            for index, item_id in enumerate(event.ids):
+                if held(f"ids[{index}]", item_id) is not None:
+                    del on_map[item_id]
+        case ScriptedWallOpened():
+            kind = held("wall_id", event.wall_id)
+            if kind == "wall":
+                del on_map[event.wall_id]
+            elif kind is not None:
+                faults.append(
+                    f"wall_id is {event.wall_id!r}, a {_NAMED[kind]} and not a wall: "
+                    "only a wall is opened"
+                )
+            for index, piece in enumerate(event.pieces):
+                place(f"pieces[{index}].id", piece.id, "wall")
+            place("portal.id", event.portal.id, "portal")
+        case ScriptedItemsAccepted():
+            for index, item_id in enumerate(event.ids):
+                held(f"ids[{index}]", item_id)
+        case _:
+            pass
+    return faults
+
+
+def _plain(value: object) -> object:
+    """A scripted value as the contract would carry it, every position at the origin."""
+    if isinstance(value, Position):
+        return {"x": 0, "y": 0}
+    if isinstance(value, BaseModel):
+        return {key: _plain(inner) for key, inner in value if inner is not None}
+    if isinstance(value, tuple):
+        return [_plain(inner) for inner in cast("tuple[object, ...]", value)]
+    return value
+
+
 def _contract_fault(event: ScriptedEvent, cost: Cost | None) -> str | None:
     """None when the event, with what the player fills in, is an event of the contract."""
-    filled: dict[str, object] = {
-        key: {"x": 0, "y": 0} if isinstance(value, Position) else value for key, value in event
-    }
+    filled: dict[str, object] = {key: _plain(value) for key, value in event if value is not None}
     filled |= {"trace_id": "check", "seq": 1}
     if isinstance(event, ScriptedCompleted | ScriptedFailed | ScriptedCapped):
         filled |= {

@@ -227,7 +227,8 @@ The settings are refused at start when `v >= s` or `s < 1`.
 
 **Which limits apply**: the segmented cap and time limit apply when the map was cut into
 more than one tile; a map that fits one tile is held to the unsegmented ones even with the
-switch on, since it is the same work.
+switch on, since it is the same work. The segmented limits grow with the tiles: a fixed part
+and a part per tile (data-model.md section 1; changed on 2026-12-14 from one fixed pair).
 
 ## R12. Feed allowances
 
@@ -284,8 +285,11 @@ replay from map to export, as Feature 3 has for the single agent.
 
 ## R16. What is not yet known
 
-- Whether 20 steps per conversation and the caps of 2.00 and 6.00 USD fit real maps. Set
-  after the first real traces of steps 3 and 4.
+- Whether 20 steps per conversation and the caps fit real maps: 2.00 USD unsegmented, and
+  segmented 1.00 USD plus 1.00 per tile and 300 seconds plus 360 per tile (from 2026-12-14,
+  after the afternoon's provider traces; 0.60 and 180 per tile earlier that day, one fixed
+  6.00 before). Set after the first
+  real traces of steps 3 and 4.
 - Whether models read `c12` labels reliably on a dense tile (R9, OQ-4).
 - Whether a walls role handed 60 candidates uses them or is distracted by them; that is the
   comparison of User Story 6.

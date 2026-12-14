@@ -75,7 +75,14 @@ from tracer.agent.actions import (
     parse_answer,
 )
 from tracer.agent.state import AgentState, initial_state
-from tracer.agent.step import EventFeed, FeedSink, call_model, correction, toolbox_action
+from tracer.agent.step import (
+    EventFeed,
+    FeedSink,
+    call_model,
+    correction,
+    toolbox_action,
+    why_unusable,
+)
 from tracer.agent.summaries import (
     shorten,
     summarise_not_carried_out,
@@ -258,7 +265,7 @@ class _Nodes:
             else None
         )
         if not isinstance(parsed, Usable):
-            agent.calls.last_answer_was_unusable()
+            agent.calls.last_answer_was_unusable(why_unusable(turn, parsed))
             if state["corrections_used"] >= settings.output_corrections:
                 agent.halt(failed(Cause.OUTPUT_UNUSABLE))
             return {

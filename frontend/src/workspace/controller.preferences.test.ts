@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CancelAccepted, ConfirmedGrid, MapDetails, Problem, Settings, TraceStarted } from "../contract/generated/api";
 import type { TraceEvent } from "../contract/generated/events";
+import { CONTRACT_VERSION } from "../contract/generated/version";
 import { PREFERENCES_KEY, readPreferences, type PreferenceStorage } from "../preferences/preferences";
 import { createController, type ControllerDependencies, type LeaveEvent } from "./controller";
 
@@ -35,7 +36,7 @@ function recorded(name: string): TraceEvent[] {
 const TRACE_ID = recorded("completed")[0]?.trace_id ?? "";
 
 const settings: Settings = {
-  contract_version: "1.0.0",
+  contract_version: CONTRACT_VERSION,
   simulated: true,
   accepted_formats: [{ id: "f1", label: "F1", media_type: "image/f1", extensions: [".f1"] }],
   max_image_dimension_px: 8192,
@@ -152,6 +153,7 @@ function deferred<T>(): Deferred<T> {
 async function opened(options: { storage?: PreferenceStorage | null; from?: Settings } = {}) {
   const streams: StreamHandlers[] = [];
   const starts: Deferred<Result<TraceStarted>>[] = [];
+  const sent: Parameters<WorkspaceClient["startTrace"]>[0][] = [];
   const maps: Deferred<Result<MapDetails>>[] = [];
   const grids: Deferred<Result<ConfirmedGrid>>[] = [];
   const exports: Deferred<Exported>[] = [];
@@ -171,7 +173,8 @@ async function opened(options: { storage?: PreferenceStorage | null; from?: Sett
       grids.push(answer);
       return answer.promise;
     },
-    startTrace: () => {
+    startTrace: (start) => {
+      sent.push(start);
       const answer = deferred<Result<TraceStarted>>();
       starts.push(answer);
       return answer.promise;
@@ -206,6 +209,8 @@ async function opened(options: { storage?: PreferenceStorage | null; from?: Sett
   const context = {
     controller,
     page,
+    /** Every start sent to the backend, in order. */
+    sent,
     workspace: () => controller.getState().workspace,
     trace: () => controller.getState().trace,
     /** Answers the file sent last: it is the map from then on. */
@@ -404,7 +409,12 @@ describe("what is remembered (FR-089)", () => {
     context.controller.setShowToolCalls(false);
     await context.ready("m-2");
     await context.start();
-    expect(readPreferences(storage)).toEqual({ lastModelId: "m-2", showToolCalls: false, theme: "light" });
+    expect(readPreferences(storage)).toEqual({
+      lastModelId: "m-2",
+      showToolCalls: false,
+      theme: "light",
+      segmentMap: null,
+    });
   });
 
   it("stores exactly those three under one key, and nothing of the map, the grid, the trace or the feed (FR-090)", async () => {
@@ -419,11 +429,104 @@ describe("what is remembered (FR-089)", () => {
     await context.loadMap("attic.f1", "map-2");
 
     expect(storage.keys()).toEqual([PREFERENCES_KEY]);
-    expect(Object.keys(storage.stored() ?? {}).sort()).toEqual(["lastModelId", "showToolCalls", "theme"]);
+    expect(Object.keys(storage.stored() ?? {}).sort()).toEqual(["lastModelId", "segmentMap", "showToolCalls", "theme"]);
     const text = JSON.stringify(storage.stored());
     for (const kept of ["cellar", "attic", "map-1", "map-2", TRACE_ID, "blob:", "columns", "wall", "12"]) {
       expect(text).not.toContain(kept);
     }
+  });
+});
+
+describe("the switch Segment the map (orchestrated trace, T040; spec FR-004 to FR-006)", () => {
+  const offering: Settings = { ...settings, offers_segmentation: true };
+
+  it("is off on a first visit, and nothing is written", async () => {
+    const storage = memoryStorage();
+    const context = await opened({ storage, from: offering });
+    expect(context.workspace().segmentMap).toBe(false);
+    expect(storage.writes()).toBe(0);
+  });
+
+  it("is written when it changes, and not when it is set to what it is", async () => {
+    const storage = memoryStorage();
+    const { controller, workspace } = await opened({ storage, from: offering });
+    controller.setSegmentMap(false);
+    expect(storage.writes()).toBe(0);
+    controller.setSegmentMap(true);
+    expect(workspace().segmentMap).toBe(true);
+    expect(readPreferences(storage).segmentMap).toBe(true);
+    controller.setSegmentMap(false);
+    expect(readPreferences(storage).segmentMap).toBe(false);
+  });
+
+  it("is restored on the next visit", async () => {
+    const storage = memoryStorage();
+    (await opened({ storage, from: offering })).controller.setSegmentMap(true);
+    const next = await opened({ storage, from: offering });
+    expect(next.workspace().segmentMap).toBe(true);
+  });
+
+  it("is sent with the start: on when it is on, off when it is off", async () => {
+    const context = await opened({ from: offering });
+    await context.ready();
+    await context.start();
+    expect(context.sent.at(-1)).toEqual({
+      map_id: "map-1",
+      model_id: "m-1",
+      segment: false,
+      changeable_geometry: true,
+    });
+
+    const on = await opened({ from: offering });
+    on.controller.setSegmentMap(true);
+    await on.ready();
+    await on.start();
+    expect(on.sent.at(-1)?.segment).toBe(true);
+  });
+
+  it("is not changed while a trace runs or while its start is awaited", async () => {
+    const storage = memoryStorage();
+    const context = await opened({ storage, from: offering });
+    await context.ready();
+    const awaited = context.controller.startTrace();
+    context.controller.setSegmentMap(true);
+    expect(context.workspace().segmentMap).toBe(false);
+    void awaited;
+
+    const running = await opened({ storage, from: offering });
+    await running.ready();
+    await running.start();
+    running.controller.setSegmentMap(true);
+    expect(running.workspace().segmentMap).toBe(false);
+    expect(readPreferences(storage).segmentMap).toBeNull();
+  });
+
+  it("can be changed again after the trace ended", async () => {
+    const context = await opened({ from: offering });
+    await context.ready();
+    await context.traced();
+    context.controller.setSegmentMap(true);
+    expect(context.workspace().segmentMap).toBe(true);
+  });
+
+  it.each([
+    ["does not say whether it offers segmentation", settings],
+    ["says it does not", { ...settings, offers_segmentation: false }],
+  ])("starts unsegmented with a backend that %s, and keeps the remembered choice", async (_name, from) => {
+    const storage = memoryStorage(JSON.stringify({ segmentMap: true }));
+    const context = await opened({ storage, from });
+    await context.ready();
+    await context.start();
+    expect(context.sent.at(-1)?.segment).toBe(false);
+    expect(readPreferences(storage).segmentMap).toBe(true);
+  });
+
+  it("works for this visit when the storage cannot be used", async () => {
+    const context = await opened({ storage: null, from: offering });
+    context.controller.setSegmentMap(true);
+    await context.ready();
+    await context.start();
+    expect(context.sent.at(-1)?.segment).toBe(true);
   });
 });
 

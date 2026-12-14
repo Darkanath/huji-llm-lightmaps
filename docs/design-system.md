@@ -244,6 +244,10 @@ and every control edge at 3 to 1, in both themes, and that both themes define th
 | `--stroke-casing` | Dark casing on each side of a line | `2px` |
 | `--stroke-portal-dash` | Dash of a portal | `8px` |
 | `--stroke-portal-gap` | Gap between dashes of a portal | `4px` |
+| `--stroke-provisional-dash` | Dash of a wall that can still change | `6px` |
+| `--stroke-provisional-gap` | Gap between dashes of a wall that can still change | `6px` |
+| `--stroke-provisional-dot-gap` | Distance between the dots of a portal that can still change | `9px` |
+| `--stroke-light-hollow` | Outline of a light source that can still change | `2px` |
 | `--size-status-padding-block` | Status area | `14px` |
 | `--size-status-padding-inline` | Status area | `16px` |
 | `--size-feed-label-width` | Label column of a feed line | `64px` |
@@ -303,6 +307,7 @@ width pass `className` with `width: 100%`. Icons are inline SVG children drawn w
 | `icon?` | `ReactNode` | A small picture beside the track (`--size-icon-sm`, drawn with `currentColor`) that shows what the switch is for where the label is hidden, as the moon or sun of the theme switch in the compact top bar. Decoration: hidden from assistive technology, never the name |
 | `disabled?` | `boolean` | Unavailable: focusable, announced, activation ignored |
 | `disabledReason?` | `string` | Shown beside the switch while disabled |
+| `describedBy?` | `string` | The identifier of a text of the caller's that describes the switch, such as a line of help beneath it; read before the reason |
 | `ref?` | `Ref<HTMLInputElement>` | The input |
 
 States: off (thumb left), on (thumb right, accent track, a tick), unavailable off and on.
@@ -354,18 +359,18 @@ each group a `fieldset` with its `legend`, the whole a `radiogroup`.
 |------|------|---------|
 | `name` | `string` | The name every radio shares |
 | `label` | `string` | Accessible name of the list |
-| `groups` | `{ id: string; legend: string; disabledReason?: string; options: { value: string; label: string; description?: string; trailing?: ReactNode }[] }[]` | `description`: a few words at the right of the row. `trailing`: after it, for example a Badge. A group with `disabledReason` stays listed, cannot be selected, and says why in its legend |
+| `groups` | `{ id: string; legend: string; disabledReason?: string; options: { value: string; label: string; mark?: ReactNode; description?: string; trailing?: ReactNode }[] }[]` | `mark`: between the label and the description, for example a Badge. `description`: a few words at the right of the row. `trailing`: after it, for example a Badge. A group with `disabledReason` stays listed, cannot be selected, and says why in its legend |
 | `value` | `string \| null` | The selected value, or none |
 | `onChange` | `(value: string) => void` | Never called while locked |
 | `locked?` | `boolean` | The whole list cannot be changed; the selection stays reachable |
 | `lockedReason?` | `string` | Shown above the list with a lock mark while locked |
 
 A row, from left to right on one line of `--size-row-height`: the radio mark; the label,
-which takes the room there is and wraps within it when it is long; the `description`, small
-and muted, at its natural width; then `trailing` at the far right. The description and
-`trailing` never wrap and never move the label's start. The radio is named by the label
-alone and described by the description, `trailing` and, where there is one, the reason of
-its group, in that order.
+which takes the room there is and wraps within it when it is long; the `mark`; the
+`description`, small and muted, at its natural width; then `trailing` at the far right. The
+mark, the description and `trailing` never wrap and never move the label's start. The radio
+is named by the label alone and described by the mark, the description, `trailing` and,
+where there is one, the reason of its group, in that order.
 
 States of a row: not selected, selected (accent ring and a dot), focused (ring around the
 row), in a group that cannot be selected (dashed mark, faint text), locked (dashed mark;
@@ -375,10 +380,20 @@ legend's capitals.
 
 The model list of the Model step is this component (FR-035 to FR-037): one group for each
 provider, in the backend's order; a model's row is its name, its description when the
-backend gave one, and an accent Badge "Last used" as `trailing` on the model of the most
-recent trace. A provider without a key is a group that cannot be selected, with "no API
-key" as its reason. The step's header shows the selected model's name as its summary, also
+backend gave one (its speed, in the shipped configuration), and an accent Badge "Last used"
+as `mark` on the model of the most recent trace: before the speed, in the row and in what a
+screen reader reads (feature 004, FR-056, the owner's decision of 2026-12-14). A provider
+without a key is a group that cannot be selected, with "no API key" as its reason. The step's header shows the selected model's name as its summary, also
 while the step is unavailable.
+
+Above the list, at the top of the Model step, stands the Switch "Segment the map" (feature
+004, FR-004, FR-005), shown only when the backend offers segmentation. Beneath it one line
+of help, muted and small, which the switch names with `describedBy`: "Cuts the map into
+overlapping tiles and traces them one at a time. Slower and costlier; for large or detailed
+maps." It is off at first and remembered between visits. While a trace runs, and while its
+start is awaited, it is unavailable with the reason "It cannot be changed while a trace is
+running." In the Tab order it comes before the list.
+
 Keyboard: one Tab stop for the list, on the selected option or else the first selectable
 one. Arrow Down and Right move to and select the next option, Arrow Up and Left the
 previous, across groups, skipping groups that cannot be selected and wrapping at the ends.
@@ -502,10 +517,17 @@ skipped by the browser while off screen (`content-visibility`).
 
 | Prop | Type | Meaning |
 |------|------|---------|
-| `kind` | `"reasoning" \| "tool_call_succeeded" \| "tool_call_failed" \| "item_ignored"` | A failed tool call carries a mark and `failedText` in the error tone; an ignored item is set in italics, muted |
+| `kind` | `"reasoning" \| "tool_call_succeeded" \| "tool_call_failed" \| "item_ignored" \| "change"` | A failed tool call carries a mark and `failedText` in the error tone; an ignored item is set in italics, muted; a change carries its own mark and its text is semibold |
 | `label` | `string` | The faint left column, `--size-feed-label-width` wide |
 | `children` | `ReactNode` | The text, in the monospace face; wraps |
 | `failedText?` | `string` | The word beside the failure mark |
+
+A `change` line says that items already on the map were changed, removed, or cut by an
+opened wall (feature 004, FR-043). Before its text stands a mark of two arrows, one each
+way, in the muted text colour at `--size-feed-mark`, hidden from assistive technology; the
+words are the caller's and say what changed, so the line is understood without the mark.
+The text is set semibold, so that a change stands out among the reasoning lines in either
+theme without a colour of its own.
 
 Keyboard: none. Put the list in a scrolling box of `--size-feed-height`; make that box
 focusable if it scrolls.
@@ -513,13 +535,15 @@ focusable if it scrolls.
 ### Legend, and the map marks
 
 `Legend.tsx`. The three kinds of traced geometry, each as a chip of the map surface holding
-the mark the map draws, beside its label.
+the mark the map draws, beside its label; and a fourth entry, the provisional look, a broken
+wall and a hollow light source on one chip.
 
 | Prop | Type | Meaning |
 |------|------|---------|
 | `wallLabel` | `string` | |
 | `portalLabel` | `string` | |
 | `lightLabel` | `string` | |
+| `provisionalLabel` | `string` | Names the look of an item that is placed and not yet accepted; the screen says "Can still change" |
 
 `marks.tsx` exports the SVG pieces the map must draw, so a mark means the same in both
 places. Each is placed inside an `<svg>` and drawn in its user units; line widths do not
@@ -527,9 +551,23 @@ scale with the picture.
 
 | Piece | Props | Shape |
 |-------|-------|-------|
-| `WallMark` | `a: MarkPoint; b: MarkPoint` | One solid line over a dark casing |
-| `PortalMark` | `a: MarkPoint; b: MarkPoint; barLength: number` | A thicker dashed line with a solid bar across each end |
-| `LightMark` | `position: MarkPoint; size: number` | A filled diamond with a dark edge, and nothing around it |
+| `WallMark` | `a: MarkPoint; b: MarkPoint; state?: MarkState` | One solid line over a dark casing |
+| `PortalMark` | `a: MarkPoint; b: MarkPoint; barLength: number; state?: MarkState` | A thicker dashed line with a solid bar across each end |
+| `LightMark` | `position: MarkPoint; size: number; state?: MarkState` | A filled diamond with a dark edge, and nothing around it |
 
-`MarkPoint` is `{ x: number; y: number }`. The geometry colours are the same in both themes
+`MarkPoint` is `{ x: number; y: number }`. `MarkState` is `"provisional" | "accepted"`;
+left out, a mark is accepted and drawn as above.
+
+**Provisional marks** (feature 004, contract 1.1.0, `state: "provisional"`): an item the
+team placed and has not yet accepted. It keeps the shape, the place, the colour and the
+casing of its kind, and differs only in its line or its fill, never by a colour:
+
+| Piece | Provisional shape | Tokens |
+|-------|-------------------|--------|
+| `WallMark` | A broken line, square ends | `--stroke-provisional-dash`, `--stroke-provisional-gap` |
+| `PortalMark` | A row of round dots between the two solid end bars | `--stroke-provisional-dot-gap` |
+| `LightMark` | A hollow diamond: its outline in the light colour over a wider casing, no fill | `--stroke-light-hollow` |
+
+Each group carries `data-state`. When an item is accepted the map redraws it with the
+accepted mark; nothing else about it moves. The geometry colours are the same in both themes
 and are drawn only on the map surface or a casing. Keyboard: none.

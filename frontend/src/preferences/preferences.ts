@@ -1,4 +1,4 @@
-// The three things the screen remembers on this device and browser (FR-089), kept as one
+// The four things the screen remembers on this device and browser (FR-089), kept as one
 // JSON value under one key (specs/002-ui-workspace/data-model.md section 3 "Preferences").
 //
 // Nothing here ever throws. Storage that is missing, full, blocked or holds something
@@ -14,6 +14,8 @@ export interface Preferences {
   /** The tool-call checkbox. */
   readonly showToolCalls: boolean | null;
   readonly theme: Theme | null;
+  /** The switch "Segment the map"; none reads as off. Written when the switch is used. */
+  readonly segmentMap: boolean | null;
 }
 
 /** The two operations of the browser's storage this module uses. */
@@ -26,6 +28,7 @@ export const NO_PREFERENCES: Preferences = Object.freeze({
   lastModelId: null,
   showToolCalls: null,
   theme: null,
+  segmentMap: null,
 });
 
 /**
@@ -45,11 +48,12 @@ function fromStored(stored: unknown): Preferences {
   if (typeof stored !== "object" || stored === null || Array.isArray(stored)) {
     return NO_PREFERENCES;
   }
-  const { lastModelId, showToolCalls, theme } = stored as Record<string, unknown>;
+  const { lastModelId, showToolCalls, theme, segmentMap } = stored as Record<string, unknown>;
   return {
     lastModelId: typeof lastModelId === "string" && lastModelId !== "" ? lastModelId : null,
     showToolCalls: typeof showToolCalls === "boolean" ? showToolCalls : null,
     theme: theme === "dark" || theme === "light" ? theme : null,
+    segmentMap: typeof segmentMap === "boolean" ? segmentMap : null,
   };
 }
 
@@ -78,7 +82,7 @@ export function writePreferences(
   storage: PreferenceStorage | null = browserStorage(),
 ): void {
   if (storage === null) return;
-  // Through fromStored again, so that only valid values of the three fields are ever stored.
+  // Through fromStored again, so that only valid values of the four fields are ever stored.
   const next = fromStored({ ...readPreferences(storage), ...change });
   try {
     storage.setItem(PREFERENCES_KEY, JSON.stringify(next));

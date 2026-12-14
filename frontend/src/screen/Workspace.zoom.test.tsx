@@ -79,6 +79,7 @@ function fakeController(changes: Partial<WorkspaceState>): FakeController {
     confirmGrid: () => Promise.resolve(),
     selectModel: () => undefined,
     setShowToolCalls: () => undefined,
+    setSegmentMap: () => undefined,
     startTrace: () => Promise.resolve(),
     cancelTrace: () => Promise.resolve(),
     download: () => Promise.resolve(),
