@@ -37,9 +37,9 @@ SC-006, and the check that no file under `evaluation/traces/` holds a key.
 uv run pytest -m first_report
 ```
 
-Expected: scoring the 29 committed records gives the bytes of the committed
-`docs/results/evaluation/2026-12-14-first.json` (SC-005, SC-007). This one takes about a
-minute and is left out of the default run.
+Expected: scoring the 31 committed records gives the bytes of the committed
+`docs/results/evaluation/2026-12-14-final.json` (SC-005, SC-007). This one takes a few
+seconds on a warm machine and is left out of the default run.
 
 The suites of the other projects are not touched by this feature and need not be run for
 it; no end-to-end test exists or is run (FR-041).
@@ -58,12 +58,13 @@ Expected: three lines for the references (castle 8 polylines, 168 pieces, 17 por
 light sources; mine 11, 832, 4, 6; tavern 35, 50, 23, 6), one line of scores for
 castle-seg-sol, and the paths of `…-try-one.md` and `…-try-one.json` under
 `docs/results/evaluation/`. Open the report: one row, its picture linked (a WebP file of
-1,000 by 1,000 pixels plus the legend strip, of about 300 KB), and "what this rests on"
-with every setting.
+1,000 pixels wide and 1,040 high, the legend strip included, of about 150 KB), and "what
+this rests on" with every setting. A picture of that name that exists is reused, so none is
+drawn here ("already there 1").
 
-Run the same line again. Expected: refused, naming the file that exists; exit status 2;
-nothing written. Delete the two `try-one` files afterwards (the picture may stay: the
-first report uses the same one).
+Run the same line again. Expected: refused, naming the two files that exist; exit status 2;
+nothing written. Delete the two `try-one` files afterwards (the picture stays: the latest
+run uses the same one).
 
 A reference against itself:
 
@@ -71,20 +72,23 @@ A reference against itself:
 docker compose run --rm evaluation score evaluation/references/castle.dd2vtt --label try-self
 ```
 
-Expected: found and right 100.0% on every kind, walls off 0.00, no portal blocked.
+Expected: found and right 100.0% on every kind, walls off 0.00, no portal blocked. The
+picture drawn is new (`castle-<fingerprint>.webp`): delete it with the `try-self` files.
 
 ## 3. The first report, repeated from a clone (User Story 2)
 
 ```bash
 mkdir -p out data/records
 docker compose run --rm evaluation score evaluation/traces --label repeat
-cmp docs/results/evaluation/2026-12-14-first.json docs/results/evaluation/*-repeat.json
+cmp docs/results/evaluation/2026-12-14-final.json docs/results/evaluation/*-repeat.json
 ```
 
-Expected: 29 traces given, 29 scored, none skipped; no new picture drawn; `cmp` prints
-nothing. The run finishes within 5 minutes (SC-008). Delete the two `repeat` files.
+Expected: 31 traces given, 31 scored, none skipped; no new picture drawn; `cmp` prints
+nothing. The run finishes within 5 minutes (SC-008); it takes a few seconds. Delete the
+two `repeat` files. (The first report of 29 traces is `2026-12-14-first.md`; `final` adds
+the two mine traces of 2026-12-14 and the single-agent one.)
 
-Read `docs/results/evaluation/2026-12-14-first.md` on GitHub or in an editor: the table
+Read `docs/results/evaluation/2026-12-14-final.md` on GitHub or in an editor: the table
 with one row per trace and its stage, the summary by map, stage, way of tracing and
 model, the references and settings, and a picture per trace.
 
@@ -96,15 +100,15 @@ items can be pointed out without the table (SC-009).
 Two traces of the castle:
 
 ```bash
-docker compose run --rm evaluation compare 2026-12-14-first 2026-12-14-first \
+docker compose run --rm evaluation compare 2026-12-14-final 2026-12-14-final \
   --first-trace 65e21fd3 --second-trace 8ee54db9
 ```
 
-Expected: every score of each side and the difference; the portals missing on one side
-only.
+Expected: every score of each side and the difference (second minus first, in points for
+shares); then the portals, blocked portals and light sources missing on one side only.
 
 Two traces of different maps (`2e57ad68` is a tavern trace): expected a refusal naming
-castle and tavern.
+castle and tavern, exit status 2.
 
 Two groups: with two runs in the results folder, `compare <first> <second>` prints, per map
 both have, each score's mean on each side with the number of traces behind it. To see
@@ -118,7 +122,8 @@ docker compose run --rm evaluation score out/traces --label export-check
 ```
 
 Expected: 13 traces scored, each from its record and its export, 0 disagreeing (SC-004).
-The files of `out/traces/` that are neither are listed as skipped. The result is stated in
+The files of `out/traces/` that are neither are listed as skipped (58 of them). The run
+draws no picture: the 13 are already in the folder. The result is stated in
 `docs/results/evaluation/README.md`.
 
 ## 6. Before the records are committed (FR-037a)
@@ -137,5 +142,8 @@ and needs no `.env`.
 
 Change `wall_distance_cells` under `[evaluation]` in `config/lightmaps.toml` and score
 again under a new label. Expected: a new report and data file; new pictures beside the old
-ones (the same happens for `quality` or `cell_px` under `[evaluation.picture]`), with another fingerprint in their names; `compare` of the two runs names the setting
-that differs before the differences. Remove a setting: the command refuses, naming it.
+ones (the same happens for `quality` or `cell_px` under `[evaluation.picture]`), with another
+fingerprint in their names; `compare` of the two runs names the setting that differs before
+the differences (`wall_distance_cells: 0.25 | 0.5`). Remove a setting: the command refuses,
+naming it and the file (`[evaluation].wall_distance_cells is missing`). Put the file back,
+delete the runs and the pictures the try made.

@@ -341,9 +341,9 @@ pictures. User Stories 1 and 2 are shown
 
 ## Phase 6: Polish and closing
 
-- [ ] T035 On the owner's machine: `docker compose run --rm evaluation score out/traces --label export-check`;
+- [X] T035 On the owner's machine: `docker compose run --rm evaluation score out/traces --label export-check`;
   13 scored from record and export, 0 disagreeing (spec SC-004, FR-037b)
-- [ ] T036 Write `docs/results/evaluation/README.md` by hand, in the manner of the two
+- [X] T036 Write `docs/results/evaluation/README.md` by hand, in the manner of the two
   earlier results READMEs (R13): what the folder holds and how a run is named; the first
   report and what its numbers say by map, stage, way and model; the result of T035 (spec FR-037b); the
   pictures' size against the budget, as measured in T029; what the owner decided at T031; the open questions that remain
@@ -352,14 +352,14 @@ pictures. User Stories 1 and 2 are shown
   shares none of them): the pictures folder is kept inside the budget (7.8 MB before, 3.9 MB
   after) and the latest run's pictures are the ones kept. The two runs' reports and data
   files stay, and their data files still name the pictures' paths, which no longer exist
-- [ ] T037 [P] Update the repository's `README.md`: Feature 005 in the status text and
+- [X] T037 [P] Update the repository's `README.md`: Feature 005 in the status text and
   table; a section "Scoring traces" with the two commands and where the settings, the
   references, the records and the results are; that on a clone `mkdir -p out data/records`
   comes first; and that a trace outside the mounted folders is scored with the `uv` form
-- [ ] T038 [P] Update `evaluation/README.md` to the finished command, and set the Status
+- [X] T038 [P] Update `evaluation/README.md` to the finished command, and set the Status
   of `specs/005-trace-evaluation/spec.md`. The documents of earlier features are not
   edited
-- [ ] T039 Walk quickstart.md sections 1 to 7 as written and correct the quickstart where
+- [X] T039 Walk quickstart.md sections 1 to 7 as written and correct the quickstart where
   the built command differs; run ruff, pyright and the suite in `evaluation/`, then the
   `first_report` marker; confirm with `git status` that nothing under `toolbox/`,
   `tracer/`, `standin/`, `frontend/` or `contracts/` changed (spec FR-039)

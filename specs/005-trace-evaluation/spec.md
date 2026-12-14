@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Draft
+**Status**: Implemented (T001 to T039); not yet closed by the project owner
 
 **Input**: User description: "Build Feature 5 of VTT Lightmap Tracer: evaluation. Until now a trace has been judged by the project owner looking at it in Roll20. This feature scores a trace against a reference lightmap the owner made by hand for the same map, so that ways of tracing and models can be compared by numbers, and so that a later change to a prompt or a graph can be judged by a run instead of by eye." The full description is the `/speckit-specify` input of 2026-12-14.
 

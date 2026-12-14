@@ -31,12 +31,18 @@ checks the whole map last. Items appear as provisional, with a broken line, and 
 when accepted. The map can be cut into overlapping tiles, traced one at a time. The single
 agent of Feature 3 is still there, chosen in the configuration.
 
+Feature 005, the trace evaluation, is built: the `evaluation` command scores a trace against a
+lightmap the owner made by hand for the same map, by plain Python with no model, no network and
+no key, and compares two runs or two traces. The first report scores 31 traces. The results
+README is written in a separate session. See [Scoring traces](#scoring-traces).
+
 | Feature              | Spec                                                         | State     |
 |----------------------|--------------------------------------------------------------|-----------|
 | 001 Agent toolbox    | [specs/001-agent-toolbox/spec.md](specs/001-agent-toolbox/spec.md) | Implemented; import into a virtual tabletop being checked by hand |
 | 002 UI workspace     | [specs/002-ui-workspace/spec.md](specs/002-ui-workspace/spec.md) | Implemented; hand checks pending (T121) |
 | 003 Single-pass trace | [specs/003-single-pass-trace/spec.md](specs/003-single-pass-trace/spec.md) | Implemented and closed; the command line dropped, grid proposals on gridless maps deferred |
 | 004 Orchestrated trace | [specs/004-orchestrated-trace/spec.md](specs/004-orchestrated-trace/spec.md) | Being built; the results with real providers not yet made |
+| 005 Trace evaluation | [specs/005-trace-evaluation/spec.md](specs/005-trace-evaluation/spec.md) | Implemented; the results README is pending |
 
 What each tool does, accepts and returns, and every error it can give:
 [docs/tool-catalogue.md](docs/tool-catalogue.md).
@@ -266,6 +272,45 @@ rebuild first. The images are not rebuilt otherwise.
 
 [specs/002-ui-workspace/quickstart.md](specs/002-ui-workspace/quickstart.md) walks through
 the workspace and its hand checks.
+
+## Scoring traces
+
+`evaluate` scores traces against the owner's references and compares runs. It reads files,
+starts no trace and needs no key, no network and no running service. On a clone, once, from
+the repository root: `mkdir -p out data/records` (Docker would otherwise create them owned by
+root).
+
+```bash
+docker compose run --rm evaluation score evaluation/traces --label my-run
+docker compose run --rm evaluation compare 2026-12-14-final my-run
+```
+
+- `score PATH... --label LABEL [--date YYYY-MM-DD]` scores every record (`.jsonl`) and
+  export (`.dd2vtt`, `.df2vtt`, `.uvtt`) under the paths and writes a report, a data file and
+  one picture a trace into `docs/results/evaluation/`. It never writes over a file there.
+- `compare FIRST SECOND [--first-trace ID] [--second-trace ID]` prints the difference between
+  two runs, or between two traces, from their data files alone. A name is looked up in the
+  results folder.
+
+Where things are:
+
+| What | Where |
+|---|---|
+| Settings | `[evaluation]` in `config/lightmaps.toml` |
+| References | `evaluation/references/` |
+| Records and the stage list | `evaluation/traces/`, with `stages.toml` |
+| The owner's own traces | `out/traces/` and `data/records/`, mounted read only |
+| Results | `docs/results/evaluation/` |
+
+The container is given only `config`, `evaluation`, `docs/results`, `out` and `data/records`.
+A trace anywhere else is scored without Docker, with the same subcommands:
+
+```bash
+LIGHTMAPS_CONFIG="$PWD/config/lightmaps.toml" uv run --project evaluation evaluate score PATH --label LABEL
+```
+
+[specs/005-trace-evaluation/quickstart.md](specs/005-trace-evaluation/quickstart.md) walks
+through it, and [evaluation/README.md](evaluation/README.md) describes the project.
 
 ## How the project is run
 
