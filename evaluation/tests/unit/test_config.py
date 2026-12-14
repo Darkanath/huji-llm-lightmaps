@@ -75,7 +75,7 @@ def test_a_valid_table_is_read_as_written(tmp_path: Path) -> None:
         8,
         4,
     )
-    assert (picture.blocked.color, picture.blocked.size_px) == ("#ffb4ab", 14)
+    assert (picture.blocked.color, picture.blocked.size_px) == ("#e6e8ec", 14)
     assert settings.path == tmp_path / "lightmaps.toml"
 
 

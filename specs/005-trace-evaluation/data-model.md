@@ -58,7 +58,7 @@ with end ticks; light source: a disc), verdict by colour and stroke together:
 | missed | reference | `#ffb4ab` (`--color-error-text`) | wide, solid |
 | right | trace | `#4fc3f7` (`--color-wall`) | solid |
 | invented | trace | `#ffd166` (`--color-warning-text`) | broken |
-| blocked | reference portal | `#ffb4ab` | a cross at its middle, over the missed look |
+| blocked | reference portal | `#e6e8ec` (`--color-text`) | a cross at its middle, over the missed look |
 
 A legend strip with the five is drawn into every picture.
 

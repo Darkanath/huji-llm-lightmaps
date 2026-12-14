@@ -88,7 +88,7 @@ VALID_EVALUATION: Table = {
         "missed": _look("#ffb4ab", 5, 0, 0),
         "right": _look("#4fc3f7", 3, 0, 0),
         "invented": _look("#ffd166", 3, 8, 4),
-        "blocked": {"color": "#ffb4ab", "size_px": 14},
+        "blocked": {"color": "#e6e8ec", "size_px": 14},
     },
 }
 

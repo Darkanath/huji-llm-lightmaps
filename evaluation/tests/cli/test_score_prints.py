@@ -1,6 +1,6 @@
 """`evaluate score`, as far as printing: steps 1, 2, 4 and 5 of the order of work of
-specs/005-trace-evaluation/contracts/command.md, and its exit statuses. Nothing is written
-yet; the run's files come with Phase 4.
+specs/005-trace-evaluation/contracts/command.md, and its exit statuses. What a run writes,
+and the four lines it prints last about that, are in tests/cli/test_score_writes.py.
 
 The repository is the made-up one of tests/folders.py: a castle and a tavern of 4 by 3
 cells. The castle's reference is 7 cells of wall (4 along the top, 3 down the side), one
@@ -40,10 +40,15 @@ def given(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def run(capsys: pytest.CaptureFixture[str], *arguments: object) -> tuple[int, list[str], str]:
-    """The exit status, the printed lines and what was said in refusal."""
+    """The exit status, the printed lines and what was said in refusal.
+
+    The lines are those of the references and the traces: a run that was written prints
+    four more, of its pictures, its two files and its counts, which are left out here.
+    """
     status = cli.main([str(a) for a in arguments])
     captured = capsys.readouterr()
-    return status, captured.out.splitlines(), captured.err
+    lines = captured.out.splitlines()
+    return status, lines[:-4] if status == 0 else lines, captured.err
 
 
 # --- What is printed --------------------------------------------------------------------
@@ -201,13 +206,6 @@ def refused(capsys: pytest.CaptureFixture[str], *arguments: object) -> str:
     status, _, err = run(capsys, *arguments)
     assert status == 2
     return err
-
-
-def test_nothing_is_written(given: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    record(given / "one.jsonl", "one")
-    before = sorted(p for p in given.parent.rglob("*"))
-    run(capsys, "score", given, "--label", "x")
-    assert sorted(p for p in given.parent.rglob("*")) == before
 
 
 def test_a_setting_at_fault_is_refused(

@@ -222,13 +222,13 @@ checked against the expected ones
 
 ### One run (each task: tests first)
 
-- [ ] T021 [P] [US2] The stage list in `evaluation/tests/unit/test_stages.py` then
+- [X] T021 [P] [US2] The stage list in `evaluation/tests/unit/test_stages.py` then
   `evaluation/src/evaluation/stages.py`: the shape and each rule of SL; DM 4: `name`,
   `covers`, `traced_by`, `segmented` (on a stage, applying to each of its traces whose
   record does not say), `traces[]` (`id`, `name`, `uncertain`); DM 3, `stage`; a
   record on no list is "stage not given"; who traced where the record is silent (R9), the
   record's own fields winning; a missing file is an empty list, a faulty file a refusal
-- [ ] T022 [P] [US2] The data file in `evaluation/tests/unit/test_datafile.py` then
+- [X] T022 [P] [US2] The data file in `evaluation/tests/unit/test_datafile.py` then
   `evaluation/src/evaluation/datafile.py`: the model of DF and DM 6 (`settings`,
   `picture_settings_sha256`, `references[]`, `rows[]`, `not_scored[]`, `skipped[]`,
   `counts` with `given` as DM 6 defines it), the order
@@ -237,7 +237,7 @@ checked against the expected ones
   `evaluation/contracts/data-file.schema.json` written from the model, with
   `evaluation/tests/contract/test_data_file.py` holding the two equal and validating a
   written file
-- [ ] T023 [P] [US2] Pictures in `evaluation/tests/unit/test_picture.py` then
+- [X] T023 [P] [US2] Pictures in `evaluation/tests/unit/test_picture.py` then
   `evaluation/src/evaluation/picture.py`: the fingerprint and the name (R12, DM 7); the
   drawing order of plan.md "Pictures" with wall verdicts by length; the legend strip;
   every value from DM 1, table of `[evaluation.picture]`; written as DM 7 says, in the
@@ -248,13 +248,13 @@ checked against the expected ones
   is encoded, since the encoding is lossy. Guard test
   `evaluation/tests/guard/test_picture_tokens.py`: each colour of
   `[evaluation.picture]` equals its token in `frontend/src/design/tokens.css`
-- [ ] T024 [US2] The report in `evaluation/tests/unit/test_report.py` then
+- [X] T024 [US2] The report in `evaluation/tests/unit/test_report.py` then
   `evaluation/src/evaluation/report.py`: the five parts of plan.md "The report" in order;
   the table's columns (spec FR-029); the summary of DM 8: the one table keyed by `map`,
   `stage`, `way` and `model`, and "Totals per map", one line for each way of tracing a
   map has; values that are not numbers left out of a mean with the count shown; rounding of DM 10; words for every null; links to pictures
   relative to the report
-- [ ] T025 [US2] The whole run in `evaluation/tests/cli/test_score_writes.py` then
+- [X] T025 [US2] The whole run in `evaluation/tests/cli/test_score_writes.py` then
   `evaluation/src/evaluation/run.py` and `cli.py`: steps 3, 6 and 7 of CMD; DM 6, `date`
   and `label` (in the two files' names only); DM 6, `counts`, each of its six numbers on
   the cases below; DM 7, the picture's name in each row; DM 6
@@ -267,7 +267,7 @@ checked against the expected ones
 
 ### The first report
 
-- [ ] T026 [US2] Commit the code and tests so far (`evaluation/src/`,
+- [X] T026 [US2] Commit the code and tests so far (`evaluation/src/`,
   `evaluation/tests/`, `evaluation/contracts/`), so that the records, when they are staged,
   are a commit of their own with nothing else in it
 - [ ] T027 [US2] Copy the 29 records unchanged into `evaluation/traces/`: 13 from

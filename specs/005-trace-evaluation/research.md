@@ -50,8 +50,8 @@ Beyond the facts already in the spec ("What the repository shows").
   colours are defined twice, under `[data-theme="dark"]` and `[data-theme="light"]`. The
   pictures use the dark-theme values: `--color-wall` `#4fc3f7`, `--color-portal` `#ff8a3d`,
   `--color-light` `#ffe066`, the status tones `--color-success-text` `#8fe0b4`,
-  `--color-warning-text` `#ffd166`, `--color-error-text` `#ffb4ab`, and the map's casing
-  `#0b0d10`. They are not all the same in both themes: the light theme's three status tones
+  `--color-warning-text` `#ffd166`, `--color-error-text` `#ffb4ab`, the text colour
+  `--color-text` `#e6e8ec` (the blocked cross), and the map's casing `#0b0d10`. They are not all the same in both themes: the light theme's three status tones
   differ (`#1b6442`, `#6b4e00`, `#8c1d18`).
 
 ## R1. Where the command runs

@@ -517,7 +517,7 @@ dash_px = 8
 gap_px = 4
 
 # A blocked portal: a cross of this size at its middle, over the missed look
-# (--color-error-text).
+# (--color-text): a near-white no other look uses, 13.6 to 1 on the map's surface.
 [evaluation.picture.blocked]
-color = "#ffb4ab"
+color = "#e6e8ec"
 size_px = 14

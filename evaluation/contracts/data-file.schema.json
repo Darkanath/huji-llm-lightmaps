@@ -1,0 +1,949 @@
+{
+ "$defs": {
+  "BlockedData": {
+   "properties": {
+    "a": {
+     "$ref": "#/$defs/PointData"
+    },
+    "b": {
+     "$ref": "#/$defs/PointData"
+    },
+    "covered": {
+     "title": "Covered",
+     "type": "number"
+    }
+   },
+   "required": [
+    "a",
+    "b",
+    "covered"
+   ],
+   "title": "BlockedData",
+   "type": "object"
+  },
+  "CostData": {
+   "properties": {
+    "amount": {
+     "title": "Amount",
+     "type": "string"
+    },
+    "currency": {
+     "title": "Currency",
+     "type": "string"
+    }
+   },
+   "required": [
+    "amount",
+    "currency"
+   ],
+   "title": "CostData",
+   "type": "object"
+  },
+  "CountsData": {
+   "properties": {
+    "given": {
+     "title": "Given",
+     "type": "integer"
+    },
+    "scored": {
+     "title": "Scored",
+     "type": "integer"
+    },
+    "not_scored": {
+     "title": "Not Scored",
+     "type": "integer"
+    },
+    "skipped": {
+     "title": "Skipped",
+     "type": "integer"
+    },
+    "stage_not_given": {
+     "title": "Stage Not Given",
+     "type": "integer"
+    },
+    "record_and_export_disagree": {
+     "title": "Record And Export Disagree",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "given",
+    "scored",
+    "not_scored",
+    "skipped",
+    "stage_not_given",
+    "record_and_export_disagree"
+   ],
+   "title": "CountsData",
+   "type": "object"
+  },
+  "EndsData": {
+   "properties": {
+    "a": {
+     "$ref": "#/$defs/PointData"
+    },
+    "b": {
+     "$ref": "#/$defs/PointData"
+    }
+   },
+   "required": [
+    "a",
+    "b"
+   ],
+   "title": "EndsData",
+   "type": "object"
+  },
+  "ExtraLightData": {
+   "properties": {
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Id"
+    },
+    "position": {
+     "$ref": "#/$defs/PointData"
+    }
+   },
+   "required": [
+    "id",
+    "position"
+   ],
+   "title": "ExtraLightData",
+   "type": "object"
+  },
+  "ExtraPortalData": {
+   "properties": {
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Id"
+    },
+    "a": {
+     "$ref": "#/$defs/PointData"
+    },
+    "b": {
+     "$ref": "#/$defs/PointData"
+    }
+   },
+   "required": [
+    "id",
+    "a",
+    "b"
+   ],
+   "title": "ExtraPortalData",
+   "type": "object"
+  },
+  "GridData": {
+   "properties": {
+    "columns": {
+     "title": "Columns",
+     "type": "integer"
+    },
+    "rows": {
+     "title": "Rows",
+     "type": "integer"
+    },
+    "cell_size_px": {
+     "title": "Cell Size Px",
+     "type": "integer"
+    },
+    "origin": {
+     "$ref": "#/$defs/PointData"
+    }
+   },
+   "required": [
+    "columns",
+    "rows",
+    "cell_size_px",
+    "origin"
+   ],
+   "title": "GridData",
+   "type": "object"
+  },
+  "LightsData": {
+   "properties": {
+    "reference": {
+     "title": "Reference",
+     "type": "integer"
+    },
+    "traced": {
+     "title": "Traced",
+     "type": "integer"
+    },
+    "matched": {
+     "title": "Matched",
+     "type": "integer"
+    },
+    "found": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Found"
+    },
+    "right": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Right"
+    },
+    "combined": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Combined"
+    },
+    "missing": {
+     "items": {
+      "$ref": "#/$defs/PlaceData"
+     },
+     "title": "Missing",
+     "type": "array"
+    },
+    "extra": {
+     "items": {
+      "$ref": "#/$defs/ExtraLightData"
+     },
+     "title": "Extra",
+     "type": "array"
+    }
+   },
+   "required": [
+    "reference",
+    "traced",
+    "matched",
+    "found",
+    "right",
+    "combined",
+    "missing",
+    "extra"
+   ],
+   "title": "LightsData",
+   "type": "object"
+  },
+  "ModelData": {
+   "properties": {
+    "roles": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Roles",
+     "type": "array"
+    },
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "effort": {
+     "title": "Effort",
+     "type": "string"
+    }
+   },
+   "required": [
+    "roles",
+    "id",
+    "name",
+    "effort"
+   ],
+   "title": "ModelData",
+   "type": "object"
+  },
+  "NotScoredData": {
+   "properties": {
+    "trace": {
+     "title": "Trace",
+     "type": "string"
+    },
+    "file": {
+     "title": "File",
+     "type": "string"
+    },
+    "reason": {
+     "$ref": "#/$defs/Reason"
+    },
+    "detail": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Detail"
+    }
+   },
+   "required": [
+    "trace",
+    "file",
+    "reason",
+    "detail"
+   ],
+   "title": "NotScoredData",
+   "type": "object"
+  },
+  "PlaceData": {
+   "properties": {
+    "position": {
+     "$ref": "#/$defs/PointData"
+    }
+   },
+   "required": [
+    "position"
+   ],
+   "title": "PlaceData",
+   "type": "object"
+  },
+  "PointData": {
+   "properties": {
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y"
+   ],
+   "title": "PointData",
+   "type": "object"
+  },
+  "PortalsData": {
+   "properties": {
+    "reference": {
+     "title": "Reference",
+     "type": "integer"
+    },
+    "traced": {
+     "title": "Traced",
+     "type": "integer"
+    },
+    "matched": {
+     "title": "Matched",
+     "type": "integer"
+    },
+    "found": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Found"
+    },
+    "right": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Right"
+    },
+    "combined": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Combined"
+    },
+    "missing": {
+     "items": {
+      "$ref": "#/$defs/EndsData"
+     },
+     "title": "Missing",
+     "type": "array"
+    },
+    "extra": {
+     "items": {
+      "$ref": "#/$defs/ExtraPortalData"
+     },
+     "title": "Extra",
+     "type": "array"
+    },
+    "blocked": {
+     "items": {
+      "$ref": "#/$defs/BlockedData"
+     },
+     "title": "Blocked",
+     "type": "array"
+    }
+   },
+   "required": [
+    "reference",
+    "traced",
+    "matched",
+    "found",
+    "right",
+    "combined",
+    "missing",
+    "extra",
+    "blocked"
+   ],
+   "title": "PortalsData",
+   "type": "object"
+  },
+  "Reason": {
+   "enum": [
+    "not scorable from the record",
+    "record version not known",
+    "no reference",
+    "grid differs from the reference's",
+    "cannot be read"
+   ],
+   "type": "string"
+  },
+  "ReferenceData": {
+   "properties": {
+    "map": {
+     "title": "Map",
+     "type": "string"
+    },
+    "file": {
+     "title": "File",
+     "type": "string"
+    },
+    "sha256": {
+     "title": "Sha256",
+     "type": "string"
+    },
+    "grid": {
+     "$ref": "#/$defs/GridData"
+    },
+    "wall_polylines": {
+     "title": "Wall Polylines",
+     "type": "integer"
+    },
+    "wall_pieces": {
+     "title": "Wall Pieces",
+     "type": "integer"
+    },
+    "wall_length": {
+     "title": "Wall Length",
+     "type": "number"
+    },
+    "portals": {
+     "title": "Portals",
+     "type": "integer"
+    },
+    "lights": {
+     "title": "Lights",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "map",
+    "file",
+    "sha256",
+    "grid",
+    "wall_polylines",
+    "wall_pieces",
+    "wall_length",
+    "portals",
+    "lights"
+   ],
+   "title": "ReferenceData",
+   "type": "object"
+  },
+  "RowData": {
+   "description": "One scored trace.",
+   "properties": {
+    "trace": {
+     "title": "Trace",
+     "type": "string"
+    },
+    "trace_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Trace Id"
+    },
+    "record_file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Record File"
+    },
+    "export_file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Export File"
+    },
+    "scored_from": {
+     "enum": [
+      "record",
+      "export"
+     ],
+     "title": "Scored From",
+     "type": "string"
+    },
+    "record_reason": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Reason"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "export_agrees": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Export Agrees"
+    },
+    "map": {
+     "title": "Map",
+     "type": "string"
+    },
+    "stage": {
+     "title": "Stage",
+     "type": "string"
+    },
+    "stage_uncertain": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Stage Uncertain"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Name"
+    },
+    "traced_by": {
+     "anyOf": [
+      {
+       "enum": [
+        "single agent",
+        "team"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Traced By"
+    },
+    "way": {
+     "$ref": "#/$defs/Way"
+    },
+    "segmented": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Segmented"
+    },
+    "tiles": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Tiles"
+    },
+    "models": {
+     "items": {
+      "$ref": "#/$defs/ModelData"
+     },
+     "title": "Models",
+     "type": "array"
+    },
+    "model_group": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Model Group"
+    },
+    "ending": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Ending"
+    },
+    "failed_tiles": {
+     "items": {
+      "type": "integer"
+     },
+     "title": "Failed Tiles",
+     "type": "array"
+    },
+    "grid_unconfirmed": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Grid Unconfirmed"
+    },
+    "started_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Started At"
+    },
+    "elapsed_seconds": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Elapsed Seconds"
+    },
+    "cost": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/CostData"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "walls": {
+     "$ref": "#/$defs/WallsData"
+    },
+    "portals": {
+     "$ref": "#/$defs/PortalsData"
+    },
+    "lights": {
+     "$ref": "#/$defs/LightsData"
+    },
+    "picture": {
+     "title": "Picture",
+     "type": "string"
+    }
+   },
+   "required": [
+    "trace",
+    "trace_id",
+    "record_file",
+    "export_file",
+    "scored_from",
+    "record_reason",
+    "export_agrees",
+    "map",
+    "stage",
+    "stage_uncertain",
+    "name",
+    "traced_by",
+    "way",
+    "segmented",
+    "tiles",
+    "models",
+    "model_group",
+    "ending",
+    "failed_tiles",
+    "grid_unconfirmed",
+    "started_at",
+    "elapsed_seconds",
+    "cost",
+    "walls",
+    "portals",
+    "lights",
+    "picture"
+   ],
+   "title": "RowData",
+   "type": "object"
+  },
+  "ScoringData": {
+   "properties": {
+    "wall_distance_cells": {
+     "title": "Wall Distance Cells",
+     "type": "number"
+    },
+    "portal_distance_cells": {
+     "title": "Portal Distance Cells",
+     "type": "number"
+    },
+    "portal_length_tolerance": {
+     "title": "Portal Length Tolerance",
+     "type": "number"
+    },
+    "light_distance_cells": {
+     "title": "Light Distance Cells",
+     "type": "number"
+    },
+    "blocked_share": {
+     "title": "Blocked Share",
+     "type": "number"
+    },
+    "walls_off_step_cells": {
+     "title": "Walls Off Step Cells",
+     "type": "number"
+    },
+    "overlap_tolerance_cells": {
+     "title": "Overlap Tolerance Cells",
+     "type": "number"
+    },
+    "same_score_tolerance": {
+     "title": "Same Score Tolerance",
+     "type": "number"
+    }
+   },
+   "required": [
+    "wall_distance_cells",
+    "portal_distance_cells",
+    "portal_length_tolerance",
+    "light_distance_cells",
+    "blocked_share",
+    "walls_off_step_cells",
+    "overlap_tolerance_cells",
+    "same_score_tolerance"
+   ],
+   "title": "ScoringData",
+   "type": "object"
+  },
+  "WallsData": {
+   "properties": {
+    "pieces": {
+     "title": "Pieces",
+     "type": "integer"
+    },
+    "reference_length": {
+     "title": "Reference Length",
+     "type": "number"
+    },
+    "traced_length": {
+     "title": "Traced Length",
+     "type": "number"
+    },
+    "found_length": {
+     "title": "Found Length",
+     "type": "number"
+    },
+    "right_length": {
+     "title": "Right Length",
+     "type": "number"
+    },
+    "found": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Found"
+    },
+    "right": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Right"
+    },
+    "combined": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Combined"
+    },
+    "off": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Off"
+    }
+   },
+   "required": [
+    "pieces",
+    "reference_length",
+    "traced_length",
+    "found_length",
+    "right_length",
+    "found",
+    "right",
+    "combined",
+    "off"
+   ],
+   "title": "WallsData",
+   "type": "object"
+  },
+  "Way": {
+   "enum": [
+    "single agent",
+    "team, unsegmented",
+    "team, segmented",
+    "not known"
+   ],
+   "type": "string"
+  }
+ },
+ "properties": {
+  "data_version": {
+   "title": "Data Version",
+   "type": "string"
+  },
+  "settings": {
+   "$ref": "#/$defs/ScoringData"
+  },
+  "picture_settings_sha256": {
+   "title": "Picture Settings Sha256",
+   "type": "string"
+  },
+  "references": {
+   "items": {
+    "$ref": "#/$defs/ReferenceData"
+   },
+   "title": "References",
+   "type": "array"
+  },
+  "counts": {
+   "$ref": "#/$defs/CountsData"
+  },
+  "rows": {
+   "items": {
+    "$ref": "#/$defs/RowData"
+   },
+   "title": "Rows",
+   "type": "array"
+  },
+  "not_scored": {
+   "items": {
+    "$ref": "#/$defs/NotScoredData"
+   },
+   "title": "Not Scored",
+   "type": "array"
+  },
+  "skipped": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Skipped",
+   "type": "array"
+  }
+ },
+ "required": [
+  "data_version",
+  "settings",
+  "picture_settings_sha256",
+  "references",
+  "counts",
+  "rows",
+  "not_scored",
+  "skipped"
+ ],
+ "title": "DataFile",
+ "type": "object"
+}

@@ -1,10 +1,12 @@
 """The command `evaluate` (specs/005-trace-evaluation/contracts/command.md).
 
-Exit status 0 when the run was made, 2 when the command refuses (a setting, a reference,
-the arguments, a path that does not exist), 1 for anything unforeseen.
+Exit status 0 when the run was written, 2 when the command refuses (a setting, a reference,
+the stage list, the arguments, a path that does not exist, a file name that exists) and
+nothing was written, 1 for anything unforeseen.
 """
 
 import argparse
+import datetime
 import os
 import re
 import sys
@@ -14,9 +16,11 @@ from pathlib import Path
 
 from evaluation.config import ConfigError
 from evaluation.run import Refusal, score_run
+from evaluation.stages import StageFault
 from evaluation.uvtt import ReferenceFault
 
 _LABEL = re.compile(r"[a-z0-9-]{1,40}")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def _label(text: str) -> str:
@@ -25,6 +29,15 @@ def _label(text: str) -> str:
             f"must be lower-case letters, digits and hyphens, at most 40 characters, got {text!r}"
         )
     return text
+
+
+def _date(text: str) -> str:
+    try:
+        return datetime.date.fromisoformat(text if _DATE.fullmatch(text) else "").isoformat()
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"must be a date written YYYY-MM-DD, got {text!r}"
+        ) from None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -47,6 +60,12 @@ def _parser() -> argparse.ArgumentParser:
         type=_label,
         help="the run's label: lower-case letters, digits and hyphens, at most 40 characters",
     )
+    score.add_argument(
+        "--date",
+        type=_date,
+        default=None,
+        help="the date in the run's file names, YYYY-MM-DD; without it, today's",
+    )
     return parser
 
 
@@ -58,9 +77,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         # argparse has said what is wrong with the arguments (status 2), or printed its help.
         return exit_.code if isinstance(exit_.code, int) else 2
     try:
-        # The label names the run's files, which Phase 4 writes; until then it is only checked.
-        score_run(arguments.paths, os.environ, print)
-    except (ConfigError, ReferenceFault, Refusal) as refusal:
+        day = arguments.date or datetime.date.today().isoformat()
+        score_run(arguments.paths, arguments.label, day, os.environ, print)
+    except (ConfigError, ReferenceFault, StageFault, Refusal) as refusal:
         print(f"evaluate: refused\n{refusal}", file=sys.stderr)
         return 2
     except Exception:

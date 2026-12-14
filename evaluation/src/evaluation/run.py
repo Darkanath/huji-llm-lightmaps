@@ -1,11 +1,14 @@
 """The order of work of `evaluate score` (contracts/command.md): the settings, the
-references with a printed line each, the traces under the paths, and a printed line for
-each trace with its scores or the reason it was not scored.
+references with a printed line each, the refusal of a run whose name exists, the stage list,
+the traces under the paths with a printed line each, the pictures, and the run's two files.
 
-Nothing is written yet: the run's files are Phase 4's (steps 3, 6 and 7).
+Everything that can refuse does so before the first file is written. Nothing in the results
+folder is ever written over: a picture that exists is reused, and the data file and the
+report are created exclusively, so a name that appeared meanwhile is a refusal (spec FR-028,
+FR-028a). The date and the label are in the two files' names only (data-model.md section 6).
 
-Rounding happens here, in the printed lines, and nowhere before (data-model.md section 10):
-shares as percent to one decimal, distances in cells to two.
+Rounding happens in the printed lines and in the report, and nowhere before (data-model.md
+section 10): shares as percent to one decimal, distances in cells to two.
 """
 
 import dataclasses
@@ -15,8 +18,12 @@ from pathlib import Path
 from typing import cast
 
 from evaluation.config import Scoring, load
-from evaluation.items import NotScored
+from evaluation.datafile import RowData, build, reference_data, row_data, scoring_data, write
+from evaluation.items import Items, NotScored
+from evaluation.picture import ensure, file_name, picture_settings_sha256
+from evaluation.report import render
 from evaluation.score import Score, score
+from evaluation.stages import read_stages
 from evaluation.traces import Trace, find, grid_differs
 from evaluation.uvtt import Reference, read_references
 
@@ -39,26 +46,95 @@ class Row:
 
 
 def score_run(
-    paths: Sequence[Path], environ: Mapping[str, str], out: Callable[[str], None]
+    paths: Sequence[Path],
+    label: str,
+    day: str,
+    environ: Mapping[str, str],
+    out: Callable[[str], None],
 ) -> None:
-    """Score every trace under `paths`, printing as it goes with `out`.
+    """Score every trace under `paths` and write the run `<day>-<label>`, printing as it
+    goes with `out`.
 
-    Raises `ConfigError`, `ReferenceFault` or `Refusal` when it refuses.
+    Raises `ConfigError`, `ReferenceFault`, `StageFault` or `Refusal` when it refuses.
     """
     settings = load(environ)
     references = read_references(settings)
     for reference in references:
         out(reference_line(reference))
 
-    missing = [path for path in paths if not path.exists()]
-    if missing:
-        raise Refusal("\n".join(f"{path} does not exist" for path in missing))
+    results = settings.results_dir
+    report_path, data_path = results / f"{day}-{label}.md", results / f"{day}-{label}.json"
+    refusals = [_exists(path) for path in (report_path, data_path) if path.exists()]
+    refusals += [f"{path} does not exist" for path in paths if not path.exists()]
+    if refusals:
+        raise Refusal("\n".join(refusals))
+    stages = read_stages(settings.stages_file)
+
     found = find(paths, settings, references)
     by_map = {reference.map: reference for reference in references}
+    rows: list[Row] = []
     for trace in found.traces:
-        out(row_line(score_trace(trace, by_map[trace.map], settings.scoring)))
+        rows.append(score_trace(trace, by_map[trace.map], settings.scoring))
+        out(row_line(rows[-1]))
     for not_scored in found.not_scored:
         out(not_scored_line(not_scored))
+
+    # From here on files are written: the pictures first, each unless it is there already.
+    pictures = results / "pictures"
+    pictures.mkdir(parents=True, exist_ok=True)
+    drawn = 0
+    data_rows: list[RowData] = []
+    for row in rows:
+        reference = by_map[row.trace.map]
+        name = file_name(
+            _picture_trace(row.trace), reference.sha256, settings.scoring, settings.picture
+        )
+        drawn += ensure(pictures / name, reference, _items(row.trace), row.score, settings.picture)
+        data_rows.append(
+            row_data(row.trace, row.score, row.export_agrees, stages, f"{pictures.name}/{name}")
+        )
+    data = build(
+        scoring_data(settings.scoring),
+        picture_settings_sha256(settings.picture),
+        [reference_data(reference) for reference in references],
+        data_rows,
+        found.not_scored,
+        found.skipped,
+    )
+    try:
+        write(data_path, data)
+        with report_path.open("x", encoding="utf-8", newline="\n") as file:
+            file.write(render(data))
+    except FileExistsError as exc:
+        raise Refusal(_exists(Path(exc.filename))) from exc
+
+    counts = data.counts
+    out(f"pictures  drawn {drawn}, already there {len(rows) - drawn}")
+    out(f"data file  {data_path}")
+    out(f"report  {report_path}")
+    out(
+        f"given {counts.given}, scored {counts.scored}, not scored {counts.not_scored},"
+        f" skipped {counts.skipped}"
+    )
+
+
+def _exists(path: Path) -> str:
+    return (
+        f"{path} exists: nothing in the results folder is written over; give the run another label"
+    )
+
+
+def _items(trace: Trace) -> Items:
+    """The items a trace's row is scored from: its record's, else its export's."""
+    source = trace.record or trace.export
+    assert source is not None
+    return source.items
+
+
+def _picture_trace(trace: Trace) -> str:
+    """What a trace's picture is named by: its trace id, else its file's name without the
+    extension (data-model.md section 7)."""
+    return trace.name if trace.named_by_id else Path(trace.name).stem
 
 
 def score_trace(trace: Trace, reference: Reference, scoring: Scoring) -> Row:

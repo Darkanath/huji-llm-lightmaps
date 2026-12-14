@@ -47,6 +47,8 @@ file the suite writes.
       "record_file": "20261214T151726Z-8ee54db9df0d48cd8d6b38393cf5d4ce.jsonl",
       "export_file": null,
       "scored_from": "record",                        // "record" or "export"
+      "record_reason": null,                          // why the record gave no items, when the
+                                                      // trace is scored from its export for that
       "export_agrees": null,                          // true, false; null with one source
       "map": "castle",
       "stage": "team, final prompts",                 // or "stage not given"
