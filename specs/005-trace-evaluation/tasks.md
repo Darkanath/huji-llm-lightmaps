@@ -270,7 +270,7 @@ checked against the expected ones
 - [X] T026 [US2] Commit the code and tests so far (`evaluation/src/`,
   `evaluation/tests/`, `evaluation/contracts/`), so that the records, when they are staged,
   are a commit of their own with nothing else in it
-- [ ] T027 [US2] Copy the 29 records unchanged into `evaluation/traces/`: 13 from
+- [X] T027 [US2] Copy the 29 records unchanged into `evaluation/traces/`: 13 from
   `out/traces/01-…` to `13-…`, 11 from `data/records/`, and from the records volume
   `20261214T111813Z`, `20261214T112930Z`, `20261214T113250Z`, `20261214T113859Z`,
   `20261214T135435Z`, with a throwaway container that has the volume
@@ -280,14 +280,14 @@ checked against the expected ones
   in this task: staging the records is T030's, after the two checks here.
   Write `evaluation/tests/guard/test_no_key.py` (R14) and run the `.env` search of
   quickstart.md section 6; both must find nothing before anything is staged
-- [ ] T028 [US2] Write `evaluation/traces/stages.toml` (SL "How it is written"): the five
+- [X] T028 [US2] Write `evaluation/traces/stages.toml` (SL "How it is written"): the five
   stages of the spec's Assumptions table, every one of the 29 trace ids listed once with
   its README name where it has one, `traced_by = "team"` and `segmented = false` on the
   stage of tavern-1 and castle-1, and the two open points of the spec (mine-seg-1; the
   traces of 09:00 to 11:29) settled from the READMEs or marked `uncertain` with the
   reason. Test `evaluation/tests/guard/test_stage_list.py`: the committed list loads and
   names exactly the trace ids of the committed records
-- [ ] T029 [US2] Run `docker compose run --rm evaluation score evaluation/traces --label first`
+- [X] T029 [US2] Run `docker compose run --rm evaluation score evaluation/traces --label first`
   with the network off; check 29 given, 29 scored, and the time against spec SC-008. Measure the
   pictures against the budget of DM 1 "Budget" (about 300 KB a picture, 10 MB for the
   whole of `docs/results/evaluation/`): note the largest picture, the mean and the
@@ -295,7 +295,7 @@ checked against the expected ones
   it is put to the owner at T031. Add
   `evaluation/tests/cli/test_first_report.py`, marked `first_report`: scoring
   `evaluation/traces` gives the bytes of the committed data file (spec SC-005, SC-007)
-- [ ] T030 [US2] Commit the first report, in two commits: first the 29 records and
+- [X] T030 [US2] Commit the first report, in two commits: first the 29 records and
   `evaluation/traces/stages.toml` with their guard tests (only after T027's two checks
   found no key); then `docs/results/evaluation/` (the report, its data file and the
   pictures) with `evaluation/tests/cli/test_first_report.py`
