@@ -1,4 +1,4 @@
-"""The six scenarios of FR-077, each run through the whole flow of the contract.
+"""The six scenarios of FR-077 and ``changes``, each run through the whole flow of the contract.
 
 Three things are checked of every scenario the stand-in ships:
 
@@ -30,12 +30,15 @@ import httpx
 import pytest
 
 from tests.contract.conftest import (
+    CHANGING_EVENTS,
     SCENARIO_FOLDER,
     Backend,
     Document,
     StartBackend,
+    counted,
     read_json,
     read_stream,
+    replayed,
     validate_body,
     validate_event,
     validate_problem,
@@ -79,6 +82,8 @@ class Intended:
     """The source of the grid proposal."""
     ending: str = "completed"
     """The event the trace ends with."""
+    changes_geometry: bool = False
+    """Whether the trace changes, removes or opens items it placed (contract 1.1.0)."""
 
 
 INTENDED = {
@@ -88,8 +93,10 @@ INTENDED = {
     "no-key": Intended(providers_without_key=1),
     "estimated-grid": Intended(source="estimated"),
     "rejected-upload": Intended(uploads_rejected=True),
+    "changes": Intended(changes_geometry=True),
 }
-"""The six named scenarios, each with the one thing it differs from ``success`` by."""
+"""The six named scenarios of FR-077 and ``changes``, each with the one thing it differs from
+``success`` by."""
 
 SCENARIOS = sorted(INTENDED)
 LOADING = [name for name in SCENARIOS if not INTENDED[name].uploads_rejected]
@@ -106,13 +113,8 @@ def scripted(name: str) -> list[Document]:
 
 
 def scripted_counts(name: str) -> dict[str, int]:
-    """How many items of each kind the scenario's file places."""
-    counts = {"walls": 0, "portals": 0, "lights": 0}
-    for event in scripted(name):
-        kind = str(event["type"]).removesuffix("_placed") + "s"
-        if kind in counts:
-            counts[kind] += 1
-    return counts
+    """How many items of each kind the scenario's file leaves on the map (CR-012)."""
+    return counted(replayed(scripted(name)))
 
 
 def refused(response: httpx.Response, kind: str) -> Document:
@@ -141,6 +143,8 @@ class Outcome:
     """The data of the trace's last event."""
     completeness: str | None = None
     """How the export marks the file, or None when it gave none."""
+    changed_geometry: bool = False
+    """Whether the stream held an event that changes, removes or opens."""
 
 
 def run_flow(backend: Backend, http: httpx.Client) -> Outcome:
@@ -185,6 +189,7 @@ def run_flow(backend: Backend, http: httpx.Client) -> Outcome:
     assert [event.event for event in events if event.event in ENDINGS] == [events[-1].event]
     assert events[-1].data["counts"] == placed(events)
     outcome.ending = events[-1].data
+    outcome.changed_geometry = bool(CHANGING_EVENTS & {event.event for event in events})
 
     response = export(http, map_id)
     if response.status_code == 200:
@@ -231,6 +236,7 @@ def test_a_scenario_gives_its_intended_outcome_on_every_run(
     # A completed trace, a failure partway, or a stop at the cap.
     assert outcome.ending is not None
     assert outcome.ending["type"] == intended.ending == scripted(name)[-1]["type"]
+    assert outcome.changed_geometry is intended.changes_geometry
     counts = scripted_counts(name)
     assert outcome.ending["counts"] == counts
     if intended.ending == "completed":
@@ -244,7 +250,7 @@ def test_a_scenario_gives_its_intended_outcome_on_every_run(
         assert outcome.completeness == "partial"
 
 
-def test_the_intended_outcomes_differ_as_the_six_scenarios_do() -> None:
+def test_the_intended_outcomes_differ_as_the_scenarios_do() -> None:
     """No two scenarios are for the same thing, and only ``success`` is for nothing else."""
     assert len(set(INTENDED.values())) == len(INTENDED)
     assert INTENDED["success"] == Intended()

@@ -6,6 +6,7 @@ import { Button } from "../../design/components/Button/Button";
 import { Checkbox } from "../../design/components/Checkbox/Checkbox";
 import { Message } from "../../design/components/Message/Message";
 import { RadioGroup, type RadioGroupProps } from "../../design/components/RadioGroup/RadioGroup";
+import { Switch } from "../../design/components/Switch/Switch";
 import {
   lastUsedLabel,
   loadMapAgainLabel,
@@ -13,6 +14,9 @@ import {
   modelsLockedMessage,
   problemMessage,
   providerWithoutKeyReason,
+  segmentMapHelp,
+  segmentMapLabel,
+  segmentMapLockedReason,
   showToolCallsLabel,
   startUnavailableMessage,
   traceNotCancelledTitle,
@@ -21,7 +25,9 @@ import type { StartTraceAvailability } from "../../workspace/state";
 import styles from "./ModelStep.module.css";
 
 /*
- * The body of the Model step (FR-035 to FR-040): the models as one single-choice list
+ * The body of the Model step (FR-035 to FR-040): at its top the switch "Segment the map"
+ * with its one line of help, when the backend offers segmentation (orchestrated trace,
+ * FR-004, FR-005); the models as one single-choice list
  * grouped by provider, the tool-call checkbox, and Start trace, which is Cancel trace in
  * the same place while a trace runs, busy from the moment the cancel is sent until the
  * trace ends (FR-047, FR-065). After any ending it is Start trace again, which is the retry
@@ -42,6 +48,8 @@ export type ModelStepProps = {
   lastUsedModelId: string | null;
   /** Whether tool calls are shown in the thinking feed. */
   showToolCalls: boolean;
+  /** The switch "Segment the map"; shown only when the backend offers segmentation (FR-005). */
+  segmentMap: boolean;
   /** A trace is running: the button cancels it and the list is locked (FR-040). */
   running: boolean;
   /** The cancel was sent and the trace has not ended yet: Cancel trace is busy. */
@@ -54,6 +62,7 @@ export type ModelStepProps = {
   cancelProblem: Problem | null;
   onSelectModel(modelId: string): void;
   onShowToolCallsChange(show: boolean): void;
+  onSegmentMapChange(segment: boolean): void;
   onStart(): void;
   onCancel(): void;
   /** Sends the map the screen holds to the backend once more. */
@@ -84,7 +93,8 @@ function groupsOf(settings: Settings, lastUsedModelId: string | null): RadioGrou
       value: model.id,
       label: model.name,
       description: model.description,
-      trailing: model.id === lastUsedModelId ? <Badge tone="accent">{lastUsedLabel()}</Badge> : undefined,
+      // Before the model's speed, in the row and in what is read (feature 004, FR-056).
+      mark: model.id === lastUsedModelId ? <Badge tone="accent">{lastUsedLabel()}</Badge> : undefined,
     })),
   }));
 }
@@ -94,6 +104,7 @@ export function ModelStep({
   selectedModelId,
   lastUsedModelId,
   showToolCalls,
+  segmentMap,
   running,
   cancelling,
   start,
@@ -101,11 +112,13 @@ export function ModelStep({
   cancelProblem,
   onSelectModel,
   onShowToolCallsChange,
+  onSegmentMapChange,
   onStart,
   onCancel,
   onLoadMapAgain,
 }: ModelStepProps) {
   const lockedReasonId = useId();
+  const segmentHelpId = useId();
   const starting = !start.available && start.reason === "start_in_flight";
   // While the start is awaited the button is busy, which says so itself.
   const unavailableReason = start.available || starting ? undefined : startUnavailableMessage(start.reason);
@@ -122,6 +135,22 @@ export function ModelStep({
 
   return (
     <>
+      {settings.offers_segmentation === true ? (
+        <div className={styles.segment}>
+          <Switch
+            checked={segmentMap}
+            onChange={onSegmentMapChange}
+            label={segmentMapLabel()}
+            describedBy={segmentHelpId}
+            // Also while the start is awaited: that trace is already being asked for.
+            disabled={running || starting}
+            disabledReason={segmentMapLockedReason()}
+          />
+          <p id={segmentHelpId} className={styles.help}>
+            {segmentMapHelp()}
+          </p>
+        </div>
+      ) : null}
       <RadioGroup
         name={LIST_NAME}
         label="Model"

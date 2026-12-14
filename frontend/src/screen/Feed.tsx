@@ -2,7 +2,13 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { FeedLine } from "../design/components/FeedLine/FeedLine";
 import type { FeedEntry } from "../trace/machine";
-import { feedLabel, itemIgnoredMessage, toolCallFailedWord, toolCallMessage } from "../workspace/messages";
+import {
+  changeMessage,
+  feedLabel,
+  itemIgnoredMessage,
+  toolCallFailedWord,
+  toolCallMessage,
+} from "../workspace/messages";
 import styles from "./Feed.module.css";
 
 export type FeedProps = {
@@ -15,38 +21,57 @@ export type FeedProps = {
 /** How near the end, in the box's own units, still counts as "at the end". */
 const END_TOLERANCE = 2;
 
+/**
+ * A key for the entry: its event's position in the stream. One event can give more than one
+ * line (an opened wall and a piece of it that was not drawn), and those lines follow each
+ * other; a line after the first of its event is given its place among them as well.
+ */
+function keyOf(entry: FeedEntry, index: number, entries: readonly FeedEntry[]): string | number {
+  let earlier = 0;
+  while (entries[index - earlier - 1]?.seq === entry.seq) earlier += 1;
+  return earlier === 0 ? entry.seq : `${entry.seq}#${earlier}`;
+}
+
 /** One entry as a line. Memoised by the line itself, which is given only strings. */
-function line(entry: FeedEntry) {
+function line(entry: FeedEntry, index: number, entries: readonly FeedEntry[]) {
   const label = feedLabel(entry.kind);
+  const key = keyOf(entry, index, entries);
   switch (entry.kind) {
     case "reasoning":
       return (
-        <FeedLine key={entry.seq} kind="reasoning" label={label}>
+        <FeedLine key={key} kind="reasoning" label={label}>
           {entry.text}
         </FeedLine>
       );
     case "tool_call":
       return entry.outcome === "failed" ? (
-        <FeedLine key={entry.seq} kind="tool_call_failed" label={label} failedText={toolCallFailedWord()}>
+        <FeedLine key={key} kind="tool_call_failed" label={label} failedText={toolCallFailedWord()}>
           {toolCallMessage(entry)}
         </FeedLine>
       ) : (
-        <FeedLine key={entry.seq} kind="tool_call_succeeded" label={label}>
+        <FeedLine key={key} kind="tool_call_succeeded" label={label}>
           {toolCallMessage(entry)}
         </FeedLine>
       );
     case "item_ignored":
       return (
-        <FeedLine key={entry.seq} kind="item_ignored" label={label}>
+        <FeedLine key={key} kind="item_ignored" label={label}>
           {itemIgnoredMessage(entry.cause)}
+        </FeedLine>
+      );
+    // Always shown: the tool-call checkbox hides tool calls and nothing else.
+    case "change":
+      return (
+        <FeedLine key={key} kind="change" label={label}>
+          {changeMessage(entry)}
         </FeedLine>
       );
   }
 }
 
 /**
- * The thinking feed (FR-043, FR-044): the model's reasoning and, when asked for, its tool
- * calls, in the order received, in a box that scrolls. Every line stays in the document
+ * The thinking feed (FR-043, FR-044): the model's reasoning, every change to items already
+ * on the map and, when asked for, the tool calls, in the order received, in a box that scrolls. Every line stays in the document
  * however long the feed grows; lines off screen are skipped by the browser (research R11).
  *
  * It follows new lines only while the user is at the end: someone reading further up is

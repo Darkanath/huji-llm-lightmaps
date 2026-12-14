@@ -2,13 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lightmaps.invalid/specs/003-single-pass-trace/contracts/trace-record.schema.json",
   "title": "TraceRecordLine",
-  "description": "One line of a trace record, version 1. A record is a JSON Lines file: one `trace` line first, then `model_call`, `toolbox_call` and `commit` lines in the order they happened, then one `summary` line. Every line carries `trace_id`, so lines of several records can be mixed and grouped again. Attribute names beginning `gen_ai.` are those of OpenTelemetry's conventions for generative AI. A record never holds an API key, image data, a provider's error text or the conversation. Objects accept unknown properties, so a minor version can add a field.",
+  "description": "One line of a trace record, versions 1.0.0 and 1.1.0. A record is a JSON Lines file: one `trace` line first, then `model_call`, `toolbox_call` and `commit` lines in the order they happened, then one `summary` line. Version 1.1.0 (specs/004-orchestrated-trace/data-model.md, section 10) is the record of a trace of the team; it only adds: `agent`, `segment_requested`, `tiles`, `roles` and `candidates_handed_over` on `trace`, with the team's own limits in its settings; `actor` on `model_call` and `toolbox_call`, `unusable_because` on a `model_call` and `handed_over` on a `toolbox_call`; after the calls and before the summary, in this order, a `brief` line, one `conversation` line for each conversation begun, one `item` line for each operation that changed the map and one `tile` line for each tile; and on `summary` the counts of toolbox calls, the failed tiles, the feed lines left out and why an export is partial. A trace of the team has no `commit` line. The reasons, the brief and what a reviewer sent back are a model's words given through actions, as the user was shown them; a note, a model's text outside actions and a provider's reasoning are not recorded. Every line carries `trace_id`, so lines of several records can be mixed and grouped again. Attribute names beginning `gen_ai.` are those of OpenTelemetry's conventions for generative AI. A record never holds an API key, image data, a provider's error text or the conversation. Objects accept unknown properties, so a minor version can add a field.",
   "type": "object",
   "oneOf": [
     { "$ref": "#/$defs/Trace" },
     { "$ref": "#/$defs/ModelCall" },
     { "$ref": "#/$defs/ToolboxCall" },
     { "$ref": "#/$defs/Commit" },
+    { "$ref": "#/$defs/Brief" },
+    { "$ref": "#/$defs/Conversation" },
+    { "$ref": "#/$defs/Item" },
+    { "$ref": "#/$defs/Tile" },
     { "$ref": "#/$defs/Summary" }
   ],
   "$defs": {
@@ -57,8 +61,47 @@
         "confidence": { "type": ["number", "null"] }
       }
     },
+    "Actor": {
+      "type": "object",
+      "description": "Who acted in a trace of the team: the agent, the part of the trace, and on a tile its number and the round of review.",
+      "required": ["agent", "part"],
+      "properties": {
+        "agent": { "enum": ["orchestrator", "walls", "portals", "lights", "reviewer"] },
+        "part": { "enum": ["brief", "tile", "final_check"] },
+        "tile": { "type": "integer", "minimum": 1 },
+        "round": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "Placed": {
+      "type": "object",
+      "description": "An item and where it lies, in cells of the whole map: two ends for a wall or a portal, a position for a light source.",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "a": { "$ref": "#/$defs/Point" },
+        "b": { "$ref": "#/$defs/Point" },
+        "position": { "$ref": "#/$defs/Point" },
+        "was": { "type": "object", "description": "On a change: where the item lay before." }
+      }
+    },
+    "ToolboxCallCounts": {
+      "type": "object",
+      "required": ["total", "by_agent", "by_tile", "by_tool"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "by_agent": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "by_tile": { "type": "object", "description": "By tile number; `none` for the final check.", "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "by_tool": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+      }
+    },
     "Trace": {
       "type": "object",
+      "if": { "required": ["agent"], "properties": { "agent": { "const": "team" } } },
+      "then": {
+        "required": ["segment_requested", "tiles", "roles", "candidates_handed_over"],
+        "properties": { "record_version": { "pattern": "^1\\.[1-9]" }, "settings": { "required": ["team"] } }
+      },
+      "else": { "properties": { "settings": { "required": ["step_limit"] } } },
       "required": ["type", "record_version", "trace_id", "started_at", "source", "model", "map", "grid", "grid_measurement", "settings"],
       "properties": {
         "type": { "const": "trace" },
@@ -66,7 +109,36 @@
         "trace_id": { "type": "string", "minLength": 1 },
         "started_at": { "type": "string", "description": "UTC, ISO 8601." },
         "source": { "enum": ["screen", "command_line"] },
+        "agent": { "enum": ["team", "single"], "description": "Who traced. Absent in version 1.0.0, where it is the single agent." },
+        "segment_requested": { "type": "boolean", "description": "Whether the start asked for the map to be cut into tiles." },
+        "tiles": {
+          "type": "array",
+          "description": "The tiles of the trace, in the order worked on; empty when the trace ended before the team began. A rectangle is in cells of the whole map.",
+          "items": {
+            "type": "object",
+            "required": ["number", "x", "y", "width", "height", "scale"],
+            "properties": {
+              "number": { "type": "integer", "minimum": 1 },
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 },
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "scale": { "type": "number", "minimum": 1, "description": "How much its picture is enlarged." }
+            }
+          }
+        },
+        "roles": {
+          "type": "object",
+          "description": "Each agent of the team: its configured name, its model with effort and prices, and the toolbox actions it is offered (for the orchestrator, those of the brief and of the final check).",
+          "required": ["orchestrator", "walls", "portals", "lights", "reviewer"],
+          "additionalProperties": {
+            "type": "object",
+            "required": ["name", "model", "effort", "prices", "tools"]
+          }
+        },
+        "candidates_handed_over": { "type": "boolean", "description": "Whether the walls role was handed candidate lines." },
         "model": {
+          "description": "The model the user picked.",
           "type": "object",
           "required": ["id", "name", "provider", "gen_ai.request.model"],
           "properties": {
@@ -101,8 +173,8 @@
         "grid_measurement": { "$ref": "#/$defs/GridMeasurement" },
         "settings": {
           "type": "object",
-          "description": "The settings of [tracer] that governed this trace, as read at startup, with the model's effort and prices and whether provider reasoning was on. No key and no variable's value.",
-          "required": ["budget_cap", "step_limit", "max_trace_seconds", "provider_reasoning", "effort", "prices"]
+          "description": "The settings of [tracer] that governed this trace, as read at startup, with the model's effort and prices and whether provider reasoning was on. No key and no variable's value. For the single agent `step_limit` is required. For the team `budget_cap` and `max_trace_seconds` are the team's own, `step_limit` and `phases` are absent, and `team` holds the settings of [tracer.team].",
+          "required": ["budget_cap", "max_trace_seconds", "provider_reasoning", "effort", "prices"]
         }
       }
     },
@@ -123,7 +195,9 @@
         "gen_ai.usage.output_tokens": { "type": "integer", "minimum": 0, "description": "Output tokens, reasoning included." },
         "cached_input_tokens": { "type": "integer", "minimum": 0 },
         "cache_write_tokens": { "type": "integer", "minimum": 0 },
-        "cost": { "$ref": "#/$defs/Money" }
+        "cost": { "$ref": "#/$defs/Money" },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "unusable_because": { "type": "string", "description": "For an unusable answer: why it was not acted on, in the backend's words. A correction follows unless the conversation ended by it." }
       }
     },
     "ToolboxCall": {
@@ -132,7 +206,9 @@
       "properties": {
         "type": { "const": "toolbox_call" },
         "trace_id": { "type": "string" },
-        "step": { "type": "integer", "minimum": 0, "description": "0 for a call made outside a step: the grid measurement, the export." },
+        "step": { "type": "integer", "minimum": 0, "description": "0 for a call made outside a step: the grid measurement, the export, a hand-over." },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "handed_over": { "type": "boolean", "description": "True for a call the backend made itself to prepare what a conversation of the team is handed at its start." },
         "tool": { "type": "string" },
         "request_summary": { "type": "string" },
         "outcome": { "enum": ["succeeded", "failed", "unreachable", "abandoned"] },
@@ -155,6 +231,182 @@
         "refusal": { "type": "string", "description": "When refused: the reason given to the model." }
       }
     },
+    "Brief": {
+      "type": "object",
+      "description": "The brief the orchestrator wrote from the whole map: the five texts every later agent was given.",
+      "required": ["type", "trace_id", "style", "walls", "portals", "lights", "leave_out"],
+      "properties": {
+        "type": { "const": "brief" },
+        "trace_id": { "type": "string" },
+        "style": { "type": "string" },
+        "walls": { "type": "string" },
+        "portals": { "type": "string" },
+        "lights": { "type": "string" },
+        "leave_out": { "type": "string" }
+      }
+    },
+    "Conversation": {
+      "type": "object",
+      "description": "One conversation of a trace of the team, hand-over included.",
+      "required": ["type", "trace_id", "actor", "steps", "step_limit", "corrections", "outcome", "started_at", "ended_at"],
+      "properties": {
+        "type": { "const": "conversation" },
+        "trace_id": { "type": "string" },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "steps": { "type": "integer", "minimum": 0, "description": "How many times its model was called, corrections included, retries of one call not." },
+        "step_limit": { "type": "integer", "minimum": 1 },
+        "corrections": { "type": "integer", "minimum": 0, "description": "How many times it was told that its answer could not be used." },
+        "outcome": { "enum": ["done", "brief_written", "accepted", "sent_back", "check_ended", "out_of_steps", "unusable_output", "interrupted"], "description": "`interrupted`: the trace's ending cut it short." },
+        "sent_back": { "type": "object", "description": "For a reviewer that sent the tile back: what each role is to fix.", "additionalProperties": { "type": "string" } },
+        "pushed_back": {
+          "type": "object",
+          "description": "When the conversation's first ending was answered with what it had skipped (specs/004-orchestrated-trace/spec.md, FR-019a): the lists as the model was given them, with how many more there were. Absent when nothing was skipped.",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "not_seen_closely": {
+              "type": "object",
+              "description": "Areas, as rectangles of whole cells, that hold or touch an item and that the conversation was not shown closely.",
+              "required": ["areas", "more"],
+              "properties": {
+                "areas": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["x", "y", "columns", "rows"],
+                    "properties": {
+                      "x": { "type": "integer", "minimum": 0 },
+                      "y": { "type": "integer", "minimum": 0 },
+                      "columns": { "type": "integer", "minimum": 1 },
+                      "rows": { "type": "integer", "minimum": 1 }
+                    }
+                  }
+                },
+                "more": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "near_misses": {
+              "type": "object",
+              "description": "Ends of walls that lie close to another wall without touching it: of the walls role's own walls on its line, of any wall on the map on the final check's.",
+              "required": ["ends", "more"],
+              "properties": {
+                "ends": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["wall", "end", "near", "distance"],
+                    "properties": {
+                      "wall": { "type": "string" },
+                      "end": { "$ref": "#/$defs/Point" },
+                      "near": { "type": "string" },
+                      "distance": { "type": "number", "exclusiveMinimum": 0 }
+                    }
+                  }
+                },
+                "more": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "unconnected": {
+              "type": "object",
+              "description": "Ends of earlier tiles' walls, and free ends of earlier tiles' portals, inside the walls role's tile that had nothing connected to them (specs/004-orchestrated-trace/spec.md, FR-019). Each names its `wall` or its `portal`.",
+              "required": ["ends", "more"],
+              "properties": {
+                "ends": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["end"],
+                    "minProperties": 2,
+                    "properties": {
+                      "wall": { "type": "string" },
+                      "portal": { "type": "string" },
+                      "end": { "$ref": "#/$defs/Point" }
+                    }
+                  }
+                },
+                "more": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "doubles": {
+              "type": "object",
+              "description": "Two walls, or two portals, that overlap along their length, and a portal lying along a wall that was not opened, and two portals that touch end to end on one line (`portals_end_to_end`: `a` and `b` are the two ends that touch, `length` is 0): the answer to a reviewer's or the final check's first ending. `first` and `second` are the two items, for `portal_on_wall` the portal and the wall; `a` and `b` are the ends of the stretch they share, on the first.",
+              "required": ["pairs", "more"],
+              "properties": {
+                "pairs": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["kind", "first", "second", "a", "b", "length"],
+                    "properties": {
+                      "kind": { "enum": ["walls", "portals", "portal_on_wall", "portals_end_to_end"] },
+                      "first": { "type": "string" },
+                      "second": { "type": "string" },
+                      "a": { "$ref": "#/$defs/Point" },
+                      "b": { "$ref": "#/$defs/Point" },
+                      "length": { "type": "number", "minimum": 0 }
+                    }
+                  }
+                },
+                "more": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        },
+        "started_at": { "type": "string" },
+        "ended_at": { "type": "string" }
+      }
+    },
+    "Item": {
+      "type": "object",
+      "description": "One operation that changed the map. `placed`: `kind` and `items`. `changed`: `items`, each with where it lay before. `removed` and `accepted`: `items` by identifier. `opened`: the `wall` that left, the `pieces` left of it and the `portal` in the opening.",
+      "required": ["type", "trace_id", "what", "actor", "step"],
+      "properties": {
+        "type": { "const": "item" },
+        "trace_id": { "type": "string" },
+        "what": { "enum": ["placed", "changed", "removed", "opened", "accepted"] },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "step": { "type": "integer", "minimum": 1, "description": "The step of the actor's conversation." },
+        "kind": { "enum": ["wall", "portal", "light"] },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/Placed" } },
+        "wall": { "type": "string" },
+        "pieces": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/Placed" } },
+        "portal": { "$ref": "#/$defs/Placed" },
+        "reason": { "type": "string", "description": "The model's reason, as the user was shown it. A placement and an acceptance have none, except a portal placed by opening a wall." }
+      },
+      "allOf": [
+        { "if": { "properties": { "what": { "enum": ["changed", "removed", "opened"] } } }, "then": { "required": ["reason"] } },
+        { "if": { "properties": { "what": { "const": "opened" } } }, "then": { "required": ["wall", "pieces", "portal"] }, "else": { "required": ["items"] } },
+        { "if": { "properties": { "what": { "const": "placed" } } }, "then": { "required": ["kind"] } }
+      ]
+    },
+    "Tile": {
+      "type": "object",
+      "description": "What came of a tile, as known when the trace ended.",
+      "required": ["type", "trace_id", "number", "outcome", "rounds", "failed_by"],
+      "properties": {
+        "type": { "const": "tile" },
+        "trace_id": { "type": "string" },
+        "number": { "type": "integer", "minimum": 1 },
+        "outcome": { "enum": ["pending", "accepted", "failed"], "description": "`pending`: the trace ended before the tile was accepted or failed." },
+        "rounds": { "type": "integer", "minimum": 0, "description": "Rounds of review that started." },
+        "failed_by": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["role", "round", "cause"],
+            "properties": {
+              "role": { "type": "string" },
+              "round": { "type": "integer", "minimum": 1 },
+              "cause": { "enum": ["out_of_steps", "unusable_output"] }
+            }
+          }
+        }
+      }
+    },
     "Summary": {
       "type": "object",
       "required": ["type", "trace_id", "ended_at", "ending", "phases_reached", "phases_total", "steps", "counts", "elapsed_seconds", "cost", "partial", "reader_went_away", "geometry"],
@@ -172,8 +424,20 @@
         "counts": { "$ref": "#/$defs/Counts" },
         "elapsed_seconds": { "type": "number", "minimum": 0 },
         "cost": { "$ref": "#/$defs/Money" },
-        "partial": { "type": "boolean", "description": "True when the trace did not complete: an export of it is partial (FR-054)." },
+        "partial": { "type": "boolean", "description": "True when an export of the trace is partial (FR-054): the trace did not complete or, from version 1.1.0, it completed and a tile failed." },
         "partial_because": { "enum": ["cancelled", "failed", "capped"] },
+        "export_partial_because": { "enum": ["cancelled", "failed", "capped", "failed_tile"], "description": "Version 1.1.0: why an export of this trace is marked partial; absent when it is not. The ending when the trace did not complete; `failed_tile` when it completed and a tile failed, which `failed_tiles` names." },
+        "toolbox_calls": {
+          "type": "object",
+          "description": "Version 1.1.0: the toolbox calls counted per agent, per tile and per tool; those the models asked for apart from those of the hand-overs.",
+          "required": ["asked_for", "handed_over"],
+          "properties": {
+            "asked_for": { "$ref": "#/$defs/ToolboxCallCounts" },
+            "handed_over": { "$ref": "#/$defs/ToolboxCallCounts" }
+          }
+        },
+        "failed_tiles": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Version 1.1.0: the numbers of the tiles a conversation failed." },
+        "feed_lines_left_out": { "type": "integer", "minimum": 0, "description": "Version 1.1.0: feed lines not sent to the screen, to stay within the most feed lines." },
         "reader_went_away": { "type": "boolean", "description": "True when the trace was stopped because its stream was no longer read." },
         "geometry": { "$ref": "#/$defs/Geometry" }
       }

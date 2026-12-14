@@ -1,8 +1,10 @@
-"""The reasons of a failed or capped trace (task T016; data-model.md section 6, OQ-1).
+"""The reasons of a failed or capped trace (task T016; data-model.md section 6, OQ-1), and
+the line that says a tile failed (orchestrated trace, T045; spec FR-052).
 
 One fixed sentence per cause, with the configured limit put in where there is one. The
 sentences are written here; nothing from a provider, an exception or a key ever enters one, so
-``reason_for`` takes no such argument. The kinds are the four the contract knows.
+``reason_for`` and ``tile_failed`` take no such argument. The kinds are the four the contract
+knows.
 """
 
 from dataclasses import dataclass
@@ -117,3 +119,36 @@ def reason_for(cause: Cause, limit: float | None = None, currency: str | None = 
         raise ValueError(f"{cause.value} takes no currency")
     n = _seconds(limit) if cause is Cause.TOTAL_TIME_LIMIT else _number(limit)
     return Reason(kind=kind, text=sentence.format(n=n))
+
+
+# --- a failed tile (orchestrated trace; spec FR-052) ------------------------------------------
+
+type TileFailure = Literal["out_of_steps", "unusable_output"]
+"""The two ways a conversation of a role or of a reviewer fails its tile."""
+
+TILE_FAILURES: Final[dict[TileFailure, str]] = {
+    "out_of_steps": "{who} used up its {steps} before its work was done.",
+    "unusable_output": "{who} gave output that could not be used.",
+}
+_TILE_GOES_ON: Final = "{where} is recorded as failed; the trace goes on with what is placed."
+
+
+def tile_failed(cause: TileFailure, who: str, *, tile: int | None, steps: int | None = None) -> str:
+    """The feed's line for a tile that failed: who failed it and how, and which tile.
+
+    ``who`` is the actor as the user is told of it (``tracer.team.actor.by_text``). ``tile``
+    is the tile's number, or none when the map is one tile and is named as the map.
+    ``steps`` is the conversation's step limit: ``out_of_steps`` requires it and
+    ``unusable_output`` refuses it.
+    """
+    sentence = TILE_FAILURES[cause]
+    if cause == "out_of_steps":
+        if steps is None:
+            raise ValueError("out_of_steps needs the steps the conversation was allowed")
+        what = sentence.format(who=who, steps=f"{steps} step" if steps == 1 else f"{steps} steps")
+    else:
+        if steps is not None:
+            raise ValueError("unusable_output takes no steps")
+        what = sentence.format(who=who)
+    where = "The map" if tile is None else f"Tile {tile}"
+    return f"{what} {_TILE_GOES_ON.format(where=where)}"

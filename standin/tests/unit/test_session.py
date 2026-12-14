@@ -424,3 +424,48 @@ def test_only_a_completed_trace_is_complete(ending: str, complete: bool) -> None
     trace.end(ending)  # pyright: ignore[reportArgumentType]
 
     assert trace.complete is complete
+
+
+# Items that leave the map (contract 1.1.0, CR-012)
+
+
+def test_a_running_trace_counts_down_what_leaves_the_map() -> None:
+    trace = Trace("t", MODEL)
+    trace.open_stream()
+    trace.place("wall")
+    trace.place("wall")
+    trace.place("light")
+
+    trace.remove("wall")
+    trace.remove("light")
+
+    assert (trace.walls, trace.portals, trace.lights) == (1, 0, 0)
+    assert trace.placed_anything
+
+
+def test_a_trace_whose_every_item_left_has_nothing_placed() -> None:
+    trace = Trace("t", MODEL)
+    trace.open_stream()
+    trace.place("portal")
+
+    trace.remove("portal")
+
+    assert not trace.placed_anything
+
+
+def test_only_a_running_trace_removes() -> None:
+    trace = Trace("t", MODEL)
+
+    with pytest.raises(TraceNotRunning):
+        trace.remove("wall")
+
+
+def test_nothing_is_removed_from_an_empty_count() -> None:
+    trace = Trace("t", MODEL)
+    trace.open_stream()
+    trace.place("wall")
+
+    with pytest.raises(ValueError, match="no portal"):
+        trace.remove("portal")
+
+    assert (trace.walls, trace.portals, trace.lights) == (1, 0, 0)

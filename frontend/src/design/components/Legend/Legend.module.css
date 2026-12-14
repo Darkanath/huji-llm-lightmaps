@@ -77,6 +77,21 @@
   stroke-dasharray: var(--stroke-portal-dash) var(--stroke-portal-gap);
 }
 
+/*
+ * An item that can still change: the same shape and colour, told apart by its line or its
+ * fill and never by a colour. A wall is a broken line; a portal is a row of dots between its
+ * bars (a dash of no length with a round end is a dot); a light source is a hollow diamond.
+ */
+.wallProvisional {
+  stroke-dasharray: var(--stroke-provisional-dash) var(--stroke-provisional-gap);
+  stroke-linecap: butt;
+}
+
+.portalDots {
+  stroke-dasharray: 0 var(--stroke-provisional-dot-gap);
+  stroke-linecap: round;
+}
+
 /* A light source: a filled diamond with a dark edge, and nothing around it. */
 .lightCasing {
   fill: var(--color-map-casing);
@@ -89,4 +104,20 @@
 .light {
   fill: var(--color-light);
   stroke: none;
+}
+
+.lightCasingHollow {
+  fill: none;
+  stroke: var(--color-map-casing);
+  stroke-width: calc(var(--stroke-light-hollow) + 2 * var(--stroke-casing));
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+
+.lightHollow {
+  fill: none;
+  stroke: var(--color-light);
+  stroke-width: var(--stroke-light-hollow);
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
 }

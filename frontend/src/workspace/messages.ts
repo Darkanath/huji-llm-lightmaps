@@ -12,6 +12,7 @@
 import type { ConfirmedGrid, Limit, Problem, Settings } from "../contract/generated/api";
 import type { RefusedGrid } from "../grid/grid";
 import type {
+  ChangeEntry,
   EndedStatus,
   FeedEntry,
   ItemIgnoredEntry,
@@ -95,6 +96,8 @@ const builders = {
   model_unknown: () => "The chosen model is no longer offered. Choose another model.",
   provider_key_missing: () =>
     "The provider of the chosen model has no key configured. Choose a model of another provider.",
+  screen_too_old: () =>
+    "This page is older than the service it works with and cannot show its traces. Reload the page.",
 
   // The stream.
   stream_already_opened: () =>
@@ -383,7 +386,7 @@ export function traceIdleMessage(): string {
   return "No trace yet. Confirm the grid, choose a model and start the trace: its progress appears here.";
 }
 
-/** What step 5, Tracing, says while no trace has begun: what it will hold. */
+/** What step 4, Tracing, says while no trace has begun: what it will hold. */
 export function tracingIdleMessage(): string {
   return "What the model writes, line by line, appears here once a trace starts.";
 }
@@ -461,7 +464,28 @@ export function feedLabel(kind: FeedEntry["kind"]): string {
       return "Tool";
     case "item_ignored":
       return "Ignored";
+    case "change":
+      return "Changed";
   }
+}
+
+/**
+ * A change of items already on the map, in one line (orchestrated trace, FR-034): who, what
+ * happened, to how many items, and why. Who and why are the backend's words, shown as
+ * received; the screen has no name of its own for whoever made the change.
+ */
+export function changeMessage(change: Pick<ChangeEntry, "what" | "by" | "reason" | "count">): string {
+  const items = `${formatNumber(change.count)} ${change.count === 1 ? "item" : "items"}`;
+  const happened = {
+    changed: `changed ${items}`,
+    removed: `removed ${items}`,
+    opened: "opened a wall for a portal",
+  }[change.what];
+  const by = change.by.trim();
+  const said =
+    by === "" ? `${happened.charAt(0).toUpperCase()}${happened.slice(1)}.` : `${by} ${happened}.`;
+  const reason = change.reason.trim();
+  return reason === "" ? said : `${said} ${reason}`;
 }
 
 /** A tool call in one line: the tool, what it was asked, and what came of it. */
@@ -514,6 +538,21 @@ export function providerWithoutKeyReason(): string {
 /** The label of the checkbox that shows or hides tool calls in the feed (FR-038). */
 export function showToolCallsLabel(): string {
   return "Show tool calls in the thinking feed";
+}
+
+/** The label of the switch at the top of the Model step (orchestrated trace, FR-004). */
+export function segmentMapLabel(): string {
+  return "Segment the map";
+}
+
+/** The one line beneath the switch that says what it does. */
+export function segmentMapHelp(): string {
+  return "Cuts the map into overlapping tiles and traces them one at a time. Slower and costlier; for large or detailed maps.";
+}
+
+/** Why the switch is unavailable while a trace runs. */
+export function segmentMapLockedReason(): string {
+  return "It cannot be changed while a trace is running.";
 }
 
 /** The kind of `traceNotStartedProblem`. Not a kind of the contract: the screen's own. */

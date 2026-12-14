@@ -1,9 +1,14 @@
 """The event queue (T012): seq, validation, the endings, the reader, committed items."""
 
 import asyncio
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, cast
 
 import pytest
-from pydantic import ValidationError
+from jsonschema import Draft202012Validator
+from pydantic import BaseModel, ValidationError
 
 from tests.replay.clock import HandClock
 from tracer.contract.models import (
@@ -12,6 +17,9 @@ from tracer.contract.models import (
     Completed,
     Counts,
     Failed,
+    ItemsAccepted,
+    ItemsChanged,
+    ItemsRemoved,
     LightPlaced,
     ModelRef,
     Money,
@@ -19,10 +27,11 @@ from tracer.contract.models import (
     PortalPlaced,
     Reasoning,
     ToolCall,
+    WallOpened,
     WallPlaced,
 )
 from tracer.trace.committed import CommittedItems, Item, LightSource, Portal, Wall
-from tracer.trace.events import END, QUIET, EventQueue, QueueClosedError
+from tracer.trace.events import END, QUIET, EventQueue, ItemKind, ItemState, QueueClosedError
 
 COUNTS = Counts(walls=1, portals=2, lights=3)
 COST = Money(amount=0.5, currency="USD")
@@ -266,3 +275,233 @@ async def test_a_waiting_reader_is_told_the_stream_is_over_when_the_ending_is_em
     ending(queue, "cancelled")
     assert isinstance(await task, Cancelled)
     assert await queue.next_event(15.0, clock) is END
+
+
+# --- contract 1.1.0: items that change (orchestrated trace, T028) -----------------------------
+
+SCHEMA = Draft202012Validator(
+    json.loads(
+        (
+            Path(__file__).resolve().parents[3]
+            / "contracts/workspace/v1/schemas/events.schema.json"
+        ).read_text(encoding="utf-8")
+    )
+)
+
+
+def as_sent(event: object) -> dict[str, Any]:
+    """The event as the stream writes it, checked against the contract's schema of 1.1.0."""
+    assert isinstance(event, BaseModel)
+    document: dict[str, Any] = json.loads(event.model_dump_json(exclude_none=True))
+    cast(Any, SCHEMA).validate(document)
+    return document
+
+
+def test_a_placed_event_of_the_single_agent_carries_no_state() -> None:
+    queue = EventQueue("t")
+
+    sent = [
+        as_sent(queue.emit_wall_placed("w", (0.0, 0.0), (1.0, 0.0))),
+        as_sent(queue.emit_portal_placed("p", (0.0, 0.0), (1.0, 0.0))),
+        as_sent(queue.emit_light_placed("l", (0.5, 0.5))),
+    ]
+
+    assert all("state" not in event for event in sent)
+
+
+@pytest.mark.parametrize("state", ["provisional", "accepted"])
+def test_an_item_of_each_kind_is_placed_with_its_state(state: ItemState) -> None:
+    queue = EventQueue("t")
+
+    wall = as_sent(queue.emit_placed("wall", "w", ((0.5, 0.25), (1.0, 0.0)), state))
+    portal = as_sent(queue.emit_placed("portal", "p", ((2.0, 2.0), (3.0, 2.0)), state))
+    light = as_sent(queue.emit_placed("light", "l", ((0.5, 0.5),), state))
+
+    assert wall == {
+        "type": "wall_placed",
+        "trace_id": "t",
+        "seq": 1,
+        "id": "w",
+        "a": {"x": 0.5, "y": 0.25},
+        "b": {"x": 1.0, "y": 0.0},
+        "state": state,
+    }
+    assert (portal["type"], portal["seq"], portal["state"]) == ("portal_placed", 2, state)
+    assert light == {
+        "type": "light_placed",
+        "trace_id": "t",
+        "seq": 3,
+        "id": "l",
+        "position": {"x": 0.5, "y": 0.5},
+        "state": state,
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "points"),
+    [
+        ("wall", ((0.0, 0.0),)),
+        ("portal", ((0.0, 0.0), (1.0, 0.0), (2.0, 0.0))),
+        ("light", ((0.0, 0.0), (1.0, 0.0))),
+        ("light", ()),
+    ],
+)
+def test_an_item_with_the_wrong_number_of_points_is_refused_and_nothing_is_emitted(
+    kind: ItemKind, points: tuple[tuple[float, float], ...]
+) -> None:
+    queue = EventQueue("t")
+
+    with pytest.raises(ValueError, match="point"):
+        queue.emit_placed(kind, "x", points, "provisional")
+
+    assert queue.events == () and queue.last_seq == 0
+
+
+def test_items_changed_is_one_event_for_the_whole_batch_with_who_and_why() -> None:
+    queue = EventQueue("t")
+
+    event = queue.emit_items_changed(
+        [("w", ((0.0, 0.0), (2.5, 0.0))), ("l", ((1.0, 1.5),))], "Reviewer, tile 2", "Too long."
+    )
+
+    assert isinstance(event, ItemsChanged)
+    assert as_sent(event) == {
+        "type": "items_changed",
+        "trace_id": "t",
+        "seq": 1,
+        "items": [
+            {"id": "w", "a": {"x": 0.0, "y": 0.0}, "b": {"x": 2.5, "y": 0.0}},
+            {"id": "l", "position": {"x": 1.0, "y": 1.5}},
+        ],
+        "by": "Reviewer, tile 2",
+        "reason": "Too long.",
+    }
+    assert len(queue.events) == 1
+
+
+def test_items_removed_is_one_event_for_the_whole_batch_with_who_and_why() -> None:
+    queue = EventQueue("t")
+
+    event = queue.emit_items_removed(["w1", "l2"], "Walls", "A table, not a wall.")
+
+    assert isinstance(event, ItemsRemoved)
+    assert as_sent(event) == {
+        "type": "items_removed",
+        "trace_id": "t",
+        "seq": 1,
+        "ids": ["w1", "l2"],
+        "by": "Walls",
+        "reason": "A table, not a wall.",
+    }
+
+
+def test_wall_opened_is_one_event_with_the_pieces_the_portal_and_their_states() -> None:
+    queue = EventQueue("t")
+
+    event = queue.emit_wall_opened(
+        "w",
+        [("w.1", (0.0, 0.0), (1.0, 0.0), "accepted"), ("w.2", (2.0, 0.0), (4.0, 0.0), "accepted")],
+        ("door", (1.0, 0.0), (2.0, 0.0), "provisional"),
+        "Portals",
+        "A door.",
+    )
+
+    assert isinstance(event, WallOpened)
+    assert as_sent(event) == {
+        "type": "wall_opened",
+        "trace_id": "t",
+        "seq": 1,
+        "wall_id": "w",
+        "pieces": [
+            {
+                "id": "w.1",
+                "a": {"x": 0.0, "y": 0.0},
+                "b": {"x": 1.0, "y": 0.0},
+                "state": "accepted",
+            },
+            {
+                "id": "w.2",
+                "a": {"x": 2.0, "y": 0.0},
+                "b": {"x": 4.0, "y": 0.0},
+                "state": "accepted",
+            },
+        ],
+        "portal": {
+            "id": "door",
+            "a": {"x": 1.0, "y": 0.0},
+            "b": {"x": 2.0, "y": 0.0},
+            "state": "provisional",
+        },
+        "by": "Portals",
+        "reason": "A door.",
+    }
+
+
+def test_a_wall_opened_over_its_whole_length_has_no_piece() -> None:
+    queue = EventQueue("t")
+
+    event = queue.emit_wall_opened(
+        "w", [], ("door", (0.0, 0.0), (2.0, 0.0), "provisional"), "Portals", "All of it."
+    )
+
+    assert as_sent(event)["pieces"] == []
+
+
+def test_items_accepted_names_the_items_and_nobody() -> None:
+    queue = EventQueue("t")
+
+    event = queue.emit_items_accepted(["a", "b"])
+
+    assert isinstance(event, ItemsAccepted)
+    assert as_sent(event) == {
+        "type": "items_accepted",
+        "trace_id": "t",
+        "seq": 1,
+        "ids": ["a", "b"],
+    }
+
+
+def _too_many_pieces(queue: EventQueue) -> object:
+    piece = ("p", (0.0, 0.0), (1.0, 0.0), "accepted")
+    door = ("d", (1.0, 0.0), (2.0, 0.0), "provisional")
+    return queue.emit_wall_opened("w", [piece, piece, piece], door, "By", "Why.")
+
+
+def _nothing_changed(queue: EventQueue) -> object:
+    return queue.emit_items_changed([], "By", "Why.")
+
+
+def _nothing_removed(queue: EventQueue) -> object:
+    return queue.emit_items_removed([], "By", "Why.")
+
+
+def _nothing_accepted(queue: EventQueue) -> object:
+    return queue.emit_items_accepted([])
+
+
+def _changed_to_nowhere(queue: EventQueue) -> object:
+    return queue.emit_items_changed([("x", ())], "By", "Why.")
+
+
+@pytest.mark.parametrize(
+    "emit",
+    [_nothing_changed, _nothing_removed, _nothing_accepted, _too_many_pieces, _changed_to_nowhere],
+)
+def test_an_event_the_contract_refuses_is_not_emitted(emit: Callable[[EventQueue], object]) -> None:
+    queue = EventQueue("t")
+
+    with pytest.raises((ValidationError, ValueError)):
+        emit(queue)
+
+    assert queue.events == () and queue.last_seq == 0
+
+
+def test_none_of_the_four_events_ends_a_trace() -> None:
+    queue = EventQueue("t")
+    queue.emit_items_changed([("l", ((1.0, 1.0),))], "By", "Why.")
+    queue.emit_items_removed(["l"], "By", "Why.")
+    queue.emit_wall_opened("w", [], ("d", (0.0, 0.0), (1.0, 0.0), "provisional"), "By", "Why.")
+    queue.emit_items_accepted(["d"])
+
+    assert not queue.closed
+    assert [event.seq for event in queue.events] == [1, 2, 3, 4]

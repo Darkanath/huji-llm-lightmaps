@@ -36,8 +36,9 @@ describe("round trip", () => {
       lastModelId: null,
       showToolCalls: null,
       theme: null,
+      segmentMap: null,
     });
-    expect(NO_PREFERENCES).toEqual({ lastModelId: null, showToolCalls: null, theme: null });
+    expect(NO_PREFERENCES).toEqual({ lastModelId: null, showToolCalls: null, theme: null, segmentMap: null });
   });
 
   it("reads back the three fields it wrote", () => {
@@ -47,6 +48,7 @@ describe("round trip", () => {
       lastModelId: "model-a",
       showToolCalls: false,
       theme: "light",
+      segmentMap: null,
     });
   });
 
@@ -60,6 +62,7 @@ describe("round trip", () => {
       lastModelId: "model-a",
       showToolCalls: true,
       theme: "dark",
+      segmentMap: null,
     });
   });
 
@@ -71,6 +74,7 @@ describe("round trip", () => {
       lastModelId: "model-a",
       showToolCalls: true,
       theme: "light",
+      segmentMap: null,
     });
   });
 
@@ -82,13 +86,14 @@ describe("round trip", () => {
       lastModelId: null,
       showToolCalls: null,
       theme: "dark",
+      segmentMap: null,
     });
   });
 
   it("uses the browser's storage when none is given", () => {
     writePreferences({ theme: "light", showToolCalls: true });
     expect(window.localStorage.getItem(PREFERENCES_KEY)).not.toBeNull();
-    expect(readPreferences()).toEqual({ lastModelId: null, showToolCalls: true, theme: "light" });
+    expect(readPreferences()).toEqual({ lastModelId: null, showToolCalls: true, theme: "light", segmentMap: null });
   });
 });
 
@@ -101,13 +106,13 @@ describe("storage missing", () => {
   it("gives none when the browser refuses to hand over its storage", () => {
     vi.spyOn(window, "localStorage", "get").mockImplementation(refused);
     expect(readPreferences()).toEqual(NO_PREFERENCES);
-    expect(() => writePreferences({ theme: "dark" })).not.toThrow();
+    expect(() => writePreferences({ theme: "dark", segmentMap: null })).not.toThrow();
   });
 
   it("gives none when the browser has no storage at all", () => {
     vi.spyOn(window, "localStorage", "get").mockReturnValue(undefined as unknown as Storage);
     expect(readPreferences()).toEqual(NO_PREFERENCES);
-    expect(() => writePreferences({ theme: "dark" })).not.toThrow();
+    expect(() => writePreferences({ theme: "dark", segmentMap: null })).not.toThrow();
   });
 });
 
@@ -127,7 +132,7 @@ describe("storage failing", () => {
       },
     };
     expect(() => writePreferences({ theme: "light" }, full)).not.toThrow();
-    expect(readPreferences(full)).toEqual({ lastModelId: null, showToolCalls: null, theme: "dark" });
+    expect(readPreferences(full)).toEqual({ lastModelId: null, showToolCalls: null, theme: "dark", segmentMap: null });
   });
 
   it("still writes when reading throws", () => {
@@ -139,6 +144,7 @@ describe("storage failing", () => {
       lastModelId: null,
       showToolCalls: null,
       theme: "light",
+      segmentMap: null,
     });
   });
 });
@@ -162,6 +168,7 @@ describe("unreadable content", () => {
       lastModelId: null,
       showToolCalls: true,
       theme: null,
+      segmentMap: null,
     });
   });
 });
@@ -180,6 +187,7 @@ describe("a wrong type for one field", () => {
       lastModelId: null,
       showToolCalls: true,
       theme: "dark",
+      segmentMap: null,
     });
   });
 
@@ -191,6 +199,7 @@ describe("a wrong type for one field", () => {
       lastModelId: "model-a",
       showToolCalls: null,
       theme: "dark",
+      segmentMap: null,
     });
   });
 
@@ -203,17 +212,67 @@ describe("a wrong type for one field", () => {
       lastModelId: "model-a",
       showToolCalls: true,
       theme: null,
+      segmentMap: null,
     });
   });
 
   it("ignores fields it does not know and does not write them back", () => {
     const storage = memoryStorage(JSON.stringify({ theme: "dark", mapName: "cellar" }));
-    expect(readPreferences(storage)).toEqual({ lastModelId: null, showToolCalls: null, theme: "dark" });
+    expect(readPreferences(storage)).toEqual({ lastModelId: null, showToolCalls: null, theme: "dark", segmentMap: null });
     writePreferences({ showToolCalls: false }, storage);
     expect(JSON.parse(storage.held.get(PREFERENCES_KEY) ?? "")).toEqual({
       lastModelId: null,
       showToolCalls: false,
       theme: "dark",
+      segmentMap: null,
     });
+  });
+});
+
+describe("the segmentMap preference (orchestrated trace, T039)", () => {
+  it("is none when it was never stored, which the screen reads as off", () => {
+    expect(readPreferences(memoryStorage()).segmentMap).toBeNull();
+    expect(readPreferences(memoryStorage(JSON.stringify({ theme: "dark" }))).segmentMap).toBeNull();
+    expect(NO_PREFERENCES.segmentMap).toBeNull();
+  });
+
+  it.each([true, false])("reads back %s as it was written, with the others kept", (value) => {
+    const storage = memoryStorage();
+    writePreferences({ lastModelId: "model-a", theme: "light" }, storage);
+    writePreferences({ segmentMap: value }, storage);
+    expect(readPreferences(storage)).toEqual({
+      lastModelId: "model-a",
+      showToolCalls: null,
+      theme: "light",
+      segmentMap: value,
+    });
+  });
+
+  it.each([
+    ["a text", "true"],
+    ["a number", 1],
+    ["a list", [true]],
+    ["an object", { on: true }],
+    ["null", null],
+  ])("gives none when it holds %s, and keeps the others", (_name, value) => {
+    const storage = memoryStorage(JSON.stringify({ theme: "dark", segmentMap: value }));
+    expect(readPreferences(storage)).toEqual({
+      lastModelId: null,
+      showToolCalls: null,
+      theme: "dark",
+      segmentMap: null,
+    });
+  });
+
+  it("is forgotten when written as none", () => {
+    const storage = memoryStorage();
+    writePreferences({ segmentMap: true }, storage);
+    writePreferences({ segmentMap: null }, storage);
+    expect(readPreferences(storage).segmentMap).toBeNull();
+  });
+
+  it("is none when the storage is missing or what it holds cannot be read", () => {
+    expect(readPreferences(null).segmentMap).toBeNull();
+    expect(readPreferences(memoryStorage("{not json")).segmentMap).toBeNull();
   });
 });

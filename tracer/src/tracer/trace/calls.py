@@ -10,10 +10,11 @@ Nothing here holds a key, image data, a provider's words or the model's own valu
 identifiers of committed items.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import Literal
+from typing import Final, Literal
 
+from tracer.team.actor import Actor
 from tracer.trace.cost import Usage
 from tracer.trace.reasons import Cause
 
@@ -57,6 +58,11 @@ def failed(cause: Cause) -> Ending:
     return Ending("failed", cause)
 
 
+NO_PHASE: Final = 0
+"""The ``phase`` of a model call made by a conversation that has no phases. Positions count
+from 1, so no phase has it."""
+
+
 @dataclass(frozen=True, slots=True)
 class ModelCall:
     """One call to the model."""
@@ -64,7 +70,7 @@ class ModelCall:
     step: int
     """From 1."""
     phase: int
-    """The phase's position, from 1."""
+    """The phase's position, from 1; ``NO_PHASE`` for a call made outside any phase."""
     attempt: int
     """From 1; above 1 for a retry of the same step."""
     started: float
@@ -74,6 +80,11 @@ class ModelCall:
     """All zero for a call that gave no answer."""
     cost: Decimal
     """What this call cost, exact."""
+    actor: Actor | None = None
+    """Who made the call, for a trace of the team; none for the single agent."""
+    unusable_because: str | None = None
+    """Why the answer was not acted on, in the backend's own words, when it was unusable and
+    the reason was given."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +101,11 @@ class ToolboxAction:
     duration_seconds: float
     error_code: str | None = None
     """The tool's own error code when it failed with one."""
+    actor: Actor | None = None
+    """Who asked for it, for a trace of the team; none for the single agent."""
+    handed_over: bool = False
+    """The backend made the call itself, to prepare what a conversation of the team is handed
+    at its start: no model asked for it and it has no line in the feed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,18 +156,10 @@ class Calls:
         }
         return [lists[kind][place] for kind, place in self._order]
 
-    def last_answer_was_unusable(self) -> None:
-        """The last model call answered, and its answer failed the check of its shape."""
+    def last_answer_was_unusable(self, because: str | None = None) -> None:
+        """The last model call answered, and its answer failed the check of its shape.
+        ``because`` says why, for the record."""
         last = self.model[-1]
         if last.outcome != "answered":
             raise ValueError(f"the last model call was {last.outcome}, not answered")
-        self.model[-1] = ModelCall(
-            step=last.step,
-            phase=last.phase,
-            attempt=last.attempt,
-            started=last.started,
-            duration_seconds=last.duration_seconds,
-            outcome="unusable",
-            usage=last.usage,
-            cost=last.cost,
-        )
+        self.model[-1] = replace(last, outcome="unusable", unusable_because=because)

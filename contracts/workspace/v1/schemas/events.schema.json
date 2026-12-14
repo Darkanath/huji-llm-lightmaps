@@ -24,6 +24,18 @@
       "$ref": "#/$defs/LightPlaced"
     },
     {
+      "$ref": "#/$defs/ItemsChanged"
+    },
+    {
+      "$ref": "#/$defs/ItemsRemoved"
+    },
+    {
+      "$ref": "#/$defs/WallOpened"
+    },
+    {
+      "$ref": "#/$defs/ItemsAccepted"
+    },
+    {
       "$ref": "#/$defs/Completed"
     },
     {
@@ -252,6 +264,13 @@
         },
         "b": {
           "$ref": "#/$defs/Point"
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "accepted"
+          ],
+          "description": "When absent: accepted (CR-011)."
         }
       }
     },
@@ -285,6 +304,13 @@
         },
         "b": {
           "$ref": "#/$defs/Point"
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "accepted"
+          ],
+          "description": "When absent: accepted (CR-011)."
         }
       }
     },
@@ -315,6 +341,13 @@
         },
         "position": {
           "$ref": "#/$defs/Point"
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "accepted"
+          ],
+          "description": "When absent: accepted (CR-011)."
         }
       }
     },
@@ -490,6 +523,238 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "PlacedPiece": {
+      "title": "PlacedPiece",
+      "description": "A wall or portal that arrives with wall_opened.",
+      "type": "object",
+      "required": [
+        "id",
+        "a",
+        "b",
+        "state"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "a": {
+          "$ref": "#/$defs/Point"
+        },
+        "b": {
+          "$ref": "#/$defs/Point"
+        },
+        "state": {
+          "enum": [
+            "provisional",
+            "accepted"
+          ],
+          "description": "When absent: accepted (CR-011)."
+        }
+      }
+    },
+    "ChangedSegment": {
+      "title": "ChangedSegment",
+      "description": "A wall or portal at a new position.",
+      "type": "object",
+      "required": [
+        "id",
+        "a",
+        "b"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "a": {
+          "$ref": "#/$defs/Point"
+        },
+        "b": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "ChangedLight": {
+      "title": "ChangedLight",
+      "description": "A light source at a new position.",
+      "type": "object",
+      "required": [
+        "id",
+        "position"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Point"
+        }
+      }
+    },
+    "ItemsChanged": {
+      "title": "ItemsChanged",
+      "description": "Each named item is redrawn at the given position. Kind, identifier and state are unchanged. Does not end the trace.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "items",
+        "by",
+        "reason"
+      ],
+      "properties": {
+        "type": {
+          "const": "items_changed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ChangedSegment"
+              },
+              {
+                "$ref": "#/$defs/ChangedLight"
+              }
+            ]
+          }
+        },
+        "by": {
+          "type": "string",
+          "description": "Text written by the backend and shown as received."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The deciding model's own short sentence, shortened by the backend."
+        }
+      }
+    },
+    "ItemsRemoved": {
+      "title": "ItemsRemoved",
+      "description": "Each named item leaves the map. Does not end the trace.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "ids",
+        "by",
+        "reason"
+      ],
+      "properties": {
+        "type": {
+          "const": "items_removed"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "by": {
+          "type": "string",
+          "description": "Text written by the backend and shown as received."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The deciding model's own short sentence, shortened by the backend."
+        }
+      }
+    },
+    "WallOpened": {
+      "title": "WallOpened",
+      "description": "The wall leaves the map; the pieces arrive as walls and the portal as a portal, all in the same step. Does not end the trace.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "wall_id",
+        "pieces",
+        "portal",
+        "by",
+        "reason"
+      ],
+      "properties": {
+        "type": {
+          "const": "wall_opened"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "wall_id": {
+          "type": "string"
+        },
+        "pieces": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/PlacedPiece"
+          }
+        },
+        "portal": {
+          "$ref": "#/$defs/PlacedPiece"
+        },
+        "by": {
+          "type": "string",
+          "description": "Text written by the backend and shown as received."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The deciding model's own short sentence, shortened by the backend."
+        }
+      }
+    },
+    "ItemsAccepted": {
+      "title": "ItemsAccepted",
+      "description": "Each named item becomes accepted. Does not end the trace.",
+      "type": "object",
+      "required": [
+        "type",
+        "trace_id",
+        "seq",
+        "ids"
+      ],
+      "properties": {
+        "type": {
+          "const": "items_accepted"
+        },
+        "trace_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
         }
       }
     }

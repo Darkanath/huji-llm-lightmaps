@@ -52,7 +52,7 @@ const settings: Settings = {
   ],
 };
 
-const nothingRemembered: Preferences = { lastModelId: null, showToolCalls: null, theme: null };
+const nothingRemembered: Preferences = { lastModelId: null, showToolCalls: null, theme: null, segmentMap: null };
 
 const details: MapDetails = {
   map_id: "map-1",
@@ -214,6 +214,7 @@ const FIELDS = [
   "selectedModelId",
   "lastUsedModelId",
   "showToolCalls",
+  "segmentMap",
   "theme",
   "openStep",
   "tracingOpen",
@@ -252,6 +253,7 @@ describe("the workspace state", () => {
       selectedModelId: null,
       lastUsedModelId: null,
       showToolCalls: null,
+      segmentMap: false,
       theme: null,
       openStep: 1,
       tracingOpen: true,
@@ -371,7 +373,7 @@ describe("theme and tool-call display", () => {
       {
         type: "settings_loaded",
         settings,
-        preferences: { lastModelId: null, showToolCalls: false, theme: "light" },
+        preferences: { lastModelId: null, showToolCalls: false, theme: "light", segmentMap: null },
       },
       idleTrace,
     );
@@ -380,7 +382,7 @@ describe("theme and tool-call display", () => {
   });
 
   it("are the remembered ones from the start, before the settings are loaded", () => {
-    const state = initialWorkspace({ lastModelId: "m-1", showToolCalls: false, theme: "light" });
+    const state = initialWorkspace({ lastModelId: "m-1", showToolCalls: false, theme: "light", segmentMap: null });
     expect(state.theme).toBe("light");
     expect(state.showToolCalls).toBe(false);
     // The model waits for the settings: only they say whether it is still offered.
@@ -452,7 +454,7 @@ describe("the selected model (FR-037)", () => {
     });
 
     it("is not known before the settings are: what is remembered may no longer be offered", () => {
-      expect(initialWorkspace({ lastModelId: "m-2", showToolCalls: null, theme: null }).lastUsedModelId).toBeNull();
+      expect(initialWorkspace({ lastModelId: "m-2", showToolCalls: null, theme: null, segmentMap: null }).lastUsedModelId).toBeNull();
     });
 
     it("stays on that model when the user selects another", () => {
@@ -583,7 +585,7 @@ describe("the map", () => {
         { type: "download_started" },
         { type: "download_succeeded" },
         { type: "view_changed", zoomPercent: 200, centre: { x: 10, y: 20 } },
-        { type: "step_opened", step: 4 },
+        { type: "step_opened", step: 5 },
         { type: "drawer_closed" },
       ],
       traceIn("completed", 1),
@@ -613,14 +615,14 @@ describe("the map", () => {
 });
 
 describe("the steps", () => {
-  it("2 to 4 are unavailable until a map is loaded (FR-004)", () => {
-    for (const step of [2, 3, 4] as const) {
+  it("2, 3 and 5 are unavailable until a map is loaded (FR-004)", () => {
+    for (const step of [2, 3, 5] as const) {
       expect(reduceWorkspace(ready, { type: "step_opened", step }, idleTrace)).toBe(ready);
     }
   });
 
   it("can each be opened at will once a map is loaded, one at a time (FR-002, FR-004)", () => {
-    for (const step of [1, 2, 3, 4] as const) {
+    for (const step of [1, 2, 3, 5] as const) {
       const state = reduceWorkspace(withMap, { type: "step_opened", step }, idleTrace);
       expect(state.openStep).toBe(step);
       expect(changed(withMap, state)).toEqual(step === withMap.openStep ? [] : ["openStep"]);
@@ -952,6 +954,20 @@ describe("the drawer (FR-095, FR-096)", () => {
     expect(state.drawerOpen).toBe(false);
   });
 
+  it("a trace that starts opens no step: the Model step stays open, and Tracing, step 4, as it was", () => {
+    const before = run(prepared, [{ type: "step_opened", step: 3 }]);
+    const state = reduceWorkspace(before, { type: "trace_started" }, idleTrace);
+    expect(state.openStep).toBe(3);
+    expect(state.tracingOpen).toBe(before.tracingOpen);
+  });
+
+  it("a trace that completes opens Export, step 5, and leaves Tracing, step 4, as it was", () => {
+    const running = run(prepared, [{ type: "step_opened", step: 3 }, { type: "trace_started" }]);
+    const state = reduceWorkspace(running, { type: "trace_ended", status: "completed" }, traceIn("completed", 1));
+    expect(state.openStep).toBe(5);
+    expect(state.tracingOpen).toBe(running.tracingOpen);
+  });
+
   it("opens by itself, with the Export step, when a trace completes (FR-046)", () => {
     const running = run(prepared, [{ type: "step_opened", step: 3 }, { type: "trace_started" }]);
     const state = reduceWorkspace(
@@ -959,7 +975,7 @@ describe("the drawer (FR-095, FR-096)", () => {
       { type: "trace_ended", status: "completed" },
       traceIn("completed", 1),
     );
-    expect(state.openStep).toBe(4);
+    expect(state.openStep).toBe(5);
     expect(state.drawerOpen).toBe(true);
   });
 
@@ -1448,5 +1464,35 @@ describe("the start of a trace, as the Model step shows it (FR-065, FR-066)", ()
     const started = run(starting, [{ type: "trace_started" }]);
     const state = reduceWorkspace(started, { type: "trace_start_refused", problem: refusal }, traceIn("running", 0));
     expect(state.traceStart).toEqual({ status: "refused", problem: refusal });
+  });
+});
+
+describe("the switch Segment the map (orchestrated trace, T040)", () => {
+  it("is off when nothing is remembered, and the remembered choice otherwise", () => {
+    expect(initialWorkspace().segmentMap).toBe(false);
+    expect(initialWorkspace({ ...nothingRemembered, segmentMap: true }).segmentMap).toBe(true);
+    expect(initialWorkspace({ ...nothingRemembered, segmentMap: false }).segmentMap).toBe(false);
+  });
+
+  it("changes with the switch, and is the same state when set to what it is", () => {
+    const off = reduceWorkspace(
+      initialWorkspace(),
+      { type: "settings_loaded", settings, preferences: nothingRemembered },
+      idleTrace,
+    );
+    const on = reduceWorkspace(off, { type: "segment_map_changed", segment: true }, idleTrace);
+    expect(on.segmentMap).toBe(true);
+    expect(reduceWorkspace(on, { type: "segment_map_changed", segment: true }, idleTrace)).toBe(on);
+    expect(reduceWorkspace(on, { type: "segment_map_changed", segment: false }, idleTrace).segmentMap).toBe(false);
+  });
+
+  it("is kept when the settings arrive, whatever they offer", () => {
+    const on = initialWorkspace({ ...nothingRemembered, segmentMap: true });
+    const loaded = reduceWorkspace(
+      on,
+      { type: "settings_loaded", settings: { ...settings, offers_segmentation: false }, preferences: nothingRemembered },
+      idleTrace,
+    );
+    expect(loaded.segmentMap).toBe(true);
   });
 });

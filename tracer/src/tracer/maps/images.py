@@ -29,6 +29,7 @@ numbered from 0, and the line at ``columns`` (or ``rows``) is numbered when it i
 """
 
 import io
+import math
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -326,3 +327,95 @@ def numbered_view(
             " so positions should be read from closer views."
         )
     return NumberedView(image=picture, text=text, orientation_only=orientation_only, step=step)
+
+
+@dataclass(frozen=True, slots=True)
+class CellRange:
+    """The part of the map a picture shows, in cells of the whole map: from ``x``, ``y`` at
+    its top-left corner, ``columns`` cells across and ``rows`` down. Any of them may be a
+    fraction: a picture need not start or end on a line."""
+
+    x: float
+    y: float
+    columns: float
+    rows: float
+
+
+def numbered_picture(
+    picture: Image.Image, shown: CellRange, *, grid: bool, max_px: int
+) -> Image.Image:
+    """``picture`` with the whole map's cell numbers in a margin along its four edges
+    (orchestrated trace, research R8): what every picture a model of the team is given
+    looks like, whatever part of the map it shows.
+
+    A line between cells is numbered as in the whole map, so a tile that starts at column 9
+    is numbered from 9; a line the picture does not show gets no number. With ``grid`` every
+    line between cells is drawn over the picture, as on the first view of the map; without
+    it the picture is left as it is and a tick in the margin marks each numbered line, so
+    that no line hides geometry drawn on it. The picture is reduced (never enlarged) so that
+    the result is at most ``max_px`` on each side. The argument is not changed.
+
+    ``ValueError`` when the range holds no cell or starts before the map's corner, or when
+    ``max_px`` leaves no room for the picture inside the margins.
+    """
+    if shown.columns <= 0 or shown.rows <= 0 or shown.x < 0 or shown.y < 0:
+        raise ValueError(f"not a range of cells of the map: {shown}")
+    margin = VIEW_MARGIN_PX
+    room = max_px - 2 * margin
+    if room < 1:
+        raise ValueError("max_px leaves no room for the picture inside the margins")
+    reduced = reduce_for_model(picture.convert("RGB"), room)
+    width, height = reduced.size
+    cell_w, cell_h = width / shown.columns, height / shown.rows
+    last_column, last_row = shown.x + shown.columns, shown.y + shown.rows
+    step, size, _ = _choose_step_and_size(
+        math.floor(last_column), math.floor(last_row), cell_w, cell_h, margin
+    )
+    across = [(i, round((i - shown.x) * cell_w)) for i in _lines(shown.x, last_column)]
+    down = [(i, round((i - shown.y) * cell_h)) for i in _lines(shown.y, last_row)]
+
+    drawn = reduced
+    if grid:
+        overlay = Image.new("RGBA", reduced.size, (0, 0, 0, 0))
+        lines = ImageDraw.Draw(overlay)
+        for places, length, extent, vertical in (
+            (across, height, width, True),
+            (down, width, height, False),
+        ):
+            for i, at in places:
+                numbered = i % step == 0
+                colour = VIEW_LINE_DARK if numbered else VIEW_LINE_LIGHT
+                thick = GRID_NUMBERED_LINE_WIDTH_PX if numbered and step > 1 else GRID_LINE_WIDTH_PX
+                _line(lines, colour, vertical, at, 0, length - 1, thick, 0, extent - 1)
+        drawn = Image.alpha_composite(reduced.convert("RGBA"), overlay).convert("RGB")
+
+    result = Image.new("RGB", (width + 2 * margin, height + 2 * margin), VIEW_BACKGROUND)
+    result.paste(drawn, (margin, margin))
+    draw = ImageDraw.Draw(result)
+    font = ImageFont.load_default(size)
+    gap = VIEW_LABEL_GAP_PX
+    tick = VIEW_LINE_DARK[:3]
+    for i, at in across:
+        if i % step:
+            continue
+        x = margin + at
+        for y, anchor in ((margin - gap, "md"), (margin + height + gap, "mt")):
+            draw.text((x, y), str(i), fill=VIEW_NUMBER_COLOUR, font=font, anchor=anchor)
+        if not grid:
+            draw.line((x, margin - gap, x, margin - 1), fill=tick)
+            draw.line((x, margin + height, x, margin + height + gap - 1), fill=tick)
+    for i, at in down:
+        if i % step:
+            continue
+        y = margin + at
+        for x, anchor in ((margin - gap, "rm"), (margin + width + gap, "lm")):
+            draw.text((x, y), str(i), fill=VIEW_NUMBER_COLOUR, font=font, anchor=anchor)
+        if not grid:
+            draw.line((margin - gap, y, margin - 1, y), fill=tick)
+            draw.line((margin + width, y, margin + width + gap - 1, y), fill=tick)
+    return result
+
+
+def _lines(first: float, last: float) -> range:
+    """The whole-numbered lines from ``first`` to ``last``, both included when on a line."""
+    return range(math.ceil(first), math.floor(last) + 1)

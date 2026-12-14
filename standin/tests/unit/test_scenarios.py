@@ -857,3 +857,362 @@ def test_the_sample_trace_keeps_its_shape_in_any_grid(name: str, columns: int, r
         for x, y in points:
             assert 0 <= x <= columns
             assert 0 <= y <= rows
+
+
+# Geometry that changes (contract 1.1.0; specs/004-orchestrated-trace/data-model.md, section 9)
+
+
+def changing() -> File:
+    """``valid`` with its three items provisional and one of each of the four new events."""
+    file = valid()
+    for index in (3, 5, 6):
+        events(file)[index]["event"]["state"] = "provisional"
+    ending = events(file).pop()
+    events(file).extend(
+        [
+            {
+                "at": 0.85,
+                "event": {
+                    "type": "items_changed",
+                    "items": [
+                        {"id": "w1", "a": position(0, 0), "b": position(1, 0)},
+                        {"id": "l1", "position": position(0.25, 0.5, 2)},
+                    ],
+                    "by": "Reviewer",
+                    "reason": "The wall runs along the line.",
+                },
+            },
+            {
+                "at": 0.9,
+                "event": {
+                    "type": "wall_opened",
+                    "wall_id": "w1",
+                    "pieces": [
+                        {
+                            "id": "w2",
+                            "a": position(0, 0),
+                            "b": position(0.25, 0),
+                            "state": "provisional",
+                        },
+                        {
+                            "id": "w3",
+                            "a": position(0.5, 0),
+                            "b": position(1, 0),
+                            "state": "provisional",
+                        },
+                    ],
+                    "portal": {
+                        "id": "p2",
+                        "a": position(0.25, 0),
+                        "b": position(0.5, 0),
+                        "state": "provisional",
+                    },
+                    "by": "Portals",
+                    "reason": "A door.",
+                },
+            },
+            {
+                "at": 0.95,
+                "event": {
+                    "type": "items_removed",
+                    "ids": ["p1"],
+                    "by": "Reviewer",
+                    "reason": "Not a door.",
+                },
+            },
+            {"at": 0.97, "event": {"type": "items_accepted", "ids": ["w2", "w3", "p2", "l1"]}},
+            ending,
+        ]
+    )
+    return file
+
+
+CHANGED, OPENED, REMOVED, ACCEPTED = 7, 8, 9, 10
+"""Where the four new events are in ``changing``."""
+
+
+def test_the_events_that_change_the_map_are_read(tmp_path: Path) -> None:
+    scenario = scenarios.load_folder(folder_of(tmp_path, sample=changing()), PROVIDERS)["sample"]
+    scripted = [timed.event for timed in scenario.events]
+    changed, opened, removed, accepted = scripted[CHANGED : ACCEPTED + 1]
+
+    assert isinstance(changed, scenarios.ScriptedItemsChanged)
+    segment, light = changed.items
+    assert (segment.id, segment.a, segment.b, segment.position) == (
+        "w1",
+        scenarios.Position(u=0, v=0, snap=1),
+        scenarios.Position(u=1, v=0, snap=1),
+        None,
+    )
+    assert (light.id, light.a, light.b, light.position) == (
+        "l1",
+        None,
+        None,
+        scenarios.Position(u=0.25, v=0.5, snap=2),
+    )
+    assert (changed.by, changed.reason) == ("Reviewer", "The wall runs along the line.")
+    assert isinstance(opened, scenarios.ScriptedWallOpened)
+    assert opened.wall_id == "w1"
+    assert [(piece.id, piece.state) for piece in opened.pieces] == [
+        ("w2", "provisional"),
+        ("w3", "provisional"),
+    ]
+    assert (opened.portal.id, opened.portal.a.u, opened.portal.state) == ("p2", 0.25, "provisional")
+    assert (opened.by, opened.reason) == ("Portals", "A door.")
+    assert isinstance(removed, scenarios.ScriptedItemsRemoved)
+    assert (removed.ids, removed.by, removed.reason) == (("p1",), "Reviewer", "Not a door.")
+    assert isinstance(accepted, scenarios.ScriptedItemsAccepted)
+    assert accepted.ids == ("w2", "w3", "p2", "l1")
+
+
+def test_a_placed_item_may_state_its_state_and_has_none_when_the_file_gives_none(
+    tmp_path: Path,
+) -> None:
+    file = changing()
+    del events(file)[5]["event"]["state"]
+    events(file)[6]["event"]["state"] = "accepted"
+
+    scenario = scenarios.load_folder(folder_of(tmp_path, sample=file), PROVIDERS)["sample"]
+
+    wall, portal, light = (scenario.events[index].event for index in (3, 5, 6))
+    assert isinstance(wall, scenarios.ScriptedWall)
+    assert isinstance(portal, scenarios.ScriptedPortal)
+    assert isinstance(light, scenarios.ScriptedLight)
+    assert (wall.state, portal.state, light.state) == ("provisional", None, "accepted")
+
+
+def test_a_wall_may_be_opened_with_no_piece_left(tmp_path: Path) -> None:
+    file = changing()
+    events(file)[OPENED]["event"]["pieces"] = []
+    events(file)[ACCEPTED]["event"]["ids"] = ["p2", "l1"]
+
+    scenario = scenarios.load_folder(folder_of(tmp_path, sample=file), PROVIDERS)["sample"]
+
+    opened = scenario.events[OPENED].event
+    assert isinstance(opened, scenarios.ScriptedWallOpened)
+    assert opened.pieces == ()
+
+
+@pytest.mark.parametrize(
+    ("index", "field", "value"),
+    [
+        (3, "state", "maybe"),
+        (CHANGED, "items", []),
+        (CHANGED, "items", [{"id": "w1"}]),
+        (CHANGED, "items", [{"id": "w1", "a": position(0, 0)}]),
+        (
+            CHANGED,
+            "items",
+            [{"id": "w1", "a": position(0, 0), "b": position(1, 0), "position": position(0, 0)}],
+        ),
+        (CHANGED, "items", [{"id": "w1", "a": {"x": 0, "y": 0}, "b": position(1, 0)}]),
+        (CHANGED, "by", 3),
+        (REMOVED, "ids", []),
+        (REMOVED, "reason", None),
+        (OPENED, "portal", None),
+        (OPENED, "wall_id", ""),
+        (ACCEPTED, "ids", []),
+        (ACCEPTED, "ids", "w2"),
+    ],
+)
+def test_an_event_that_changes_the_map_and_breaks_its_model_is_refused(
+    tmp_path: Path, index: int, field: str, value: object
+) -> None:
+    file = changing()
+    events(file)[index]["event"][field] = value
+
+    message = refusal(tmp_path, file)
+
+    assert f"trace.events[{index}].event" in message
+    assert field in message
+
+
+@pytest.mark.parametrize(
+    ("index", "field"),
+    [
+        (CHANGED, "items_changed.by"),
+        (CHANGED, "items_changed.reason"),
+        (REMOVED, "items_removed.by"),
+        (OPENED, "wall_opened.reason"),
+    ],
+)
+def test_a_change_without_who_or_why_is_refused(tmp_path: Path, index: int, field: str) -> None:
+    file = changing()
+    del events(file)[index]["event"][field.split(".")[1]]
+
+    assert f"trace.events[{index}].event.{field} is missing" in refusal(tmp_path, file)
+
+
+def test_a_wall_opened_into_more_than_two_pieces_is_refused(tmp_path: Path) -> None:
+    file = changing()
+    pieces = events(file)[OPENED]["event"]["pieces"]
+    pieces.append({**pieces[0], "id": "w4"})
+
+    assert f"trace.events[{OPENED}].event.wall_opened.pieces" in refusal(tmp_path, file)
+
+
+def test_a_piece_of_an_opened_wall_states_its_state(tmp_path: Path) -> None:
+    file = changing()
+    del events(file)[OPENED]["event"]["pieces"][0]["state"]
+
+    assert f"trace.events[{OPENED}].event.wall_opened.pieces[0].state is missing" in refusal(
+        tmp_path, file
+    )
+
+
+# The scripted map: what an event names is on it at that point
+
+
+@pytest.mark.parametrize(
+    ("index", "path", "name"),
+    [
+        (CHANGED, ("items", 0, "id"), "items[0].id"),
+        (CHANGED, ("items", 1, "id"), "items[1].id"),
+        (REMOVED, ("ids", 0), "ids[0]"),
+        (OPENED, ("wall_id",), "wall_id"),
+        (ACCEPTED, ("ids", 2), "ids[2]"),
+    ],
+)
+def test_an_event_naming_an_item_never_placed_is_refused(
+    tmp_path: Path, index: int, path: tuple[str | int, ...], name: str
+) -> None:
+    file = changing()
+    holder: Any = events(file)[index]["event"]
+    for part in path[:-1]:
+        holder = holder[part]
+    holder[path[-1]] = "x9"
+
+    message = refusal(tmp_path, file)
+
+    assert f"trace.events[{index}].event.{name} is 'x9'" in message
+    assert "not on the map" in message
+
+
+def test_an_item_placed_later_is_not_yet_on_the_map(tmp_path: Path) -> None:
+    file = changing()
+    events(file).insert(3, {"at": 0.3, "event": {"type": "items_accepted", "ids": ["w1"]}})
+
+    assert "trace.events[3].event.ids[0] is 'w1'" in refusal(tmp_path, file)
+
+
+@pytest.mark.parametrize("event_type", ["items_changed", "items_removed", "items_accepted"])
+def test_a_removed_item_is_no_longer_on_the_map(tmp_path: Path, event_type: str) -> None:
+    file = changing()
+    late: dict[str, Any] = {"type": event_type, "by": "Reviewer", "reason": "Again."}
+    if event_type == "items_changed":
+        late["items"] = [{"id": "p1", "a": position(0, 0), "b": position(1, 1)}]
+    elif event_type == "items_removed":
+        late["ids"] = ["p1"]
+    else:
+        late = {"type": event_type, "ids": ["p1"]}
+    events(file).insert(ACCEPTED + 1, {"at": 0.98, "event": late})
+
+    message = refusal(tmp_path, file)
+
+    assert f"trace.events[{ACCEPTED + 1}].event" in message
+    assert "'p1'" in message
+    assert "not on the map" in message
+
+
+def test_an_opened_wall_is_no_longer_on_the_map(tmp_path: Path) -> None:
+    file = changing()
+    events(file)[ACCEPTED]["event"]["ids"] = ["w1"]
+
+    assert f"trace.events[{ACCEPTED}].event.ids[0] is 'w1'" in refusal(tmp_path, file)
+
+
+def test_an_item_named_twice_by_one_removal_is_refused(tmp_path: Path) -> None:
+    file = changing()
+    events(file)[REMOVED]["event"]["ids"] = ["p1", "p1"]
+
+    assert f"trace.events[{REMOVED}].event.ids[1] is 'p1'" in refusal(tmp_path, file)
+
+
+@pytest.mark.parametrize("wall_id", ["p1", "l1"])
+def test_only_a_wall_is_opened(tmp_path: Path, wall_id: str) -> None:
+    file = changing()
+    events(file)[OPENED]["event"]["wall_id"] = wall_id
+
+    message = refusal(tmp_path, file)
+
+    assert f"trace.events[{OPENED}].event.wall_id is {wall_id!r}" in message
+    assert "not a wall" in message
+
+
+def test_a_change_gives_an_item_the_shape_of_its_kind(tmp_path: Path) -> None:
+    file = changing()
+    items = events(file)[CHANGED]["event"]["items"]
+    items[0]["id"], items[1]["id"] = "l1", "w1"
+
+    message = refusal(tmp_path, file)
+
+    assert f"trace.events[{CHANGED}].event.items[0].id is 'l1'" in message
+    assert f"trace.events[{CHANGED}].event.items[1].id is 'w1'" in message
+    assert "a light source has a position" in message
+    assert "a wall has two ends" in message
+
+
+@pytest.mark.parametrize(
+    ("path", "name", "reused"),
+    [
+        (("pieces", 0), "pieces[0].id", "p1"),
+        (("pieces", 1), "pieces[1].id", "w2"),
+        (("portal",), "portal.id", "l1"),
+        (("portal",), "portal.id", "w1"),
+    ],
+)
+def test_an_opened_wall_reusing_an_identifier_is_refused(
+    tmp_path: Path, path: tuple[str | int, ...], name: str, reused: str
+) -> None:
+    file = changing()
+    holder: Any = events(file)[OPENED]["event"]
+    for part in path:
+        holder = holder[part]
+    holder["id"] = reused
+    events(file)[ACCEPTED]["event"]["ids"] = ["l1"]
+
+    message = refusal(tmp_path, file)
+
+    assert (
+        f"trace.events[{OPENED}].event.{name} is {reused!r}, the id of an earlier item" in message
+    )
+
+
+def test_the_identifier_of_a_removed_item_is_not_used_again(tmp_path: Path) -> None:
+    file = changing()
+    events(file).insert(
+        ACCEPTED + 1,
+        {
+            "at": 0.98,
+            "event": {"type": "light_placed", "id": "p1", "position": position(0.5, 0.5)},
+        },
+    )
+
+    assert f"trace.events[{ACCEPTED + 1}].event.id is 'p1', the id of an earlier item" in refusal(
+        tmp_path, file
+    )
+
+
+def test_a_scenario_says_whether_it_changes_the_map(tmp_path: Path) -> None:
+    only_accepts = changing()
+    del events(only_accepts)[CHANGED:ACCEPTED]
+    events(only_accepts)[CHANGED]["event"]["ids"] = ["w1", "p1", "l1"]
+    loaded = scenarios.load_folder(
+        folder_of(tmp_path, plain=valid(), accepts=only_accepts, changes=changing()), PROVIDERS
+    )
+
+    assert not loaded["plain"].changes_geometry
+    assert not loaded["accepts"].changes_geometry
+    assert loaded["changes"].changes_geometry
+
+
+@pytest.mark.parametrize("kept", [CHANGED, OPENED, REMOVED])
+def test_each_of_the_three_events_alone_changes_the_map(tmp_path: Path, kept: int) -> None:
+    file = changing()
+    keep = events(file)[kept]
+    del events(file)[CHANGED : ACCEPTED + 1]
+    events(file).insert(CHANGED, keep)
+
+    loaded = scenarios.load_folder(folder_of(tmp_path, sample=file), PROVIDERS)
+
+    assert loaded["sample"].changes_geometry

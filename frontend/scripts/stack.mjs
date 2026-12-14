@@ -12,6 +12,11 @@ export const REPO_ROOT = resolve(import.meta.dirname, "../..");
 
 /** The stand-in backend: the service the scenario is a setting of. */
 export const STANDIN = "standin";
+/**
+ * The real backend. It holds the network name "backend" together with the stand-in, so the
+ * end-to-end runner does not start while it runs. It is only ever asked for its state.
+ */
+export const TRACER = "tracer";
 /** The service that serves the screen and passes /api/ on. */
 export const FRONTEND = "frontend";
 

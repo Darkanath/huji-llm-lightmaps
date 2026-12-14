@@ -112,7 +112,7 @@ function Ended({ trace }: { trace: EndedTrace }) {
  * The status area (FR-005, FR-041 to FR-049): which phase a running trace is in and how far
  * it has come; how an ended one ended (complete, cancelled, failed or stopped at the budget
  * cap), why when the backend says why, what it placed, and how long it took and what it
- * cost where those are reported. The thinking feed is not here: it is step 5 of the panel. It renders from the trace state and holds nothing itself.
+ * cost where those are reported. The thinking feed is not here: it is step 4 of the panel. It renders from the trace state and holds nothing itself.
  *
  * The phase, the outcome and the reason are one live region, there from the start, so each
  * change of them is announced (FR-069). The bar is outside it.

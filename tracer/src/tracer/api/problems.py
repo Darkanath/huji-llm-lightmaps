@@ -32,6 +32,10 @@ _MESSAGES: Final[dict[str, tuple[int, str]]] = {
     "grid_not_confirmed": (409, "The grid of this map has not been confirmed."),
     "model_unknown": (422, "The model chosen is not one the application offers."),
     "provider_key_missing": (409, "The key for this model's provider is not set."),
+    "screen_too_old": (
+        409,
+        "This screen is older than the service and cannot show its traces; reload the page.",
+    ),
     # Several requests
     "trace_running": (409, "A trace is running, and this cannot be done until it ends."),
     # Stream

@@ -9,7 +9,7 @@ scans the source for bare limits that are neither here nor in the settings (SC-0
 import re
 from typing import Final
 
-CONTRACT_VERSION: Final[str] = "1.0.0"
+CONTRACT_VERSION: Final[str] = "1.1.0"
 """The workspace contract version this code implements, so it is what the code states."""
 
 SERVE_PORT: Final[int] = 8000
@@ -23,11 +23,6 @@ COST_DECIMAL_PLACES: Final[int] = 6
 
 BYTES_PER_MEGABYTE: Final[int] = 1_048_576
 """The megabyte of ``[workspace].max_file_size_mb``: the workspace contract's own unit."""
-
-TOOLBOX_SNAP_TOLERANCE_CELLS: Final[float] = 0.25
-"""``[toolbox].snap_tolerance`` when the shared file leaves it out: the toolbox's own default,
-as its contract states it (a test compares the two). The setting is the toolbox's, so the
-tracer has no setting of its own for it (data-model.md, "Grid measurement")."""
 
 SYSTEM_PROMPT_FILE: Final[str] = "system.md"
 """The system prompt's file in the prompts folder, which every trace needs (data-model.md)."""
@@ -123,3 +118,53 @@ VIEW_LABEL_GAP_PX: Final[int] = 3
 
 VIEW_ORIENTATION_CELL_PX: Final[int] = 8
 """A cell drawn narrower than this cannot be told apart from its neighbours (R8: 6.4 px was not)."""
+
+TEAM_ROLE_ORDER: Final[tuple[str, ...]] = ("walls", "portals", "lights", "reviewer")
+"""The order in which the roles work on a tile: the design of the team, not a tuning."""
+
+TILE_ORDER: Final[str] = "rows from the top, each from the left"
+"""The order in which the tiles are worked on, which the spec states (FR-009). It is what the
+cutting rule's numbering follows; there is no other order to choose."""
+
+CANDIDATE_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"c[0-9]+")
+"""``c`` and digits is the identifier of a candidate line handed to the walls role, and is
+reserved: no item may be placed under it (the team's actions contract). Use ``fullmatch``."""
+
+PIECE_SUFFIXES: Final[tuple[str, str]] = (".1", ".2")
+"""What is added to a wall's identifier to name the pieces an opening leaves of it: part of
+the team's actions contract, which the prompts and the results of ``open_wall`` state."""
+
+LARGEST_ENLARGEMENT: Final[int] = 8
+"""The most a tile is enlarged for a model: the toolbox's own bound on ``scale``."""
+
+TEAM_TOOLS: Final[tuple[str, ...]] = (
+    "crop_region",
+    "overlay_geometry",
+    "detect_segments",
+    "snap_points",
+    "merge_segments",
+    "join_endpoints",
+)
+"""The six toolbox actions a role of the team may be offered: the table of the team's actions
+contract. Which of them each role is offered is a setting."""
+
+JOIN_OVERLAP_PX: Final[int] = 256
+"""How many pixels of the map two neighbouring parts share at least, when a hand-over's
+picture is beyond the toolbox's largest and is drawn in parts (``tracer.team.pictures``). The
+two may differ only where the toolbox wrote a label; the join goes around such a difference,
+and the overlap is many labels high, so that a difference never reaches from its first line
+to its last. Fixed because it follows from how the toolbox draws, not from anything a user
+would tune."""
+
+USER_MODEL: Final[str] = "user"
+"""What a role's ``model`` setting says to mean the model the user picked. It is a word of the
+configuration's own format, as a table's name is."""
+
+
+SKIPPED_LISTED: Final[int] = 8
+"""The most areas, or near misses, listed in the answer to an ending that skipped something
+(spec FR-019a): the answer is a short list, and says how many more there are."""
+
+TOUCHING_CELLS: Final[float] = 1e-6
+"""Nearer than this, in cells, an end of a wall touches what it lies at: two ends computed
+to the same point may differ in their last digits."""

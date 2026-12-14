@@ -46,6 +46,7 @@ from tracer.contract.models import Problem
 from tracer.fixed import STORE_ROOT
 from tracer.session import Session
 from tracer.store import Store
+from tracer.team.parts import read_team_prompts
 from tracer.toolbox import Toolbox
 from tracer.trace.record import write_record
 from tracer.trace.run import TraceRun
@@ -91,6 +92,7 @@ def create_app(
         store=Store(STORE_ROOT) if store is None else store,
         session=Session[TraceRun](),
         prompts=read_prompts(settings),
+        team_prompts=read_team_prompts(settings),
         record=_write_record if record is None else record,
     )
     app.state.deps = deps

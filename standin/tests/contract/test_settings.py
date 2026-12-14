@@ -161,6 +161,7 @@ def test_no_field_holds_a_key(client: httpx.Client) -> None:
             "max_zoom_percent",
             "default_theme",
             "default_show_tool_calls",
+            "offers_segmentation",
             "providers",
         },
         "Provider": {"id", "name", "key_present", "models"},

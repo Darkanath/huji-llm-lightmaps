@@ -3,11 +3,13 @@
 ``play`` is an asynchronous generator. It spreads the scenario's events over the configured
 duration, each at its fraction ``at`` of it, and fills in what the file leaves out: the
 trace's id, ``seq`` from 1 rising by 1, positions scaled from ``u``, ``v`` and ``snap`` to
-the confirmed columns and rows (FR-081), and on the ending event the counts of what was
-sent, the elapsed time, the scenario's cost and the model the trace was started with.
+the confirmed columns and rows (FR-081), and on the ending event the counts of what is on
+the map, the elapsed time, the scenario's cost and the model the trace was started with.
 
-It tells the trace of each item it places and of how it ends, so the session can answer
-for the trace without having read its stream.
+It keeps the scripted map: which items the events so far have placed and not removed, and
+of what kind (contract 1.1.0, CR-011 and CR-012). It tells the trace of each item that
+arrives on the map or leaves it and of how the trace ends, so the session can answer for
+the trace without having read its stream.
 
 Stopping, in two ways (plan.md, "Stand-in"):
 
@@ -28,20 +30,26 @@ from typing import Final, Protocol, assert_never
 from standin.contract import models as contract
 from standin.scenarios import (
     Cost,
+    ItemState,
     Position,
     Scenario,
     ScriptedCapped,
     ScriptedCompleted,
     ScriptedEvent,
     ScriptedFailed,
+    ScriptedItemsAccepted,
+    ScriptedItemsChanged,
+    ScriptedItemsRemoved,
     ScriptedLight,
     ScriptedPhase,
+    ScriptedPiece,
     ScriptedPortal,
     ScriptedReasoning,
     ScriptedToolCall,
     ScriptedWall,
+    ScriptedWallOpened,
 )
-from standin.session import Trace
+from standin.session import ItemKind, Trace
 
 type Event = (
     contract.PhaseStarted
@@ -50,6 +58,10 @@ type Event = (
     | contract.WallPlaced
     | contract.PortalPlaced
     | contract.LightPlaced
+    | contract.ItemsChanged
+    | contract.ItemsRemoved
+    | contract.WallOpened
+    | contract.ItemsAccepted
     | contract.Completed
     | contract.Failed
     | contract.Capped
@@ -98,6 +110,7 @@ async def play(
     """
     started = clock.now()
     seq = 0
+    on_map = dict[str, ItemKind]()  # The scripted map: each item on it, with its kind.
     try:
         for timed in scenario.events:
             due = started + timed.at * duration_seconds
@@ -119,6 +132,7 @@ async def play(
             yield _filled(
                 timed.event,
                 trace,
+                on_map,
                 seq=seq,
                 columns=columns,
                 rows=rows,
@@ -144,9 +158,35 @@ def _money(cost: Cost | None) -> contract.Money | None:
     return None if cost is None else contract.Money(amount=cost.amount, currency=cost.currency)
 
 
+def _placed[Placed: contract.WallPlaced | contract.PortalPlaced | contract.LightPlaced](
+    placed: Placed,
+    state: ItemState | None,
+    kind: ItemKind,
+    trace: Trace,
+    on_map: dict[str, ItemKind],
+) -> Placed:
+    """The placing event with the file's state, which stays out of the event when the file
+    gives none; the item is put on the map and the trace told."""
+    if state is not None:
+        placed.state = state
+    on_map[placed.id] = kind
+    trace.place(kind)
+    return placed
+
+
+def _piece(piece: ScriptedPiece, columns: int, rows: int) -> contract.PlacedPiece:
+    return contract.PlacedPiece(
+        id=piece.id,
+        a=_point(piece.a, columns, rows),
+        b=_point(piece.b, columns, rows),
+        state=piece.state,
+    )
+
+
 def _filled(
     event: ScriptedEvent,
     trace: Trace,
+    on_map: dict[str, ItemKind],
     *,
     seq: int,
     columns: int,
@@ -154,8 +194,9 @@ def _filled(
     elapsed_seconds: float,
     cost: Cost | None,
 ) -> Event:
-    """The event of the contract for an event of the file. The trace is told of an item
-    before the event that places it is given, and of an ending before the ending event."""
+    """The event of the contract for an event of the file. The map is changed and the trace
+    told of it before the event is given, and of an ending before the ending event. That an
+    event names only what is on the map was checked when the file was loaded."""
     trace_id = trace.trace_id
     match event:
         case ScriptedPhase():
@@ -180,8 +221,7 @@ def _filled(
                 outcome_summary=event.outcome_summary,
             )
         case ScriptedWall():
-            trace.place("wall")
-            return contract.WallPlaced(
+            wall = contract.WallPlaced(
                 type=event.type,
                 trace_id=trace_id,
                 seq=seq,
@@ -189,9 +229,9 @@ def _filled(
                 a=_point(event.a, columns, rows),
                 b=_point(event.b, columns, rows),
             )
+            return _placed(wall, event.state, "wall", trace, on_map)
         case ScriptedPortal():
-            trace.place("portal")
-            return contract.PortalPlaced(
+            portal = contract.PortalPlaced(
                 type=event.type,
                 trace_id=trace_id,
                 seq=seq,
@@ -199,14 +239,74 @@ def _filled(
                 a=_point(event.a, columns, rows),
                 b=_point(event.b, columns, rows),
             )
+            return _placed(portal, event.state, "portal", trace, on_map)
         case ScriptedLight():
-            trace.place("light")
-            return contract.LightPlaced(
+            light = contract.LightPlaced(
                 type=event.type,
                 trace_id=trace_id,
                 seq=seq,
                 id=event.id,
                 position=_point(event.position, columns, rows),
+            )
+            return _placed(light, event.state, "light", trace, on_map)
+        case ScriptedItemsChanged():
+            changed = list[contract.ChangedSegment | contract.ChangedLight]()
+            for item in event.items:
+                if item.position is not None:
+                    changed.append(
+                        contract.ChangedLight(
+                            id=item.id, position=_point(item.position, columns, rows)
+                        )
+                    )
+                else:
+                    assert item.a is not None, "an item without a position has two ends"
+                    assert item.b is not None, "an item without a position has two ends"
+                    changed.append(
+                        contract.ChangedSegment(
+                            id=item.id,
+                            a=_point(item.a, columns, rows),
+                            b=_point(item.b, columns, rows),
+                        )
+                    )
+            return contract.ItemsChanged(
+                type=event.type,
+                trace_id=trace_id,
+                seq=seq,
+                items=changed,
+                by=event.by,
+                reason=event.reason,
+            )
+        case ScriptedItemsRemoved():
+            for item_id in event.ids:
+                trace.remove(on_map.pop(item_id))
+            return contract.ItemsRemoved(
+                type=event.type,
+                trace_id=trace_id,
+                seq=seq,
+                ids=list(event.ids),
+                by=event.by,
+                reason=event.reason,
+            )
+        case ScriptedWallOpened():
+            trace.remove(on_map.pop(event.wall_id))
+            for piece in event.pieces:
+                on_map[piece.id] = "wall"
+                trace.place("wall")
+            on_map[event.portal.id] = "portal"
+            trace.place("portal")
+            return contract.WallOpened(
+                type=event.type,
+                trace_id=trace_id,
+                seq=seq,
+                wall_id=event.wall_id,
+                pieces=[_piece(piece, columns, rows) for piece in event.pieces],
+                portal=_piece(event.portal, columns, rows),
+                by=event.by,
+                reason=event.reason,
+            )
+        case ScriptedItemsAccepted():
+            return contract.ItemsAccepted(
+                type=event.type, trace_id=trace_id, seq=seq, ids=list(event.ids)
             )
         case ScriptedCompleted():
             money = _money(cost)

@@ -28,6 +28,10 @@
 // or failed, the stand-in is recreated with the committed configuration, so the containers
 // are as `docker compose up` leaves them.
 //
+// The real backend must not be running: the tracer holds the network name "backend" together
+// with the stand-in and would answer some of the tests' requests. The script checks before
+// anything else, says so in one line and exits with 1; it does not stop the tracer.
+//
 // The stand-in holds a single map: a workspace open in a browser during a run can replace
 // the map of the test that is running. The script says so when it starts (notice.mjs).
 import { spawnSync } from "node:child_process";
@@ -36,8 +40,8 @@ import { join, resolve } from "node:path";
 
 import { LONG_FEED, writeLongFeed } from "../e2e/fixtures/long-feed.mjs";
 import { CONFIG_COPY_VARIABLE, writeConfiguration } from "./configuration.mjs";
-import { announce } from "./notice.mjs";
-import { compose, ensureFrontend, FRONTEND, recreateStandin, STANDIN } from "./stack.mjs";
+import { announce, refusedBesideRealBackend } from "./notice.mjs";
+import { compose, ensureFrontend, FRONTEND, recreateStandin, serviceState, STANDIN, TRACER } from "./stack.mjs";
 
 const FRONTEND_DIR = resolve(import.meta.dirname, "..");
 const TEST_DIR = join(FRONTEND_DIR, "e2e");
@@ -122,6 +126,8 @@ function playwright(args, output, scenario = DEFAULT_SCENARIO, configFile = "") 
 
 async function main() {
   const { build, greps, rest } = readArguments(process.argv.slice(2));
+  // Before anything else: beside the real backend nothing is built, started or run.
+  if (refusedBesideRealBackend(serviceState(TRACER), console.error)) process.exit(1);
   announce();
 
   if (build) {

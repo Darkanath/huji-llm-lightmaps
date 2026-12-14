@@ -28,7 +28,7 @@ def section_five() -> str:
 
 
 def constants() -> list[tuple[str, str, str]]:
-    found = []
+    found: list[tuple[str, str, str]] = []
     for path in sorted(SOURCE.rglob("*.py")):
         for match in CONSTANT.finditer(path.read_text(encoding="utf-8")):
             if match.group(2) not in TRIVIAL:
@@ -49,4 +49,4 @@ def test_the_contract_version_is_the_contracts_own() -> None:
     document = json.loads(
         (REPOSITORY / "contracts/workspace/v1/openapi.json").read_text(encoding="utf-8")
     )
-    assert app.CONTRACT_VERSION == document["info"]["version"]
+    assert document["info"]["version"] == app.CONTRACT_VERSION

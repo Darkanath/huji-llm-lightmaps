@@ -100,8 +100,12 @@ export type TraceCancelState =
   | { readonly status: "idle" }
   | { readonly status: "refused"; readonly problem: Problem };
 
-/** The steps of the panel, by number. */
-export type Step = 1 | 2 | 3 | 4;
+/**
+ * The steps of the panel of which one is open at a time, by the number each shows: Map image,
+ * Grid, Model and Export. Step 4 is Tracing, which is open or closed beside them
+ * (`tracingOpen`) and is not one of these.
+ */
+export type Step = 1 | 2 | 3 | 5;
 
 export interface Layers {
   readonly grid: boolean;
@@ -157,12 +161,18 @@ export interface WorkspaceState {
   readonly lastUsedModelId: string | null;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly showToolCalls: boolean | null;
+  /**
+   * The switch "Segment the map": the remembered choice, and off when there is none
+   * (orchestrated trace, FR-004). Kept also when the backend does not offer segmentation;
+   * a start then says unsegmented all the same (FR-005).
+   */
+  readonly segmentMap: boolean;
   /** Null only until the settings are loaded, when nothing is remembered. */
   readonly theme: Theme | null;
   readonly openStep: Step;
   /**
-   * Whether the Tracing step, step 5, shows its body. It is not part of the accordion: one of
-   * steps 1 to 4 is open at a time, and this one is open or closed beside them, so that the
+   * Whether the Tracing step, step 4, shows its body. It is not part of the accordion: one of
+   * steps 1, 2, 3 and 5 is open at a time, and this one is open or closed beside them, so that the
    * feed can be watched while the Model step shows Cancel trace.
    */
   readonly tracingOpen: boolean;
@@ -212,6 +222,7 @@ export type WorkspaceAction =
   // The model step.
   | { readonly type: "model_selected"; readonly modelId: string }
   | { readonly type: "show_tool_calls_changed"; readonly show: boolean }
+  | { readonly type: "segment_map_changed"; readonly segment: boolean }
   // The trace, as far as it changes fields of the workspace.
   /** "Start a trace" was sent. */
   | { readonly type: "trace_start_requested" }
@@ -283,6 +294,7 @@ export function initialWorkspace(remembered?: Preferences): WorkspaceState {
     selectedModelId: null,
     lastUsedModelId: null,
     showToolCalls: remembered?.showToolCalls ?? null,
+    segmentMap: remembered?.segmentMap ?? false,
     theme: remembered?.theme ?? null,
     openStep: 1,
     tracingOpen: true,
@@ -478,6 +490,8 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
         : state;
     case "show_tool_calls_changed":
       return action.show === state.showToolCalls ? state : { ...state, showToolCalls: action.show };
+    case "segment_map_changed":
+      return action.segment === state.segmentMap ? state : { ...state, segmentMap: action.segment };
 
     case "trace_start_requested":
       return state.grid === null || state.selectedModelId === null
@@ -504,7 +518,7 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       // download, or Start trace again) is in the panel (FR-096).
       // A cancel that failed is over with the trace: there is nothing left to cancel.
       return action.status === "completed"
-        ? { ...state, traceCancel: notCancelling, downloaded: false, openStep: 4, drawerOpen: true }
+        ? { ...state, traceCancel: notCancelling, downloaded: false, openStep: 5, drawerOpen: true }
         : { ...state, traceCancel: notCancelling, downloaded: false, drawerOpen: true };
 
     case "trace_cancel_requested":
@@ -539,11 +553,11 @@ function apply(state: WorkspaceState, action: WorkspaceAction, trace: TraceState
       return state.pendingConfirmation === null ? state : { ...state, pendingConfirmation: null };
 
     case "step_opened":
-      // Steps 2 to 4 are unavailable until a map is loaded (FR-004).
+      // Steps 2 to 5 are unavailable until a map is loaded (FR-004).
       if (action.step === state.openStep || (state.map === null && action.step !== 1)) return state;
       return { ...state, openStep: action.step };
     case "tracing_toggled":
-      // Unavailable until a map is loaded, like steps 2 to 4 (FR-004).
+      // Unavailable until a map is loaded, like the other steps after the first (FR-004).
       return state.map === null ? state : { ...state, tracingOpen: !state.tracingOpen };
     case "layer_switched":
       return state.layers[action.layer] === action.shown

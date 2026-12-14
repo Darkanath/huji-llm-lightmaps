@@ -7,32 +7,37 @@ runs the graph to its end, moving the clock on whenever the graph waits on it.
 
 import asyncio
 import io
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, cast
 
 from PIL import Image
 
-from tests.replay.adapter import ReplayAdapter, Script
+from tests.replay.adapter import ReplayAdapter, Reply, Script
 from tests.replay.clock import HandClock
+from tests.replay.scripted import ConversationKey, Scripts
 from tests.replay.service import image_bytes, replay_entries, settings_for
 from tests.replay.toolbox import FakeToolbox
 from tracer.adapters.base import Picture, UserEntry
+from tracer.adapters.registry import AdapterEntry
 from tracer.agent.commit import DrawnDrafts
 from tracer.agent.graph import Agent, Halted, read_prompts
 from tracer.agent.toolbox_actions import Supplied
-from tracer.config import Settings
+from tracer.config import RoleName, Settings
 from tracer.contract.models import Reasoning, ToolCall
 from tracer.maps.grid import ConfirmedGrid
 from tracer.maps.proposal import GridMeasurement
 from tracer.session import HeldGrid, HeldMap
 from tracer.store import Store
+from tracer.team.parts import AGENTS, Team, read_team_prompts
+from tracer.team.tiles import Tile, whole_map
 from tracer.trace.calls import Calls, Ending
 from tracer.trace.committed import CommittedItems, Portal, Wall
 from tracer.trace.cost import CostMeter
 from tracer.trace.events import Event, EventQueue
+from tracer.trace.items import MapItems
 from tracer.trace.run import TraceRun
 
 WIDTH, HEIGHT, COLUMNS, ROWS, CELL = 400, 300, 4, 3, 100
@@ -279,3 +284,138 @@ async def play_run(kit: RunKit, *, tick: float = 1.0) -> None:
             ended.cancel()
             raise AssertionError("the run did not end")
     await ended
+
+
+# --- a team and what is around it (orchestrated trace, task T030) -----------------------------
+
+
+@dataclass
+class TeamKit:
+    """A team over the map of these tests and what a test looks at afterwards."""
+
+    team: Team
+    scripts: Scripts
+    toolbox: FakeToolbox
+    clock: HandClock
+    store: Store
+    endings: list[Ending] = field(default_factory=list[Ending])
+
+    @property
+    def settings(self) -> Settings:
+        return self.team.settings
+
+    @property
+    def events(self) -> tuple[Event, ...]:
+        return self.team.events.events
+
+    def of[T](self, kind: type[T]) -> list[T]:
+        return [event for event in self.events if isinstance(event, kind)]
+
+    @property
+    def types(self) -> list[str]:
+        return [event.type for event in self.events]
+
+    @property
+    def feed(self) -> list[tuple[str, ...]]:
+        """The feed lines in order: ("reasoning", text) or ("tool_call", tool, request
+        summary, outcome)."""
+        lines: list[tuple[str, ...]] = []
+        for event in self.events:
+            if isinstance(event, Reasoning):
+                lines.append(("reasoning", event.text))
+            elif isinstance(event, ToolCall):
+                lines.append(("tool_call", event.tool, event.request_summary, event.outcome))
+        return lines
+
+    @property
+    def ids(self) -> list[str]:
+        """The identifiers of the items on the map, in order."""
+        return [item.id for item in self.team.items.items]
+
+
+def team_settings(
+    tmp_path: Path,
+    entries: Mapping[str, AdapterEntry] | None = None,
+    *,
+    team: Mapping[str, object] | None = None,
+    tools: Mapping[str, tuple[str, ...]] | None = None,
+    loaded: Mapping[str, object] | None = None,
+    **changes: object,
+) -> Settings:
+    """The committed settings with ``changes`` to ``[tracer]``, ``team`` to ``[tracer.team]``
+    and ``tools`` to the toolbox actions of a seat (``walls``, ..., ``final_check``).
+    ``loaded`` changes settings of ``[tracer]`` after the file is loaded, for values the
+    checks at start refuse beside the committed ones (a feed of a dozen lines)."""
+    settings = settings_for(tmp_path, entries, prompts_dir=None, **changes)
+    settings = replace(settings, **(loaded or {}))  # pyright: ignore[reportArgumentType]
+    changed = replace(settings.team, **(team or {}))  # pyright: ignore[reportArgumentType]
+    for seat, names in (tools or {}).items():
+        if seat == "final_check":
+            orchestrator = replace(changed.orchestrator, tools_final_check=names)
+            changed = replace(changed, orchestrator=orchestrator)
+        else:
+            role = cast(RoleName, seat)
+            changed = replace(changed, **{seat: replace(changed.role(role), tools=names)})  # pyright: ignore[reportArgumentType]
+    return replace(settings, team=changed)
+
+
+def build_team(
+    tmp_path: Path,
+    scripts: Mapping[ConversationKey, Sequence[Reply]],
+    *,
+    tiles: Sequence[Tile] | None = None,
+    team: Mapping[str, object] | None = None,
+    tools: Mapping[str, tuple[str, ...]] | None = None,
+    loaded: Mapping[str, object] | None = None,
+    image: bytes | None = None,
+    cell: int = CELL,
+    toolbox: Callable[[Store, HandClock], FakeToolbox] = FakeToolbox,
+    **changes: object,
+) -> TeamKit:
+    """A team for ``scripts`` over the map of these tests: one tile, the whole map, unless
+    ``tiles`` are given. ``image`` is another map, of whole cells of ``cell`` pixels;
+    ``toolbox`` makes another fake toolbox."""
+    clock = HandClock()
+    settings = team_settings(tmp_path, None, team=team, tools=tools, loaded=loaded, **changes)
+    store = Store(tmp_path / "store")
+    columns, rows = COLUMNS, ROWS
+    if image is not None:
+        width, height = Image.open(io.BytesIO(image)).size
+        columns, rows = width // cell, height // cell
+    working_image_id = store.write_image(image or image_bytes(WIDTH, HEIGHT))
+    events = EventQueue("trace-of-the-test")
+    played = Scripts(scripts, clock)
+    endings: list[Ending] = []
+
+    def halt(ending: Ending) -> NoReturn:
+        endings.append(ending)
+        raise Halted
+
+    cut = (
+        tuple(tiles)
+        if tiles is not None
+        else (whole_map(columns, rows, cell, settings.model_image_max_px),)
+    )
+    fake = toolbox(store, clock)
+    made = Team(
+        settings=settings,
+        limits=settings.team.unsegmented
+        if len(cut) == 1
+        else settings.team.segmented.limits(len(cut)),
+        models=dict.fromkeys(AGENTS, settings.models[0]),
+        adapter_for=played.adapter_for,
+        toolbox=fake,
+        store=store,
+        clock=clock,
+        events=events,
+        items=MapItems(events, max_items=settings.max_committed_items),
+        cost=CostMeter(),
+        calls=Calls(),
+        supplied=Supplied(working_image_id, cell, settings.light, settings.portal),
+        columns=columns,
+        rows=rows,
+        tiles=cut,
+        prompts=read_team_prompts(settings),
+        halt=halt,
+    )
+    return TeamKit(made, played, fake, clock, store, endings)

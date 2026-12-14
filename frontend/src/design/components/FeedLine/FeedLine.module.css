@@ -47,6 +47,19 @@
   vertical-align: baseline;
 }
 
+/* A change of the map: its mark before the text, and the text a little heavier. */
+.change {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--space-2);
+  color: var(--color-text-muted);
+  vertical-align: middle;
+}
+
+.line[data-kind="change"] .text {
+  font-weight: var(--font-weight-semibold);
+}
+
 .mark {
   flex: none;
   width: var(--size-feed-mark);

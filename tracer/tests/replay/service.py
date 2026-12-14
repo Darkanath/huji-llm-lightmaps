@@ -66,6 +66,17 @@ def _dummy_prompts(folder: Path) -> Path:
     (folder / "system.md").write_text("You trace maps.\n", encoding="utf-8")
     for phase in raw_configuration()["tracer"]["phases"]:
         (folder / phase["prompt"]).write_text(f"Phase: {phase['name']}.\n", encoding="utf-8")
+    return team_prompts(folder)
+
+
+def team_prompts(folder: Path) -> Path:
+    """Short stand-ins for the prompts of the team that ``folder`` does not have, so that a
+    folder made for the single agent's prompts can be loaded. A file that exists is left."""
+    for agent, table in raw_configuration()["tracer"]["team"]["roles"].items():
+        for setting, value in table.items():
+            if setting.startswith("prompt") and not (folder / value).exists():
+                (folder / value).parent.mkdir(parents=True, exist_ok=True)
+                (folder / value).write_text(f"{agent}: {setting}.\n", encoding="utf-8")
     return folder
 
 
@@ -82,6 +93,9 @@ def settings_for(
     The prompts are short stand-ins written to the test's folder unless ``prompts_dir`` is
     given; the tests of the prompt files themselves give the real one.
     """
+    # The single agent traces unless the test says the team does: the tests of the single
+    # agent's trace were written before the team, and the shipped setting is the team.
+    changes.setdefault("agent", "single")
     text = COMMITTED_CONFIG.read_text(encoding="utf-8")
     records = tmp_path / "records"
     records.mkdir(exist_ok=True)
@@ -96,7 +110,7 @@ def settings_for(
     path.write_text(head + body, encoding="utf-8")
     return config.load(
         {config.CONFIG_VARIABLE: str(path)},
-        prompts_dir or _dummy_prompts(tmp_path / "prompts"),
+        team_prompts(prompts_dir) if prompts_dir else _dummy_prompts(tmp_path / "prompts"),
         effort_levels(adapters) if adapters is not None else effort_levels(),
     )
 

@@ -228,6 +228,11 @@ export interface Controller {
   /** Whether tool calls are shown in the feed (FR-038). Available at any time. */
   setShowToolCalls(show: boolean): void;
   /**
+   * The switch "Segment the map" (orchestrated trace, FR-004): remembered when it changes.
+   * Not changed while a trace runs or its start is awaited.
+   */
+  setSegmentMap(segment: boolean): void;
+  /**
    * Starts a trace of the map with the selected model, and opens its stream as soon as the
    * backend has answered. Nothing is sent without a confirmed grid and a selected model
    * (FR-039), while a trace is running (FR-053) or while a start is awaited. With a result
@@ -265,7 +270,7 @@ export interface Controller {
   setLayer(layer: Layer, shown: boolean): void;
   /** Opens a step of the panel, which closes the others. An unavailable step stays closed. */
   openStep(step: Step): void;
-  /** Opens or closes the Tracing step, step 5, which is open beside the accordion, not in it. */
+  /** Opens or closes the Tracing step, step 4, which is open beside the accordion, not in it. */
   toggleTracing(): void;
   /**
    * What the map area shows (FR-009): fitted, or a zoom about a centre, as the zoom controls
@@ -772,7 +777,7 @@ export function createController(dependencies: ControllerDependencies = {}): Con
   }
 
   /** What a start needs, or null while Start trace is unavailable (FR-039, FR-053). */
-  function startable(): { mapId: string; model: TraceModel; grid: ConfirmedGrid } | null {
+  function startable(): { mapId: string; model: TraceModel; grid: ConfirmedGrid; segment: boolean } | null {
     const { map, grid, selectedModelId, settings, traceStart } = state.workspace;
     if (settings.status !== "loaded" || map === null || grid === null || selectedModelId === null) return null;
     if (isRunning(state.trace) || traceStart.status === "starting") return null;
@@ -780,7 +785,12 @@ export function createController(dependencies: ControllerDependencies = {}): Con
       .flatMap((provider) => provider.models)
       .find((model) => model.id === selectedModelId);
     // The name the status area shows until the backend reports the model itself.
-    return { mapId: map.details.map_id, model: { id: selectedModelId, name: offered?.name ?? selectedModelId }, grid };
+    return {
+      mapId: map.details.map_id,
+      model: { id: selectedModelId, name: offered?.name ?? selectedModelId },
+      grid,
+      segment: settings.settings.offers_segmentation === true && state.workspace.segmentMap,
+    };
   }
 
   /** Counts the starts sent, so that only the answer to the latest one is taken. */
@@ -790,12 +800,24 @@ export function createController(dependencies: ControllerDependencies = {}): Con
    * Sends the start and takes the answer, unless it has been abandoned meanwhile: the
    * reducer ends "starting" on a new map and on every change of the grid.
    */
-  async function sendStart(start: { mapId: string; model: TraceModel; grid: ConfirmedGrid }): Promise<void> {
+  async function sendStart(start: {
+    mapId: string;
+    model: TraceModel;
+    grid: ConfirmedGrid;
+    segment: boolean;
+  }): Promise<void> {
     const sent = ++latestStart;
     dispatch({ type: "trace_start_requested" });
     let result: Result<TraceStarted>;
     try {
-      result = await client().startTrace({ map_id: start.mapId, model_id: start.model.id });
+      result = await client().startTrace({
+        map_id: start.mapId,
+        model_id: start.model.id,
+        // The user's choice, and off with a backend that does not offer it (FR-005, FR-006).
+        segment: start.segment,
+        // Always: this screen applies changes to items already placed (contract CR-014).
+        changeable_geometry: true,
+      });
     } catch {
       // The client never rejects; one that does has given no answer.
       result = { outcome: "network_failure" };
@@ -1035,6 +1057,13 @@ export function createController(dependencies: ControllerDependencies = {}): Con
       if (show === state.workspace.showToolCalls) return;
       dispatch({ type: "show_tool_calls_changed", show });
       remember({ showToolCalls: show });
+    },
+
+    setSegmentMap(segment) {
+      if (segment === state.workspace.segmentMap) return;
+      if (isRunning(state.trace) || state.workspace.traceStart.status === "starting") return;
+      dispatch({ type: "segment_map_changed", segment });
+      remember({ segmentMap: segment });
     },
 
     startTrace() {

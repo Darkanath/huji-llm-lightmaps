@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { AccordionStep, type AccordionStepState } from "../design/components/AccordionStep/AccordionStep";
 import { Button } from "../design/components/Button/Button";
@@ -60,20 +67,23 @@ import styles from "./Workspace.module.css";
  * unless the user has already put it somewhere else.
  */
 
-/** The four steps, in order, with their names (FR-002). */
+/**
+ * The four steps of which one is open at a time, in order, with their names (FR-002).
+ * Export is step 5: Tracing, step 4, comes before it (feature 004, FR-056).
+ */
 const STEPS: readonly { readonly step: Step; readonly title: string }[] = [
   { step: 1, title: "Map image" },
   { step: 2, title: "Grid" },
   { step: 3, title: "Model" },
-  { step: 4, title: "Export" },
+  { step: 5, title: "Export" },
 ];
 
 /**
- * Step 5, Tracing: the model's thinking, line by line (FR-002). It is the last step, below
- * Export, and is open beside the accordion, not in it: Cancel trace is in the Model step, and
- * the feed is watched while that step is open.
+ * Step 4, Tracing: the model's thinking, line by line (FR-002). It comes after Model and
+ * before Export (feature 004, FR-056), and is open beside the accordion, not in it: Cancel
+ * trace is in the Model step, and the feed is watched while that step is open.
  */
-const TRACING = { step: 5, title: "Tracing" } as const;
+const TRACING = { step: 4, title: "Tracing" } as const;
 
 /** Why steps 2 to 5 cannot be opened while no map is loaded (FR-004). */
 const NO_MAP_REASON = "Load a map first.";
@@ -100,7 +110,7 @@ function stepState(step: Step, workspace: WorkspaceState, trace: TraceState): Ac
   return step === current ? "current" : "not_reached";
 }
 
-/** The state step 5's number shows: unavailable without a map, current while a trace runs, done once it has ended. */
+/** The state the Tracing step's number shows: unavailable without a map, current while a trace runs, done once it has ended. */
 function tracingState(workspace: WorkspaceState, trace: TraceState): AccordionStepState {
   if (workspace.map === null) return "unavailable";
   if (isRunning(trace)) return "current";
@@ -380,6 +390,27 @@ export function Workspace({ controller }: WorkspaceProps) {
           onFit: () => controller.setView({ mode: "fit" }),
         };
 
+  const tracingStep = (
+    <AccordionStep
+      number={TRACING.step}
+      title={TRACING.title}
+      state={tracingState(workspace, trace)}
+      unavailableReason={workspace.map === null ? NO_MAP_REASON : undefined}
+      open={workspace.tracingOpen}
+      // Beside the accordion: opening or closing it leaves the open step as it is.
+      onToggle={controller.toggleTracing}
+    >
+      {trace.status === "idle" ? (
+        <p className={styles.tracingIdle}>{tracingIdleMessage()}</p>
+      ) : (
+        <Feed
+          entries={trace.feed}
+          showToolCalls={workspace.showToolCalls ?? true}
+        />
+      )}
+    </AccordionStep>
+  );
+
   return (
     <div className={styles.page} data-layout={drawerLayout ? "drawer" : "fixed"}>
       <TopBar
@@ -471,7 +502,12 @@ export function Workspace({ controller }: WorkspaceProps) {
             <h2 id="legend-heading" className="visually-hidden">
               Legend
             </h2>
-            <Legend wallLabel="Walls" portalLabel="Portals" lightLabel="Light sources" />
+            <Legend
+              wallLabel="Walls"
+              portalLabel="Portals"
+              lightLabel="Light sources"
+              provisionalLabel="Can still change"
+            />
           </section>
 
           <section className={styles.status} aria-labelledby="status-heading">
@@ -498,111 +534,126 @@ export function Workspace({ controller }: WorkspaceProps) {
           {STEPS.map(({ step, title }) => {
             const state = stepState(step, workspace, trace);
             return (
-              <AccordionStep
-                key={step}
-                ref={(header) => {
-                  if (header === null) stepHeaders.current.delete(step);
-                  else stepHeaders.current.set(step, header);
-                }}
-                number={step}
-                title={title}
-                summary={
-                  step === 1
-                    ? mapStepSummary(map)
-                    : step === 2 && settings.status === "loaded"
-                      ? gridStepSummary({
-                          width: map?.details.width_px ?? null,
-                          height: map?.details.height_px ?? null,
-                          columnsInput: workspace.columnsInput,
-                          grid,
-                          settings: settings.settings,
-                        })
-                      : step === 3 && settings.status === "loaded"
-                        ? modelStepSummary(settings.settings, workspace.selectedModelId)
-                        : step === 4 && map !== null
-                          ? exportStepSummary(exportState(trace), workspace.downloaded, workspace.download)
-                          : undefined
-                }
-                state={state}
-                unavailableReason={state === "unavailable" ? NO_MAP_REASON : undefined}
-                open={step === workspace.openStep}
-                // One step is open at a time: opening one closes the others (FR-002).
-                onToggle={() => controller.openStep(step)}
-              >
-                {step === 1 && settings.status === "loaded" ? (
-                  <MapStep
-                    settings={settings.settings}
-                    map={map}
-                    upload={workspace.upload}
-                    onFile={loadMap}
-                    lockedReason={lockedReason}
-                  />
-                ) : step === 2 && settings.status === "loaded" && map !== null ? (
-                  <GridStep
-                    settings={settings.settings}
-                    // Always the original's size: a grid is never calculated from a crop (FR-027).
-                    width={map.details.width_px}
-                    height={map.details.height_px}
-                    proposal={workspace.proposal}
-                    columnsInput={workspace.columnsInput}
-                    cropConsent={workspace.cropConsent}
-                    grid={grid}
-                    confirmation={workspace.gridConfirmation}
-                    onColumnsChange={controller.setColumns}
-                    onCropConsentChange={controller.setCropConsent}
-                    onConfirm={() => void controller.confirmGrid()}
-                    onLoadMapAgain={loadMapAgain}
-                    lockedReason={running ? gridLockedMessage() : undefined}
-                  />
-                ) : step === 3 && settings.status === "loaded" && map !== null ? (
-                  <ModelStep
-                    settings={settings.settings}
-                    selectedModelId={workspace.selectedModelId}
-                    lastUsedModelId={workspace.lastUsedModelId}
-                    showToolCalls={workspace.showToolCalls ?? true}
-                    running={running}
-                    cancelling={isRunning(trace) && trace.cancelRequested}
-                    start={startTraceAvailability(workspace, workspace.traceStart.status === "starting")}
-                    startProblem={workspace.traceStart.status === "refused" ? workspace.traceStart.problem : null}
-                    cancelProblem={workspace.traceCancel.status === "refused" ? workspace.traceCancel.problem : null}
-                    onSelectModel={controller.selectModel}
-                    onShowToolCallsChange={controller.setShowToolCalls}
-                    onStart={() => void controller.startTrace()}
-                    onCancel={() => void controller.cancelTrace()}
-                    onLoadMapAgain={loadMapAgain}
-                  />
-                ) : step === 4 && settings.status === "loaded" && map !== null ? (
-                  <ExportStep
-                    state={exportState(trace)}
-                    // The same counts as the status area shows (SC-010).
-                    counts={shownCounts(trace)}
-                    cause={incompleteCause(trace)}
-                    simulated={settings.settings.simulated}
-                    download={workspace.download}
-                    downloaded={workspace.downloaded}
-                    onDownload={() => void controller.download()}
-                    onTraceAgain={() => controller.openStep(3)}
-                    onLoadMapAgain={loadMapAgain}
-                  />
-                ) : null}
-              </AccordionStep>
+              <Fragment key={step}>
+                {step === 5 ? tracingStep : null}
+                <AccordionStep
+                  ref={(header) => {
+                    if (header === null) stepHeaders.current.delete(step);
+                    else stepHeaders.current.set(step, header);
+                  }}
+                  number={step}
+                  title={title}
+                  summary={
+                    step === 1
+                      ? mapStepSummary(map)
+                      : step === 2 && settings.status === "loaded"
+                        ? gridStepSummary({
+                            width: map?.details.width_px ?? null,
+                            height: map?.details.height_px ?? null,
+                            columnsInput: workspace.columnsInput,
+                            grid,
+                            settings: settings.settings,
+                          })
+                        : step === 3 && settings.status === "loaded"
+                          ? modelStepSummary(
+                              settings.settings,
+                              workspace.selectedModelId,
+                            )
+                          : step === 5 && map !== null
+                            ? exportStepSummary(
+                                exportState(trace),
+                                workspace.downloaded,
+                                workspace.download,
+                              )
+                            : undefined
+                  }
+                  state={state}
+                  unavailableReason={
+                    state === "unavailable" ? NO_MAP_REASON : undefined
+                  }
+                  open={step === workspace.openStep}
+                  // One step is open at a time: opening one closes the others (FR-002).
+                  onToggle={() => controller.openStep(step)}
+                >
+                  {step === 1 && settings.status === "loaded" ? (
+                    <MapStep
+                      settings={settings.settings}
+                      map={map}
+                      upload={workspace.upload}
+                      onFile={loadMap}
+                      lockedReason={lockedReason}
+                    />
+                  ) : step === 2 &&
+                    settings.status === "loaded" &&
+                    map !== null ? (
+                    <GridStep
+                      settings={settings.settings}
+                      // Always the original's size: a grid is never calculated from a crop (FR-027).
+                      width={map.details.width_px}
+                      height={map.details.height_px}
+                      proposal={workspace.proposal}
+                      columnsInput={workspace.columnsInput}
+                      cropConsent={workspace.cropConsent}
+                      grid={grid}
+                      confirmation={workspace.gridConfirmation}
+                      onColumnsChange={controller.setColumns}
+                      onCropConsentChange={controller.setCropConsent}
+                      onConfirm={() => void controller.confirmGrid()}
+                      onLoadMapAgain={loadMapAgain}
+                      lockedReason={running ? gridLockedMessage() : undefined}
+                    />
+                  ) : step === 3 &&
+                    settings.status === "loaded" &&
+                    map !== null ? (
+                    <ModelStep
+                      settings={settings.settings}
+                      selectedModelId={workspace.selectedModelId}
+                      lastUsedModelId={workspace.lastUsedModelId}
+                      showToolCalls={workspace.showToolCalls ?? true}
+                      segmentMap={workspace.segmentMap}
+                      running={running}
+                      cancelling={isRunning(trace) && trace.cancelRequested}
+                      start={startTraceAvailability(
+                        workspace,
+                        workspace.traceStart.status === "starting",
+                      )}
+                      startProblem={
+                        workspace.traceStart.status === "refused"
+                          ? workspace.traceStart.problem
+                          : null
+                      }
+                      cancelProblem={
+                        workspace.traceCancel.status === "refused"
+                          ? workspace.traceCancel.problem
+                          : null
+                      }
+                      onSelectModel={controller.selectModel}
+                      onShowToolCallsChange={controller.setShowToolCalls}
+                      onSegmentMapChange={controller.setSegmentMap}
+                      onStart={() => void controller.startTrace()}
+                      onCancel={() => void controller.cancelTrace()}
+                      onLoadMapAgain={loadMapAgain}
+                    />
+                  ) : step === 5 &&
+                    settings.status === "loaded" &&
+                    map !== null ? (
+                    <ExportStep
+                      state={exportState(trace)}
+                      // The same counts as the status area shows (SC-010).
+                      counts={shownCounts(trace)}
+                      cause={incompleteCause(trace)}
+                      simulated={settings.settings.simulated}
+                      download={workspace.download}
+                      downloaded={workspace.downloaded}
+                      onDownload={() => void controller.download()}
+                      onTraceAgain={() => controller.openStep(3)}
+                      onLoadMapAgain={loadMapAgain}
+                    />
+                  ) : null}
+                </AccordionStep>
+              </Fragment>
             );
           })}
-          <AccordionStep
-            number={TRACING.step}
-            title={TRACING.title}
-            state={tracingState(workspace, trace)}
-            unavailableReason={workspace.map === null ? NO_MAP_REASON : undefined}
-            open={workspace.tracingOpen}
-            // Beside the accordion: opening or closing it leaves the open step as it is.
-            onToggle={controller.toggleTracing}
-          >
-            {trace.status === "idle" ? (
-              <p className={styles.tracingIdle}>{tracingIdleMessage()}</p>
-            ) : (
-              <Feed entries={trace.feed} showToolCalls={workspace.showToolCalls ?? true} />
-            )}
-          </AccordionStep>
         </aside>
       </div>
 

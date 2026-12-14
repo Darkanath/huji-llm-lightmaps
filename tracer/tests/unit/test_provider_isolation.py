@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 
 from tests.replay.clock import HandClock
-from tests.replay.scripted import ScriptedModel
+from tests.replay.scripted import ScriptedTeam
 from tests.replay.service import (
     API,
     COMMITTED_CONFIG,
@@ -32,6 +32,7 @@ from tests.replay.service import (
     image_bytes,
     iter_sse,
     replay_entries,
+    team_prompts,
 )
 from tests.replay.toolbox import FakeToolbox
 from tracer import config
@@ -213,9 +214,11 @@ async def test_a_model_added_to_the_configuration_is_offered_and_traces(tmp_path
     (prompts / "system.md").write_text("You trace maps.\n", encoding="utf-8")
     for phase in COMMITTED["tracer"]["phases"]:
         (prompts / phase["prompt"]).write_text(f"Phase: {phase['name']}.\n", encoding="utf-8")
+    team_prompts(prompts)
     settings = config.load({config.CONFIG_VARIABLE: str(path)}, prompts, effort_levels())
     clock = HandClock()
-    entries, adapter = replay_entries(ScriptedModel(), clock)
+    # The committed configuration says the team traces.
+    entries, adapter = replay_entries(ScriptedTeam(), clock)
     store = Store(tmp_path / "store")
     toolbox = FakeToolbox(store, clock)
     app = create_app(settings, environ_with_keys(), entries, toolbox, clock, store=store)
@@ -234,7 +237,8 @@ async def test_a_model_added_to_the_configuration_is_offered_and_traces(tmp_path
         grid = await http.put(
             f"{API}/maps/{map_id}/grid", json={"columns": 4, "crop_consent": False}
         )
-        started = await http.post(f"{API}/traces", json={"map_id": map_id, "model_id": NEW_MODEL})
+        start = {"map_id": map_id, "model_id": NEW_MODEL, "changeable_geometry": True}
+        started = await http.post(f"{API}/traces", json=start)
         events = await _events(http, started)
 
     assert NEW_MODEL in offered[first_provider]

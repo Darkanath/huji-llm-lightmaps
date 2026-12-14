@@ -4,6 +4,19 @@
  * Tokens only.
  */
 
+/* The switch "Segment the map" with its one line of help beneath it. */
+.segment {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 /* The button, with its reason or a refusal of the start beneath it. */
 .action {
   display: grid;

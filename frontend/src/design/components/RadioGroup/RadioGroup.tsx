@@ -15,6 +15,8 @@ export type RadioGroupProps = {
     options: {
       value: string;
       label: string;
+      /** Between the label and the description: a badge, for example. Read before them. */
+      mark?: ReactNode;
       /** A few words at the right of the row; nothing takes their place when absent. */
       description?: string | undefined;
       /** After the description, at the far right: a badge, for example. */
@@ -114,7 +116,11 @@ export function RadioGroup({
               const descriptionId = option.description === undefined ? undefined : `${optionId}-description`;
               const hasTrailing = option.trailing !== undefined && option.trailing !== null && option.trailing !== false;
               const trailingId = hasTrailing ? `${optionId}-trailing` : undefined;
-              const describedBy = [descriptionId, trailingId, reasonId, lockedReasonId].filter(Boolean).join(" ");
+              const hasMark = option.mark !== undefined && option.mark !== null && option.mark !== false;
+              const markId = hasMark ? `${optionId}-mark` : undefined;
+              const describedBy = [markId, descriptionId, trailingId, reasonId, lockedReasonId]
+                .filter(Boolean)
+                .join(" ");
               return (
                 <label key={option.value} className={styles.row}>
                   <input
@@ -136,6 +142,11 @@ export function RadioGroup({
                   <span id={`${optionId}-label`} className={styles.label}>
                     {option.label}
                   </span>
+                  {markId === undefined ? null : (
+                    <span id={markId} className={styles.trailing} data-slot="mark">
+                      {option.mark}
+                    </span>
+                  )}
                   {descriptionId === undefined ? null : (
                     <span id={descriptionId} className={styles.description} data-slot="description">
                       {option.description}

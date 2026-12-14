@@ -148,7 +148,9 @@ async function record(page: Page): Promise<void> {
         status: text(status?.querySelector("output") ?? null),
         running: (status?.querySelector('progress, [role="progressbar"]') ?? null) !== null,
         button: [...document.querySelectorAll("aside button")].map(text).find((name) => /trace$/i.test(name)) ?? "",
-        toolCalls: document.querySelector<HTMLInputElement>('aside input[type="checkbox"]')?.checked ?? null,
+        // Not the switch "Segment the map", which is a checkbox too and stands above it.
+        toolCalls:
+          document.querySelector<HTMLInputElement>('aside input[type="checkbox"]:not([role="switch"])')?.checked ?? null,
       };
       const last = recorded.shown.at(-1);
       const same =
@@ -523,13 +525,23 @@ test("the geometry switch hides and shows the traced geometry, the grid switch t
   await gridSwitch(page).click();
   await expect(grid).toHaveCount(1);
 
-  // The legend, beneath the map: one entry each, and each mark the shape drawn on the map.
+  // The legend, beneath the map: one entry each, and each mark the shape drawn on the map;
+  // and after them the entry of an item that can still change, in the provisional look
+  // (feature 004, contract 1.1.0).
   const entries = legend(page).getByRole("listitem");
-  await expect(entries).toHaveText([/Walls/, /Portals/, /Light sources/]);
+  await expect(entries).toHaveText([/Walls/, /Portals/, /Light sources/, /Can still change/]);
   const marks = await entries.evaluateAll((items) =>
-    items.map((item) => item.querySelector("[data-shape]")?.getAttribute("data-shape") ?? null),
+    items.map((item) => {
+      const mark = item.querySelector("[data-shape]");
+      return [mark?.getAttribute("data-shape") ?? null, mark?.getAttribute("data-state") ?? null];
+    }),
   );
-  expect(marks).toEqual(["wall", "portal", "light"]);
+  expect(marks).toEqual([
+    ["wall", "accepted"],
+    ["portal", "accepted"],
+    ["light", "accepted"],
+    ["wall", "provisional"],
+  ]);
   for (const kind of ["wall", "portal", "light"] as const) {
     expect(await drawn(page, map, kind).count(), `${kind}s on the map`).toBeGreaterThan(0);
   }

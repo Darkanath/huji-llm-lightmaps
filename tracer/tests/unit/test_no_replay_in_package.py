@@ -74,7 +74,7 @@ def test_the_package_imports_nothing_of_the_tests() -> None:
 
 
 def test_the_prompts_do_not_name_it() -> None:
-    prompts = sorted((TRACER / "prompts").iterdir())
+    prompts = sorted(path for path in (TRACER / "prompts").rglob("*") if path.is_file())
     assert len(prompts) >= 6
 
     assert [line for path in prompts for line in mentions(path)] == []

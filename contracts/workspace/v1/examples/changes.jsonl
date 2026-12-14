@@ -1,0 +1,35 @@
+{"type":"phase_started","trace_id":"trace-0001","seq":1,"name":"Tracing walls","position":1,"total":3}
+{"type":"reasoning","trace_id":"trace-0001","seq":2,"text":"A hall with a dividing wall, a room in its lower half and a corridor leading east."}
+{"type":"tool_call","trace_id":"trace-0001","seq":3,"tool":"detect_segments","request_summary":"whole map","outcome":"succeeded","outcome_summary":"16 candidate segments"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":4,"id":"w1","a":{"x":5.0,"y":3.75},"b":{"x":35.0,"y":3.75},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":5,"id":"w2","a":{"x":35.0,"y":3.75},"b":{"x":35.0,"y":11.25},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":6,"id":"w3","a":{"x":35.0,"y":15.0},"b":{"x":35.0,"y":26.25},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":7,"id":"w4","a":{"x":35.0,"y":26.25},"b":{"x":5.0,"y":26.25},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":8,"id":"w5","a":{"x":5.0,"y":26.25},"b":{"x":5.0,"y":3.75},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":9,"id":"w6","a":{"x":20.0,"y":3.75},"b":{"x":20.0,"y":26.25},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":10,"id":"w7","a":{"x":5.0,"y":15.0},"b":{"x":20.0,"y":15.0},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":11,"id":"w8","a":{"x":20.0,"y":18.75},"b":{"x":35.0,"y":18.75},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":12,"id":"w9","a":{"x":35.0,"y":11.25},"b":{"x":40.0,"y":11.25},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":13,"id":"w10","a":{"x":35.0,"y":15.0},"b":{"x":40.0,"y":15.0},"state":"provisional"}
+{"type":"wall_placed","trace_id":"trace-0001","seq":14,"id":"w11","a":{"x":10.0,"y":7.5},"b":{"x":15.0,"y":7.5},"state":"provisional"}
+{"type":"reasoning","trace_id":"trace-0001","seq":15,"text":"The walls are placed. Looking at each of them again."}
+{"type":"items_changed","trace_id":"trace-0001","seq":16,"items":[{"id":"w8","a":{"x":20.0,"y":15.0},"b":{"x":35.0,"y":15.0}}],"by":"Reviewer","reason":"The wall continues the line of the wall to its left."}
+{"type":"items_removed","trace_id":"trace-0001","seq":17,"ids":["w11"],"by":"Reviewer","reason":"The edge of a table, not a wall."}
+{"type":"phase_started","trace_id":"trace-0001","seq":18,"name":"Placing portals","position":2,"total":3}
+{"type":"tool_call","trace_id":"trace-0001","seq":19,"tool":"crop_region","request_summary":"the dividing wall","outcome":"succeeded","outcome_summary":"image returned"}
+{"type":"wall_opened","trace_id":"trace-0001","seq":20,"wall_id":"w6","pieces":[{"id":"w12","a":{"x":20.0,"y":3.75},"b":{"x":20.0,"y":7.5},"state":"provisional"},{"id":"w13","a":{"x":20.0,"y":11.25},"b":{"x":20.0,"y":26.25},"state":"provisional"}],"portal":{"id":"p1","a":{"x":20.0,"y":7.5},"b":{"x":20.0,"y":11.25},"state":"provisional"},"by":"Portals","reason":"A door in the dividing wall."}
+{"type":"portal_placed","trace_id":"trace-0001","seq":21,"id":"p2","a":{"x":35.0,"y":11.25},"b":{"x":35.0,"y":15.0},"state":"provisional"}
+{"type":"portal_placed","trace_id":"trace-0001","seq":22,"id":"p3","a":{"x":40.0,"y":11.25},"b":{"x":40.0,"y":15.0},"state":"provisional"}
+{"type":"reasoning","trace_id":"trace-0001","seq":23,"text":"Every wall and every opening has been looked at."}
+{"type":"items_accepted","trace_id":"trace-0001","seq":24,"ids":["w1","w2","w3","w4","w5","w7","w8","w9","w10","w12","w13","p1","p2","p3"]}
+{"type":"phase_started","trace_id":"trace-0001","seq":25,"name":"Placing light sources","position":3,"total":3}
+{"type":"tool_call","trace_id":"trace-0001","seq":26,"tool":"crop_region","request_summary":"whole map","outcome":"succeeded","outcome_summary":"image returned"}
+{"type":"light_placed","trace_id":"trace-0001","seq":27,"id":"l1","position":{"x":12.5,"y":9.375},"state":"provisional"}
+{"type":"light_placed","trace_id":"trace-0001","seq":28,"id":"l2","position":{"x":12.5,"y":20.625},"state":"provisional"}
+{"type":"light_placed","trace_id":"trace-0001","seq":29,"id":"l3","position":{"x":27.5,"y":9.375},"state":"provisional"}
+{"type":"light_placed","trace_id":"trace-0001","seq":30,"id":"l4","position":{"x":27.5,"y":22.5},"state":"provisional"}
+{"type":"light_placed","trace_id":"trace-0001","seq":31,"id":"l5","position":{"x":37.5,"y":13.125},"state":"provisional"}
+{"type":"items_changed","trace_id":"trace-0001","seq":32,"items":[{"id":"l3","position":{"x":30.0,"y":7.5}}],"by":"Reviewer","reason":"The torch hangs on the bracket, not in the middle of the floor."}
+{"type":"items_removed","trace_id":"trace-0001","seq":33,"ids":["l4"],"by":"Reviewer","reason":"A reflection on the floor, not a light."}
+{"type":"items_accepted","trace_id":"trace-0001","seq":34,"ids":["l1","l2","l3","l5"]}
+{"type":"completed","trace_id":"trace-0001","seq":35,"counts":{"walls":11,"portals":3,"lights":4},"elapsed_seconds":30.0,"cost":{"amount":0.42,"currency":"USD"},"model":{"id":"example-model","name":"Example Model"}}

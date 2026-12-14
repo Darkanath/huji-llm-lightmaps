@@ -110,6 +110,10 @@ export interface Settings {
   default_theme: Theme;
   default_show_tool_calls: boolean;
   /**
+   * The backend can cut a map into tiles. The screen shows the "Segment the map" switch only when this is true. When absent: false.
+   */
+  offers_segmentation?: boolean;
+  /**
    * In the order to show them.
    */
   providers: Provider[];
@@ -140,7 +144,7 @@ export interface Limit {
  */
 export interface Problem {
   /**
-   * Known kinds, by request. Submit a map: format_not_accepted, file_too_large, dimension_too_large, not_an_image. Confirm a grid: columns_out_of_range, cell_too_small, no_complete_row, crop_too_large, crop_consent_required, trace_running. Start a trace: grid_not_confirmed, model_unknown, provider_key_missing, trace_running. Stream: stream_already_opened. Export: nothing_to_export, trace_running, export_unavailable. Any request: map_not_found, trace_not_found, invalid_request, internal_error.
+   * Known kinds, by request. Submit a map: format_not_accepted, file_too_large, dimension_too_large, not_an_image. Confirm a grid: columns_out_of_range, cell_too_small, no_complete_row, crop_too_large, crop_consent_required, trace_running. Start a trace: grid_not_confirmed, model_unknown, provider_key_missing, trace_running, screen_too_old. Stream: stream_already_opened. Export: nothing_to_export, trace_running, export_unavailable. Any request: map_not_found, trace_not_found, invalid_request, internal_error.
    */
   kind: string;
   /**
@@ -245,6 +249,14 @@ export interface ConfirmedGrid {
 export interface TraceStart {
   map_id: string;
   model_id: string;
+  /**
+   * The user's choice of the "Segment the map" switch. A backend that does not offer segmentation ignores it. When absent: false.
+   */
+  segment?: boolean;
+  /**
+   * The screen states that it applies items_changed, items_removed, wall_opened and items_accepted. A backend that may send them refuses a start without it, with screen_too_old (CR-014). When absent: false.
+   */
+  changeable_geometry?: boolean;
   [k: string]: unknown;
 }
 /**

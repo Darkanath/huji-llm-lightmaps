@@ -10,6 +10,10 @@ export type TraceEvent =
   | WallPlaced
   | PortalPlaced
   | LightPlaced
+  | ItemsChanged
+  | ItemsRemoved
+  | WallOpened
+  | ItemsAccepted
   | Completed
   | Failed
   | Capped
@@ -54,6 +58,10 @@ export interface WallPlaced {
   id: string;
   a: Point;
   b: Point;
+  /**
+   * When absent: accepted (CR-011).
+   */
+  state?: "provisional" | "accepted";
   [k: string]: unknown;
 }
 /**
@@ -71,6 +79,10 @@ export interface PortalPlaced {
   id: string;
   a: Point;
   b: Point;
+  /**
+   * When absent: accepted (CR-011).
+   */
+  state?: "provisional" | "accepted";
   [k: string]: unknown;
 }
 /**
@@ -82,6 +94,118 @@ export interface LightPlaced {
   seq: number;
   id: string;
   position: Point;
+  /**
+   * When absent: accepted (CR-011).
+   */
+  state?: "provisional" | "accepted";
+  [k: string]: unknown;
+}
+/**
+ * Each named item is redrawn at the given position. Kind, identifier and state are unchanged. Does not end the trace.
+ */
+export interface ItemsChanged {
+  type: "items_changed";
+  trace_id: string;
+  seq: number;
+  /**
+   * @minItems 1
+   */
+  items: [ChangedSegment | ChangedLight, ...(ChangedSegment | ChangedLight)[]];
+  /**
+   * Text written by the backend and shown as received.
+   */
+  by: string;
+  /**
+   * The deciding model's own short sentence, shortened by the backend.
+   */
+  reason: string;
+  [k: string]: unknown;
+}
+/**
+ * A wall or portal at a new position.
+ */
+export interface ChangedSegment {
+  id: string;
+  a: Point;
+  b: Point;
+  [k: string]: unknown;
+}
+/**
+ * A light source at a new position.
+ */
+export interface ChangedLight {
+  id: string;
+  position: Point;
+  [k: string]: unknown;
+}
+/**
+ * Each named item leaves the map. Does not end the trace.
+ */
+export interface ItemsRemoved {
+  type: "items_removed";
+  trace_id: string;
+  seq: number;
+  /**
+   * @minItems 1
+   */
+  ids: [string, ...string[]];
+  /**
+   * Text written by the backend and shown as received.
+   */
+  by: string;
+  /**
+   * The deciding model's own short sentence, shortened by the backend.
+   */
+  reason: string;
+  [k: string]: unknown;
+}
+/**
+ * The wall leaves the map; the pieces arrive as walls and the portal as a portal, all in the same step. Does not end the trace.
+ */
+export interface WallOpened {
+  type: "wall_opened";
+  trace_id: string;
+  seq: number;
+  wall_id: string;
+  /**
+   * @maxItems 2
+   */
+  pieces: [] | [PlacedPiece] | [PlacedPiece, PlacedPiece];
+  portal: PlacedPiece;
+  /**
+   * Text written by the backend and shown as received.
+   */
+  by: string;
+  /**
+   * The deciding model's own short sentence, shortened by the backend.
+   */
+  reason: string;
+  [k: string]: unknown;
+}
+/**
+ * A wall or portal that arrives with wall_opened.
+ */
+export interface PlacedPiece {
+  id: string;
+  a: Point;
+  b: Point;
+  /**
+   * When absent: accepted (CR-011).
+   */
+  state: "provisional" | "accepted";
+  [k: string]: unknown;
+}
+/**
+ * Each named item becomes accepted. Does not end the trace.
+ */
+export interface ItemsAccepted {
+  type: "items_accepted";
+  trace_id: string;
+  seq: number;
+  /**
+   * @minItems 1
+   */
+  ids: [string, ...string[]];
   [k: string]: unknown;
 }
 /**

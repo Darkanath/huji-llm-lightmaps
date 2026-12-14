@@ -54,6 +54,7 @@ REFUSALS: dict[str, problems.Refusal] = {
     "grid_not_confirmed": problems.grid_not_confirmed(),
     "model_unknown": problems.model_unknown("no-such-model"),
     "provider_key_missing": problems.provider_key_missing("Some Provider"),
+    "screen_too_old": problems.screen_too_old(),
     "stream_already_opened": problems.stream_already_opened(),
     "nothing_to_export": problems.nothing_to_export(),
     "export_unavailable": problems.export_unavailable(),

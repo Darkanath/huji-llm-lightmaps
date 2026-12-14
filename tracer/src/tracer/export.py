@@ -8,10 +8,18 @@ and gives its bytes on, unchanged. It never builds, parses or edits the file, an
 has no part in it. Anything else than a valid file is ``ExportUnavailable``: the toolbox
 reporting a problem, failing, being out of reach, or the document not being in the store.
 
-**Its geometry is the committed items and nothing else** (FR-030). ``build_export`` is given
-``CommittedItems`` and reads nothing besides: a draft has no place it could be read from. It
-also holds the toolbox to that: the numbers of walls, portals and light sources the toolbox
-says it wrote must be the numbers committed, and the grid must be the confirmed one.
+**Its geometry is the items on the map and nothing else** (FR-030; orchestrated trace, spec
+FR-051). ``build_export`` is given the items on the map, the single agent's
+``CommittedItems`` or the team's ``MapItems``, and reads nothing besides: a draft has no
+place it could be read from. For the team these are the items on the map when the trace
+ended, however it ended, provisional and accepted alike: a state is not asked about and no
+item is left out for it. It also holds the toolbox to that: the numbers of walls, portals and
+light sources the toolbox says it wrote must be the numbers on the map, and the grid must be
+the confirmed one.
+
+**Whether the file is complete** is not decided here: the route marks it from
+``TraceRun.export_complete``, complete only after a completed trace in which no tile failed
+(orchestrated trace, data-model.md section 11).
 
 It is built again at each request and nothing of it is kept, so it goes with the trace it was
 built from, and a restart of the toolbox between a trace and a download costs nothing.
@@ -31,7 +39,7 @@ from tracer.agent.toolbox_actions import (
 from tracer.fixed import DOCUMENT_EXTENSION
 from tracer.store import Store, StoreError
 from tracer.toolbox import Toolbox, ToolboxError, ToolFailed
-from tracer.trace.committed import CommittedItems
+from tracer.trace.committed import ItemsOnTheMap
 
 log = logging.getLogger("tracer.export")
 
@@ -40,7 +48,7 @@ COMPLETENESS_HEADER = "Lightmaps-Export-Completeness"
 
 
 class NothingToExport(Exception):
-    """Nothing is committed, so there is no file to give (FR-055)."""
+    """Nothing is on the map, so there is no file to give (FR-055)."""
 
 
 class ExportUnavailable(Exception):
@@ -88,11 +96,11 @@ async def _ask(toolbox: Toolbox, call: ToolboxCall) -> Mapping[str, object]:
 
 
 async def build_export(
-    toolbox: Toolbox, store: Store, supplied: Supplied, committed: CommittedItems
+    toolbox: Toolbox, store: Store, supplied: Supplied, committed: ItemsOnTheMap
 ) -> bytes:
-    """The bytes of a valid Universal VTT file of the committed items, as the toolbox wrote
-    them. ``NothingToExport`` with nothing committed; ``ExportUnavailable`` otherwise when no
-    valid file could be had."""
+    """The bytes of a valid Universal VTT file of the items on the map (``committed``: every
+    one of them, whatever its state), as the toolbox wrote them. ``NothingToExport`` with
+    nothing on the map; ``ExportUnavailable`` otherwise when no valid file could be had."""
     if committed.count == 0:
         raise NothingToExport
     built = await _ask(toolbox, assemble_uvtt_call(supplied, committed))
@@ -105,7 +113,7 @@ async def build_export(
     asked = (len(committed.walls), len(committed.portals), len(committed.lights))
     if wrote != asked:
         raise ExportUnavailable(
-            f"assemble_uvtt wrote {wrote} walls, portals and lights; {asked} are committed"
+            f"assemble_uvtt wrote {wrote} walls, portals and lights; {asked} are on the map"
         )
     try:
         check = validate_uvtt_call(document_id)

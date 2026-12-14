@@ -104,7 +104,7 @@ describe("StatusArea", () => {
       expect(status().textContent).not.toMatch(/wall segment|portal|light source|complete/i);
     });
 
-    it("holds no feed: the lines received are step 5 of the panel, not part of the status", () => {
+    it("holds no feed: the lines received are step 4 of the panel, not part of the status", () => {
       show(after(COMPLETED, 7));
       expect(feed()).toBeNull();
       expect(screen.queryAllByRole("listitem")).toHaveLength(0);

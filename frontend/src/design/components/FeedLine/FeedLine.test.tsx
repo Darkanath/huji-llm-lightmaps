@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { FeedLine } from "./FeedLine";
 
-const KINDS = ["reasoning", "tool_call_succeeded", "tool_call_failed", "item_ignored"] as const;
+const KINDS = ["reasoning", "tool_call_succeeded", "tool_call_failed", "item_ignored", "change"] as const;
 
 describe("FeedLine", () => {
   it("is a list item holding the label and then the text", () => {
@@ -62,10 +62,43 @@ describe("FeedLine", () => {
     expect(screen.getByRole("listitem").querySelector("svg")).not.toBeNull();
   });
 
+  it("shows a change of the map with a mark of its own before the text", () => {
+    render(
+      <ol>
+        <FeedLine kind="change" label="Changed" failedText="failed">
+          Reviewer removed 2 items: not walls.
+        </FeedLine>
+      </ol>,
+    );
+    const item = screen.getByRole("listitem");
+    const mark = item.querySelector("svg");
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    expect(mark?.getAttribute("data-mark")).toBe("change");
+    // The mark is a picture only: the words of the line say what happened.
+    expect(item.textContent).toBe("ChangedReviewer removed 2 items: not walls.");
+    expect(within(item).queryByText("failed")).toBeNull();
+  });
+
+  it("draws the mark of a change and the mark of a failure differently", () => {
+    render(
+      <ol>
+        <FeedLine kind="change" label="Changed">
+          text
+        </FeedLine>
+        <FeedLine kind="tool_call_failed" label="Tool">
+          text
+        </FeedLine>
+      </ol>,
+    );
+    const [change, failed] = screen.getAllByRole("listitem").map((item) => item.querySelector("path")?.getAttribute("d"));
+    expect(change).toBeTruthy();
+    expect(change).not.toBe(failed);
+  });
+
   it("shows neither the mark nor the word on any other kind", () => {
     render(
       <ol>
-        {KINDS.filter((kind) => kind !== "tool_call_failed").map((kind) => (
+        {KINDS.filter((kind) => kind !== "tool_call_failed" && kind !== "change").map((kind) => (
           <FeedLine key={kind} kind={kind} label="Tool" failedText="failed">
             some text
           </FeedLine>

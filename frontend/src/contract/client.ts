@@ -78,6 +78,14 @@ export interface ClientDependencies {
   fetch?: FetchLike;
 }
 
+/**
+ * A start of a trace as this screen sends it. The screen applies `items_changed`,
+ * `items_removed`, `wall_opened` and `items_accepted` (contract 1.1.0), and a backend that
+ * sends them refuses a start that does not say so (CR-014): the statement is part of the
+ * type, so no caller can leave it out.
+ */
+export type StatedTraceStart = TraceStart & { changeable_geometry: true };
+
 export interface WorkspaceClient {
   /** Request 1. */
   getSettings(): Promise<Result<Settings>>;
@@ -88,7 +96,7 @@ export interface WorkspaceClient {
   /** Request 4. */
   confirmGrid(mapId: string, confirmation: GridConfirmation): Promise<Result<ConfirmedGrid>>;
   /** Request 5. */
-  startTrace(start: TraceStart): Promise<Result<TraceStarted>>;
+  startTrace(start: StatedTraceStart): Promise<Result<TraceStarted>>;
   /** Request 6. */
   cancelTrace(traceId: string): Promise<Result<CancelAccepted>>;
   /**

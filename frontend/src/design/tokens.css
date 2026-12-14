@@ -266,6 +266,10 @@
   --stroke-casing: 2px;
   --stroke-portal-dash: 8px;
   --stroke-portal-gap: 4px;
+  --stroke-provisional-dash: 6px;
+  --stroke-provisional-gap: 6px;
+  --stroke-provisional-dot-gap: 9px;
+  --stroke-light-hollow: 2px;
 
   /* Status area, summary, feed, progress. */
   --size-status-padding-block: 14px;
