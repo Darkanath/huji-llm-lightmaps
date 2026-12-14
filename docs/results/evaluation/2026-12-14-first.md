@@ -109,8 +109,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `65e21fd3fb06439aabc77969d75edce8` (08-castle-sonnet-medium)
 
-![castle, `65e21fd3fb06439aabc77969d75edce8`: the reference and the trace over the map](pictures/65e21fd3fb06439aabc77969d75edce8-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `p-hall` (13.00, 10.00) to (15.00, 10.00)
 - Portals blocked: (17.90, 22.00) to (17.10, 22.00), 100.0% covered; (15.90, 22.00) to (15.10, 22.00), 100.0% covered; (9.90, 22.00) to (9.10, 22.00), 100.0% covered; (7.90, 22.00) to (7.10, 22.00), 100.0% covered; (11.00, 19.00) to (11.00, 20.00), 100.0% covered
@@ -118,8 +116,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `ab31cbb7e8534465be44a018929c1eac` (09-castle-opus-medium)
-
-![castle, `ab31cbb7e8534465be44a018929c1eac`: the reference and the trace over the map](pictures/ab31cbb7e8534465be44a018929c1eac-9c32fd61523d.webp)
 
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `door-hall` (13.00, 10.00) to (15.00, 10.00)
@@ -129,8 +125,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `6f9f55afa4ff48dba2db29477504010c` (11-castle-sol-medium)
 
-![castle, `6f9f55afa4ff48dba2db29477504010c`: the reference and the trace over the map](pictures/6f9f55afa4ff48dba2db29477504010c-9c32fd61523d.webp)
-
 - Portals missing: (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `door-hall` (13.00, 10.00) to (15.00, 10.00); `door-outbuilding` (11.00, 19.10) to (11.00, 19.84)
 - Portals blocked: none
@@ -138,8 +132,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `01a4b47be87e4dc9a24f39076b503e8b` (13-castle-neon-medium)
-
-![castle, `01a4b47be87e4dc9a24f39076b503e8b`: the reference and the trace over the map](pictures/01a4b47be87e4dc9a24f39076b503e8b-9c32fd61523d.webp)
 
 - Portals missing: (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `door-hall-south` (13.00, 10.00) to (15.00, 10.00)
@@ -149,8 +141,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `19161df5924a4abaa2924a7a2bd62494` (castle-1)
 
-![castle, `19161df5924a4abaa2924a7a2bd62494`: the reference and the trace over the map](pictures/19161df5924a4abaa2924a7a2bd62494-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `p-hall-door` (13.00, 10.10) to (15.00, 10.10)
 - Portals blocked: (17.90, 22.00) to (17.10, 22.00), 100.0% covered; (15.90, 22.00) to (15.10, 22.00), 100.0% covered; (9.90, 22.00) to (9.10, 22.00), 100.0% covered; (7.90, 22.00) to (7.10, 22.00), 100.0% covered; (11.00, 19.00) to (11.00, 20.00), 100.0% covered; (3.00, 19.00) to (4.00, 19.00), 100.0% covered; (21.00, 19.00) to (22.00, 19.00), 100.0% covered; (21.00, 6.00) to (22.00, 6.00), 100.0% covered; (3.00, 6.00) to (4.00, 6.00), 100.0% covered; (6.00, 3.00) to (6.00, 4.00), 100.0% covered; (19.00, 3.00) to (19.00, 4.00), 100.0% covered; (19.00, 21.00) to (19.00, 22.00), 100.0% covered; (6.00, 21.00) to (6.00, 22.00), 100.0% covered
@@ -158,8 +148,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `f9b20ab940b347e1ad604d45be0e4c15` (castle-2)
-
-![castle, `f9b20ab940b347e1ad604d45be0e4c15`: the reference and the trace over the map](pictures/f9b20ab940b347e1ad604d45be0e4c15-9c32fd61523d.webp)
 
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (13.01, 22.00) to (11.99, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (13.01, 21.00) to (11.99, 21.00); (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `hall-door` (13.00, 10.05) to (15.00, 10.05); `south-gate` (12.00, 21.50) to (13.00, 21.50)
@@ -169,8 +157,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `8b35946a789046e1bc2a597289b610e4` (castle-3)
 
-![castle, `8b35946a789046e1bc2a597289b610e4`: the reference and the trace over the map](pictures/8b35946a789046e1bc2a597289b610e4-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (13.01, 22.00) to (11.99, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (13.01, 21.00) to (11.99, 21.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `hall-door` (13.00, 10.05) to (15.00, 10.05); `south-gate` (12.00, 21.55) to (13.00, 21.55)
 - Portals blocked: (3.00, 19.00) to (4.00, 19.00), 100.0% covered; (21.00, 19.00) to (22.00, 19.00), 100.0% covered; (21.00, 6.00) to (22.00, 6.00), 100.0% covered; (3.00, 6.00) to (4.00, 6.00), 100.0% covered; (6.00, 3.00) to (6.00, 4.00), 100.0% covered; (19.00, 3.00) to (19.00, 4.00), 100.0% covered; (19.00, 21.00) to (19.00, 22.00), 100.0% covered; (6.00, 21.00) to (6.00, 22.00), 100.0% covered
@@ -178,8 +164,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `a0a45971ae8c418fa8f78fba99e76a10`
-
-![castle, `a0a45971ae8c418fa8f78fba99e76a10`: the reference and the trace over the map](pictures/a0a45971ae8c418fa8f78fba99e76a10-9c32fd61523d.webp)
 
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `p-hall` (13.10, 10.10) to (15.00, 10.10)
@@ -189,8 +173,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `099531afeaa04b359202134350c719da`
 
-![castle, `099531afeaa04b359202134350c719da`: the reference and the trace over the map](pictures/099531afeaa04b359202134350c719da-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `hall-door` (13.00, 10.10) to (15.00, 10.10)
 - Portals blocked: (17.90, 22.00) to (17.10, 22.00), 100.0% covered; (15.90, 22.00) to (15.10, 22.00), 100.0% covered; (9.90, 22.00) to (9.10, 22.00), 100.0% covered; (7.90, 22.00) to (7.10, 22.00), 100.0% covered
@@ -198,8 +180,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `20bd6e77eed84b1e9bdd35720b37287b`
-
-![castle, `20bd6e77eed84b1e9bdd35720b37287b`: the reference and the trace over the map](pictures/20bd6e77eed84b1e9bdd35720b37287b-9c32fd61523d.webp)
 
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `bld-door` (11.10, 19.20) to (11.10, 19.90); `hall-door` (13.00, 10.00) to (15.00, 10.00)
@@ -209,8 +189,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `1b4dda2836b44013a83cad64595899c4` (castle-seg-1)
 
-![castle, `1b4dda2836b44013a83cad64595899c4`: the reference and the trace over the map](pictures/1b4dda2836b44013a83cad64595899c4-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `twr-west-walk` (19.25, 2.98) to (19.27, 4.10); `p-sw-tower` (5.87, 20.97) to (5.87, 22.23)
 - Portals blocked: (17.90, 22.00) to (17.10, 22.00), 100.0% covered; (15.90, 22.00) to (15.10, 22.00), 100.0% covered; (9.90, 22.00) to (9.10, 22.00), 100.0% covered; (7.90, 22.00) to (7.10, 22.00), 100.0% covered
@@ -218,8 +196,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `365356368001458cabc9f6bf29403dd2` (castle-seg-opus)
-
-![castle, `365356368001458cabc9f6bf29403dd2`: the reference and the trace over the map](pictures/365356368001458cabc9f6bf29403dd2-9c32fd61523d.webp)
 
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00); (3.00, 19.00) to (4.00, 19.00); (21.00, 19.00) to (22.00, 19.00); (21.00, 6.00) to (22.00, 6.00); (3.00, 6.00) to (4.00, 6.00); (6.00, 3.00) to (6.00, 4.00); (19.00, 3.00) to (19.00, 4.00); (19.00, 21.00) to (19.00, 22.00); (6.00, 21.00) to (6.00, 22.00)
 - Portals extra: `hall-door-s` (13.00, 10.05) to (14.95, 10.05); `t25-tent-flap` (17.50, 18.00) to (18.50, 18.00)
@@ -229,8 +205,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### castle: `8ee54db9df0d48cd8d6b38393cf5d4ce` (castle-seg-sol)
 
-![castle, `8ee54db9df0d48cd8d6b38393cf5d4ce`: the reference and the trace over the map](pictures/8ee54db9df0d48cd8d6b38393cf5d4ce-9c32fd61523d.webp)
-
 - Portals missing: (17.90, 22.00) to (17.10, 22.00); (15.90, 22.00) to (15.10, 22.00); (9.90, 22.00) to (9.10, 22.00); (7.90, 22.00) to (7.10, 22.00); (11.00, 19.00) to (11.00, 20.00); (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `outbuilding-east-door` (11.00, 19.09) to (11.00, 19.83); `hall-south-full-threshold` (13.04, 10.00) to (14.96, 10.00)
 - Portals blocked: (17.90, 22.00) to (17.10, 22.00), 100.0% covered; (15.90, 22.00) to (15.10, 22.00), 100.0% covered; (9.90, 22.00) to (9.10, 22.00), 100.0% covered; (7.90, 22.00) to (7.10, 22.00), 100.0% covered
@@ -238,8 +212,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### castle: `cdde923c3b964daf92ba15bfa134fb58` (castle-seg-neon)
-
-![castle, `cdde923c3b964daf92ba15bfa134fb58`: the reference and the trace over the map](pictures/cdde923c3b964daf92ba15bfa134fb58-9c32fd61523d.webp)
 
 - Portals missing: (15.00, 10.00) to (14.00, 10.00); (14.00, 10.00) to (13.00, 10.00)
 - Portals extra: `hall-s-door` (13.00, 10.00) to (15.00, 10.00)
@@ -249,8 +221,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### mine: `3a055bc096fc4ebb99c0d63b27fd9ca5` (mine-seg-1)
 
-![mine, `3a055bc096fc4ebb99c0d63b27fd9ca5`: the reference and the trace over the map](pictures/3a055bc096fc4ebb99c0d63b27fd9ca5-1950f86dc698.webp)
-
 - Portals missing: (10.00, 5.00) to (12.00, 5.00); (7.32, 14.55) to (8.08, 15.20); (0.10, 3.05) to (0.10, 4.05)
 - Portals extra: `gate-top` (9.70, 4.95) to (12.05, 5.00); `door-sw` (7.45, 14.63) to (8.00, 15.10)
 - Portals blocked: none
@@ -258,8 +228,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: `brazier-a` (14.46, 8.60); `brazier-se` (13.90, 23.10)
 
 ### tavern: `2e57ad68c01147cfb5c6b79c567c1ae5` (01-sample-sonnet)
-
-![tavern, `2e57ad68c01147cfb5c6b79c567c1ae5`: the reference and the trace over the map](pictures/2e57ad68c01147cfb5c6b79c567c1ae5-0d9cb01c217e.webp)
 
 - Portals missing: (12.00, 4.00) to (12.00, 5.00); (12.00, 7.00) to (12.00, 8.00); (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (11.00, 8.00) to (11.00, 7.00); (11.00, 5.00) to (11.00, 4.00); (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (12.99, 20.00) to (10.01, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: none
@@ -269,8 +237,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `ac70d4fb1a124f349c7574091b786e53` (02-sample-sonnet-medium)
 
-![tavern, `ac70d4fb1a124f349c7574091b786e53`: the reference and the trace over the map](pictures/ac70d4fb1a124f349c7574091b786e53-0d9cb01c217e.webp)
-
 - Portals missing: (12.00, 4.00) to (12.00, 5.00); (12.00, 7.00) to (12.00, 8.00); (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (11.00, 8.00) to (11.00, 7.00); (11.00, 5.00) to (11.00, 4.00); (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (12.99, 20.00) to (10.01, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: none
 - Portals blocked: (12.00, 4.00) to (12.00, 5.00), 100.0% covered; (12.00, 7.00) to (12.00, 8.00), 100.0% covered; (12.00, 10.00) to (12.00, 11.00), 100.0% covered; (11.00, 11.00) to (11.00, 10.00), 100.0% covered; (11.00, 8.00) to (11.00, 7.00), 100.0% covered; (11.00, 5.00) to (11.00, 4.00), 100.0% covered; (18.88, 20.00) to (18.12, 20.00), 100.0% covered; (15.88, 20.00) to (15.12, 20.00), 100.0% covered; (12.99, 20.00) to (10.01, 20.00), 100.0% covered; (7.88, 20.00) to (7.12, 20.00), 100.0% covered; (5.00, 18.88) to (5.00, 18.12), 100.0% covered; (5.00, 16.88) to (5.00, 16.12), 100.0% covered; (6.23, 13.77) to (6.77, 13.23), 100.0% covered; (8.00, 10.88) to (8.00, 10.12), 100.0% covered; (8.00, 7.88) to (8.00, 7.12), 100.0% covered; (8.00, 4.88) to (8.00, 4.12), 100.0% covered; (11.00, 3.00) to (12.00, 3.00), 100.0% covered; (15.00, 4.12) to (15.00, 4.88), 100.0% covered; (15.00, 6.12) to (15.00, 6.88), 100.0% covered; (18.12, 8.00) to (18.88, 8.00), 100.0% covered; (21.00, 9.12) to (21.00, 9.88), 100.0% covered; (21.00, 13.12) to (21.00, 13.88), 100.0% covered; (21.00, 16.12) to (21.00, 16.88), 100.0% covered
@@ -278,8 +244,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: `l1` (16.00, 8.40); `l3` (16.00, 11.70)
 
 ### tavern: `e3b3e892b27c4001b15f56196085e544` (03-sample-sonnet-look-first)
-
-![tavern, `e3b3e892b27c4001b15f56196085e544`: the reference and the trace over the map](pictures/e3b3e892b27c4001b15f56196085e544-0d9cb01c217e.webp)
 
 - Portals missing: (12.00, 4.00) to (12.00, 5.00); (12.00, 7.00) to (12.00, 8.00); (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (11.00, 8.00) to (11.00, 7.00); (11.00, 5.00) to (11.00, 4.00); (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (12.99, 20.00) to (10.01, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: none
@@ -289,8 +253,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `2a133c44d7bc492c81bc2645d296dfc8` (04-sample-sonnet-limits)
 
-![tavern, `2a133c44d7bc492c81bc2645d296dfc8`: the reference and the trace over the map](pictures/2a133c44d7bc492c81bc2645d296dfc8-0d9cb01c217e.webp)
-
 - Portals missing: (12.00, 4.00) to (12.00, 5.00); (12.00, 7.00) to (12.00, 8.00); (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (11.00, 8.00) to (11.00, 7.00); (11.00, 5.00) to (11.00, 4.00); (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (12.99, 20.00) to (10.01, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: none
 - Portals blocked: (12.00, 4.00) to (12.00, 5.00), 100.0% covered; (12.00, 7.00) to (12.00, 8.00), 100.0% covered; (12.00, 10.00) to (12.00, 11.00), 100.0% covered; (11.00, 11.00) to (11.00, 10.00), 100.0% covered; (11.00, 8.00) to (11.00, 7.00), 100.0% covered; (11.00, 5.00) to (11.00, 4.00), 100.0% covered; (18.88, 20.00) to (18.12, 20.00), 100.0% covered; (15.88, 20.00) to (15.12, 20.00), 100.0% covered; (12.99, 20.00) to (10.01, 20.00), 100.0% covered; (7.88, 20.00) to (7.12, 20.00), 100.0% covered; (5.00, 18.88) to (5.00, 18.12), 100.0% covered; (5.00, 16.88) to (5.00, 16.12), 100.0% covered; (6.23, 13.77) to (6.77, 13.23), 100.0% covered; (8.00, 10.88) to (8.00, 10.12), 100.0% covered; (8.00, 7.88) to (8.00, 7.12), 100.0% covered; (8.00, 4.88) to (8.00, 4.12), 100.0% covered; (11.00, 3.00) to (12.00, 3.00), 100.0% covered; (15.00, 4.12) to (15.00, 4.88), 100.0% covered; (15.00, 6.12) to (15.00, 6.88), 100.0% covered; (18.12, 8.00) to (18.88, 8.00), 100.0% covered; (21.00, 9.12) to (21.00, 9.88), 100.0% covered; (21.00, 13.12) to (21.00, 13.88), 100.0% covered; (21.00, 16.12) to (21.00, 16.88), 100.0% covered
@@ -298,8 +260,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### tavern: `34ebcc15e01f4932a39aec3c62329768` (05-sample-sonnet-no-hurry)
-
-![tavern, `34ebcc15e01f4932a39aec3c62329768`: the reference and the trace over the map](pictures/34ebcc15e01f4932a39aec3c62329768-0d9cb01c217e.webp)
 
 - Portals missing: (12.00, 4.00) to (12.00, 5.00); (12.00, 7.00) to (12.00, 8.00); (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (11.00, 8.00) to (11.00, 7.00); (11.00, 5.00) to (11.00, 4.00); (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (12.99, 20.00) to (10.01, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: none
@@ -309,8 +269,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `d83bac5cba62468aa0ae22c23152223d` (06-sample-opus-medium)
 
-![tavern, `d83bac5cba62468aa0ae22c23152223d`: the reference and the trace over the map](pictures/d83bac5cba62468aa0ae22c23152223d-0d9cb01c217e.webp)
-
 - Portals missing: none
 - Portals extra: none
 - Portals blocked: none
@@ -318,8 +276,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### tavern: `e93220e13b83459da22e52eecd86f201` (07-sample-sonnet-high)
-
-![tavern, `e93220e13b83459da22e52eecd86f201`: the reference and the trace over the map](pictures/e93220e13b83459da22e52eecd86f201-0d9cb01c217e.webp)
 
 - Portals missing: none
 - Portals extra: none
@@ -329,8 +285,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `62fdc85f0b1e43d2979535322b4c0678` (10-sample-sol-medium)
 
-![tavern, `62fdc85f0b1e43d2979535322b4c0678`: the reference and the trace over the map](pictures/62fdc85f0b1e43d2979535322b4c0678-0d9cb01c217e.webp)
-
 - Portals missing: none
 - Portals extra: none
 - Portals blocked: none
@@ -338,8 +292,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: none
 
 ### tavern: `2f5266d06ed14a83b7fcdf35ee13f56c` (12-sample-neon-medium)
-
-![tavern, `2f5266d06ed14a83b7fcdf35ee13f56c`: the reference and the trace over the map](pictures/2f5266d06ed14a83b7fcdf35ee13f56c-0d9cb01c217e.webp)
 
 - Portals missing: (18.88, 20.00) to (18.12, 20.00); (15.88, 20.00) to (15.12, 20.00); (7.88, 20.00) to (7.12, 20.00); (5.00, 18.88) to (5.00, 18.12); (5.00, 16.88) to (5.00, 16.12); (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88); (18.12, 8.00) to (18.88, 8.00); (21.00, 9.12) to (21.00, 9.88); (21.00, 13.12) to (21.00, 13.88); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: `win-nw1` (8.00, 4.00) to (8.00, 5.00); `win-nw2` (8.00, 7.00) to (8.00, 8.00); `win-nw3` (8.00, 10.00) to (8.00, 11.00); `win-ne1` (15.00, 4.00) to (15.00, 5.00); `win-ne2` (15.00, 6.00) to (15.00, 7.00); `win-kn` (18.00, 8.00) to (19.00, 8.00); `win-ke` (21.00, 9.00) to (21.00, 10.00); `win-e1` (21.00, 13.00) to (21.00, 14.00); `win-e2` (21.00, 16.00) to (21.00, 17.00); `win-s1` (7.00, 20.00) to (8.00, 20.00); `win-s2` (15.00, 20.00) to (16.00, 20.00); `win-s3` (18.00, 20.00) to (19.00, 20.00); `win-w1` (5.00, 16.00) to (5.00, 17.00); `win-w2` (5.00, 18.00) to (5.00, 19.00); `win-diag` (6.85, 13.15) to (6.15, 13.85)
@@ -349,8 +301,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `edcdf6477717439e845c804ef8d84a5b` (tavern-1)
 
-![tavern, `edcdf6477717439e845c804ef8d84a5b`: the reference and the trace over the map](pictures/edcdf6477717439e845c804ef8d84a5b-0d9cb01c217e.webp)
-
 - Portals missing: (12.99, 20.00) to (10.01, 20.00); (11.00, 3.00) to (12.00, 3.00); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: `p-w5-d2` (11.50, 20.00) to (10.10, 20.00); `p-w5-d1` (12.90, 20.00) to (11.50, 20.00); `p-w12-gap` (19.30, 12.00) to (20.00, 12.00)
 - Portals blocked: (11.00, 3.00) to (12.00, 3.00), 100.0% covered; (21.00, 16.12) to (21.00, 16.88), 100.0% covered
@@ -358,8 +308,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: `lamp-e1` (16.00, 8.35); `lamp-e2` (16.00, 11.75)
 
 ### tavern: `13b9d9cf1a4c401c8ec7dd1b93c2b92d`
-
-![tavern, `13b9d9cf1a4c401c8ec7dd1b93c2b92d`: the reference and the trace over the map](pictures/13b9d9cf1a4c401c8ec7dd1b93c2b92d-0d9cb01c217e.webp)
 
 - Portals missing: (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (15.00, 4.12) to (15.00, 4.88); (15.00, 6.12) to (15.00, 6.88)
 - Portals extra: `p-diag` (6.70, 13.30) to (6.30, 13.70)
@@ -369,8 +317,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `46d5471f31624c90a6fcf451fb5b52cd`
 
-![tavern, `46d5471f31624c90a6fcf451fb5b52cd`: the reference and the trace over the map](pictures/46d5471f31624c90a6fcf451fb5b52cd-0d9cb01c217e.webp)
-
 - Portals missing: none
 - Portals extra: `p-e-door` (19.40, 12.05) to (20.10, 12.05); `p-alcove` (17.05, 9.10) to (17.05, 10.20)
 - Portals blocked: none
@@ -379,8 +325,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 
 ### tavern: `ff4cb88a3b92456b932889a38f9ac3cd`
 
-![tavern, `ff4cb88a3b92456b932889a38f9ac3cd`: the reference and the trace over the map](pictures/ff4cb88a3b92456b932889a38f9ac3cd-0d9cb01c217e.webp)
-
 - Portals missing: (6.23, 13.77) to (6.77, 13.23); (8.00, 10.88) to (8.00, 10.12); (8.00, 7.88) to (8.00, 7.12); (8.00, 4.88) to (8.00, 4.12); (11.00, 3.00) to (12.00, 3.00); (18.12, 8.00) to (18.88, 8.00)
 - Portals extra: `p-D3` (6.20, 13.80) to (6.60, 13.40); `p-h` (19.50, 12.00) to (20.00, 12.00); `p-t` (18.40, 8.00) to (19.00, 8.00)
 - Portals blocked: (8.00, 10.88) to (8.00, 10.12), 100.0% covered; (8.00, 7.88) to (8.00, 7.12), 100.0% covered; (8.00, 4.88) to (8.00, 4.12), 100.0% covered; (11.00, 3.00) to (12.00, 3.00), 100.0% covered
@@ -388,8 +332,6 @@ A figure is the mean over the group's traces where it is a number; the number of
 - Light sources extra: `l2` (16.00, 8.60); `l3` (16.00, 11.90)
 
 ### tavern: `debcf30090ab4037a015fb3a6b7ce05a` (tavern-seg-1)
-
-![tavern, `debcf30090ab4037a015fb3a6b7ce05a`: the reference and the trace over the map](pictures/debcf30090ab4037a015fb3a6b7ce05a-0d9cb01c217e.webp)
 
 - Portals missing: (12.00, 10.00) to (12.00, 11.00); (11.00, 11.00) to (11.00, 10.00); (12.99, 20.00) to (10.01, 20.00); (21.00, 16.12) to (21.00, 16.88)
 - Portals extra: `door-e-c` (11.00, 10.20) to (11.00, 10.90); `door-f-c` (12.00, 10.20) to (12.00, 10.90); `door-s` (19.10, 12.07) to (20.00, 12.05); `door-s1` (10.10, 20.00) to (11.55, 20.00); `door-s2` (11.55, 20.00) to (12.95, 20.00); `win-e` (21.07, 16.00) to (21.07, 17.00)
