@@ -291,10 +291,16 @@ test("a reload restores the model of the last trace, the tool-call setting and t
   await expect(page.getByRole("region", { name: "Model thinking" }).getByRole("listitem").first()).toBeVisible();
   await expectNoAxeViolations(page);
 
-  // Exactly three things are kept, under one key (FR-089).
+  // Exactly these are kept, under one key (FR-089): the three, and from feature 004 whether
+  // to segment the map, which nothing here has set.
   expect(await stored(page)).toEqual({
     keys: [PREFERENCES_KEY],
-    preferences: { lastModelId: model.id, showToolCalls: !settings.default_show_tool_calls, theme: otherTheme },
+    preferences: {
+      lastModelId: model.id,
+      showToolCalls: !settings.default_show_tool_calls,
+      theme: otherTheme,
+      segmentMap: null,
+    },
   });
   expect(await page.evaluate(() => window.sessionStorage.length)).toBe(0);
 
@@ -363,7 +369,12 @@ test.describe("on a first visit", () => {
 
     await themeSwitch(page).click();
     const other = settings.default_theme === "dark" ? "light" : "dark";
-    expect((await stored(page)).preferences).toEqual({ lastModelId: null, showToolCalls: null, theme: other });
+    expect((await stored(page)).preferences).toEqual({
+      lastModelId: null,
+      showToolCalls: null,
+      theme: other,
+      segmentMap: null,
+    });
     await expectNoAxeViolations(page);
   });
 });

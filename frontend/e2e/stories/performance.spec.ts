@@ -1,7 +1,9 @@
-// SC-007, on a screen that holds a long trace (T116): with 2,000 items on the map and 500
-// lines in the feed, typing in the columns field and switching a layer each update the
+// Spec SC-019 of feature 004 (T017; first SC-007 of feature 002, T116, at 500 lines), on a
+// screen that holds a long trace: with 2,000 items on the map and 2,000 lines in the feed,
+// changes and removals among them, typing in the columns field and switching a layer each update the
 // screen within 200 milliseconds, a scroll of the feed from its top to its end has no frame
-// longer than 100 milliseconds, and every line is still in the document.
+// longer than 100 milliseconds, and every line is still in the document. This is the one
+// measurement of the feed (spec FR-065).
 //
 // The trace is the test-only scenario "long-feed" (e2e/fixtures/long-feed.mjs), mounted into
 // the stand-in by compose.e2e.yaml for this file alone. Each measure is taken in five runs
@@ -14,7 +16,7 @@
 // what it is once every line has been drawn are both recorded, at both widths.
 import type { Locator, Page } from "@playwright/test";
 
-import { FEED_LINES, LONG_FEED, PLACED_ITEMS } from "../fixtures/long-feed.mjs";
+import { CHANGE_LINES, FEED_LINES, LONG_FEED, PLACED_ITEMS } from "../fixtures/long-feed.mjs";
 import { expect, test } from "../fixtures/images";
 import {
   choose,
@@ -30,9 +32,9 @@ import {
   type GivenMap,
 } from "../support/workspace";
 
-/** SC-007: the screen follows a typed value and a switched layer within this long. */
+/** SC-019: the screen follows a typed value and a switched layer within this long. */
 const UPDATE_MS = 200;
-/** SC-007: no frame of the feed's scroll is longer than this. */
+/** SC-019: no frame of the feed's scroll is longer than this. */
 const FRAME_MS = 100;
 /** How many times each measure is taken; the median is what counts. */
 const RUNS = 5;
@@ -154,9 +156,12 @@ async function run(page: Page, map: GivenMap): Promise<Run> {
   // in the tests' short duration, for the record.
   const traceSeconds = (Date.now() - started) / 1000;
 
-  // What SC-007 speaks of is on the screen: every item, and every line (SC-007, FR-043).
+  // What SC-019 speaks of is on the screen: every item, all of them accepted, and every
+  // line, those of the changes and removals among them.
   await expect(placed(page, map)).toHaveCount(PLACED_ITEMS);
+  await expect(drawing(page, map.name).locator('[data-layer="geometry"] [data-state="provisional"]')).toHaveCount(0);
   await expect(feed(page).getByRole("listitem")).toHaveCount(FEED_LINES);
+  await expect(feed(page).locator('li[data-kind="change"]')).toHaveCount(CHANGE_LINES);
 
   // A layer switched off and on again. The switch is in the map column.
   await showMapColumn(page);
@@ -191,7 +196,7 @@ async function run(page: Page, map: GivenMap): Promise<Run> {
 }
 
 test(
-  "with 2,000 items on the map and 500 lines in the feed, a typed value and a switched layer are followed within 200 ms, the feed scrolls with no frame over 100 ms, and every line is kept (SC-007)",
+  "with 2,000 items on the map and 2,000 lines in the feed, a typed value and a switched layer are followed within 200 ms, the feed scrolls with no frame over 100 ms, and every line is kept (SC-019)",
   { tag: [SCENARIO_TAG, "@one-theme"] },
   async ({ page, images, viewport }, testInfo) => {
     test.setTimeout(RUNS * 120_000);
@@ -221,7 +226,7 @@ test(
     const medians = Object.fromEntries(
       Object.entries(figures).map(([name, value]) => [name, Array.isArray(value) ? median(value) : value]),
     );
-    // The figures, for the record under T116 in tasks.md.
+    // The figures, for the record under T017 in tasks.md.
     console.log(`performance (${testInfo.project.name}): runs ${JSON.stringify(figures)}`);
     console.log(`performance (${testInfo.project.name}): medians ${JSON.stringify(medians)}`);
     await testInfo.attach("performance.json", {

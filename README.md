@@ -184,6 +184,9 @@ npm run e2e -- --build          # builds the stand-in and frontend images first
 Without `--build` nothing is built, so after a change under `frontend/src` or `standin/`
 rebuild first. The images are not rebuilt otherwise.
 
+- Stop the real backend first: `docker compose stop tracer`. It holds the network name
+  `backend` together with the stand-in and would answer some of the tests' requests. With
+  the tracer running, the script says so in one line and exits with 1; it does not stop it.
 - Run one suite at a time.
   The stand-in holds a single map, so the workspace must not be open in a browser while the end-to-end suite runs.
   A second page replaces the map of the test that is running.
@@ -194,7 +197,7 @@ rebuild first. The images are not rebuilt otherwise.
 - Tags in a test's title choose where it runs. `@scenario:<name>` names the scenario it needs;
   with no tag a test runs under `success`. `@one-project` runs it in `1280-dark` only;
   `@one-theme` runs it in the dark theme.
-- `long-feed` is a scenario for the performance test only: 2,000 items and 500 feed
+- `long-feed` is a scenario for the performance test only: 2,000 items and 2,000 feed
   lines. It is made into `config/.e2e/long-feed.json` and mounted by
   [`compose.e2e.yaml`](compose.e2e.yaml), which nothing else uses. It is never in
   `standin/scenarios/`, so the stand-in's image holds exactly the six scenarios above.

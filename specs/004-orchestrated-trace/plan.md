@@ -357,7 +357,7 @@ included, has a test before the code that satisfies it.
 | Record | `tracer/tests/contract/` | A team record validates against the schema; its counts add up (spec SC-013) |
 | Stand-in | `standin/tests/unit/` | The new scripted events and their faults; the six old scenarios play as before |
 | Screen, unit | `frontend/src/**/*.test.ts(x)` | The machine for each new event and each unknown identifier; preferences; messages; the marks; the switch |
-| Screen, end to end | `frontend/e2e/` | `changes.spec.ts`; the switch in `us6`; the keyboard; performance at 2,000 feed lines. Run in every project before a commit that touches layout or a shared component |
+| Screen, end to end | `frontend/e2e/` | `changes.spec.ts`; the switch in `us6`; the keyboard; performance at 2,000 feed lines. Run in every project at two points: when the screen work of the feature is complete, and at its end (T057); never at a task checkpoint |
 | Live, on request | `tracer/tests/live/` | Unchanged |
 
 No test is added for any width other than 1280 px.
