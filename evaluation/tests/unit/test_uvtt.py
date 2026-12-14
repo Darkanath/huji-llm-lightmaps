@@ -21,6 +21,8 @@ from tests.made_up import CELL, COLUMNS, ROWS, image_text, uvtt, write_json
 from tests.support import evaluation_table, write_config
 
 CASTLE = MapSettings("castle", "castle.dd2vtt", ("castle_map",), COLUMNS, ROWS)
+OVERLAP = 1e-9
+"""`overlap_tolerance_cells`, for a reference's wall length."""
 
 
 def settings(tmp_path: Path) -> Settings:
@@ -90,7 +92,7 @@ def write_references(tmp_path: Path) -> Path:
 
 def test_a_reference_is_read(tmp_path: Path) -> None:
     folder = write_references(tmp_path)
-    reference = read_reference(folder, CASTLE)
+    reference = read_reference(folder, CASTLE, OVERLAP)
     raw = (folder / "castle.dd2vtt").read_bytes()
     assert reference.map == "castle"
     assert reference.file == "castle.dd2vtt"
@@ -112,10 +114,20 @@ def test_a_reference_is_read(tmp_path: Path) -> None:
 
 
 def test_a_reference_counts_what_it_read(tmp_path: Path) -> None:
-    counts = read_reference(write_references(tmp_path), CASTLE).counts
+    counts = read_reference(write_references(tmp_path), CASTLE, OVERLAP).counts
     assert (counts.polylines, counts.pieces, counts.pieces_of_no_length) == (2, 3, 1)
     assert counts.wall_length == 7  # 4 along the top, 3 down the side, 0 for the point
     assert (counts.portals, counts.lights) == (1, 2)
+
+
+def test_a_reference_wall_drawn_twice_is_its_length_once(tmp_path: Path) -> None:
+    # The top wall, 4 cells, and its first 3 cells drawn again: 4 cells, not 7 (research R4).
+    folder = tmp_path / "references"
+    folder.mkdir()
+    write_json(folder / "castle.dd2vtt", uvtt(walls=[[(0, 0), (4, 0)], [(0, 0), (3, 0)]]))
+    counts = read_reference(folder, CASTLE, OVERLAP).counts
+    assert counts.pieces == 2
+    assert counts.wall_length == 4
 
 
 def test_every_reference_is_read_in_the_order_of_the_maps(tmp_path: Path) -> None:
@@ -129,7 +141,7 @@ def _refused(tmp_path: Path, document: Any, *, raw: str | None = None) -> str:
     path = folder / "castle.dd2vtt"
     path.write_text(raw if raw is not None else json.dumps(document), encoding="utf-8")
     with pytest.raises(ReferenceFault) as caught:
-        read_reference(folder, CASTLE)
+        read_reference(folder, CASTLE, OVERLAP)
     message = str(caught.value)
     assert message.startswith(f"{path}: "), message
     return message.removeprefix(f"{path}: ")
@@ -202,7 +214,7 @@ def test_a_map_with_no_reference_file_is_refused(tmp_path: Path) -> None:
     folder = tmp_path / "references"
     folder.mkdir()
     with pytest.raises(ReferenceFault, match=rf"^{folder / 'castle.dd2vtt'}: cannot be read: "):
-        read_reference(folder, CASTLE)
+        read_reference(folder, CASTLE, OVERLAP)
 
 
 def test_every_faulty_reference_is_named_at_once(tmp_path: Path) -> None:

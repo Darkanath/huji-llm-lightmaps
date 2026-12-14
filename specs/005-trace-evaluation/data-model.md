@@ -126,6 +126,14 @@ without being named.
 - An export in a folder that holds records of exactly one trace is that trace's export
   (FR-027). The trace is scored from each, the row holds the record's scores, and
   `export_agrees` says whether every number of the two is within `same_score_tolerance`.
+- When that trace's record is "not scorable from the record", "cannot be read" or "record
+  version not known", the trace is scored from the export, and its row says it was scored
+  from the export, with the record's reason. The row keeps the trace id (the record's file
+  name, if the record gives none) and has nothing else of the record; `export_agrees` is
+  not known. If the export cannot be scored either (it cannot be read, has no reference,
+  or its grid differs), the trace is listed once as not scored, with the record's reason.
+  A record not scored for another reason (no reference, or a grid that differs from the
+  reference's) is not scored from its export.
 - Any other export is a trace of its own, without a record (OQ-2).
 
 ## 4. Stage list: `evaluation/traces/stages.toml`

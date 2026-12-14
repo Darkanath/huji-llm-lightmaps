@@ -152,19 +152,19 @@ hand-worked made-up maps (spec FR-040)
 
 ### Scoring (each task: tests first)
 
-- [ ] T012 [P] [US1] Walls in `evaluation/tests/unit/test_walls.py` then
+- [X] T012 [P] [US1] Walls in `evaluation/tests/unit/test_walls.py` then
   `evaluation/src/evaluation/walls.py`: non-overlapping pieces (R4, with
   `overlap_tolerance_cells`), found and right lengths by united intervals (R3), walls off
   by the midpoint rule (R5), and the found, missed, right and invented intervals kept for
   the picture. Result as DM 5, table "Walls": `reference_length`, `traced_length`, `found_length`,
   `right_length`, `found`, `right`, `off`, `pieces` (`combined` is T016's). A case for the
   known effect of the spec's edge case: traced wall within the distance of a jamb is right
-- [ ] T013 [P] [US1] The assignment in `evaluation/tests/unit/test_matching.py` then
+- [X] T013 [P] [US1] The assignment in `evaluation/tests/unit/test_matching.py` then
   `evaluation/src/evaluation/matching.py` (R6): a table of costs with pairs that may not
   match; most matches before least total cost; costs compared as (distance, traced
   position); cases: nearest-first would lose a match, the tie, no pair allowed, more traced
   than reference and the reverse, empty sides
-- [ ] T014 [US1] Portals in `evaluation/tests/unit/test_portals.py` then
+- [X] T014 [US1] Portals in `evaluation/tests/unit/test_portals.py` then
   `evaluation/src/evaluation/portals.py`: may-match and the pair's distance (R6), each
   condition on each side of its limit; the result as DM 5, table "Portals and light sources": `reference`,
   `traced`, `matched`, `found`, `right`, `missing[]`, `extra[]` (with the item's `id` where
@@ -172,33 +172,33 @@ hand-worked made-up maps (spec FR-040)
   `blocked[]`, with the cases: a wall across (blocked), walls that stop at both
   jambs (not blocked), a wall meeting a jamb at a right angle (not blocked), a traced
   portal nearby (not blocked), covering just under and at `blocked_share`
-- [ ] T015 [P] [US1] Light sources in `evaluation/tests/unit/test_lights.py` then
+- [X] T015 [P] [US1] Light sources in `evaluation/tests/unit/test_lights.py` then
   `evaluation/src/evaluation/lights.py`: may-match within `light_distance_cells` and the pair's
   distance (R6); the result as DM 5, table "Portals and light sources": `reference`,
   `traced`, `matched`, `found`, `right`, `missing[]`, `extra[]`, each with its position
-- [ ] T016 [US1] One score in `evaluation/tests/unit/test_score.py` then
+- [X] T016 [US1] One score in `evaluation/tests/unit/test_score.py` then
   `evaluation/src/evaluation/score.py`: a reference, a trace's items and the settings in,
   a score out; no file read, nothing printed. DM 5, `combined`, for each of the three kinds, as
   "The combined figure" there defines it; every not-a-number case of DM 5 (`found`:
   nothing to find; `right`: nothing placed; `combined`: blank; table "Walls", `off`:
   blank); spec FR-021: no figure across kinds
-- [ ] T017 [US1] The hand-worked cases in `evaluation/tests/cases/test_cases.py`, as one
+- [X] T017 [US1] The hand-worked cases in `evaluation/tests/cases/test_cases.py`, as one
   table, each row a made-up map, a trace and the score worked out by hand with the working
   in a comment, compared to 1e-9 (spec SC-003): the list of plan.md "Testing", row
   "Hand-worked cases", which covers spec FR-040 and acceptance scenarios 1.2 to 1.5
-- [ ] T018 [US1] The references in `evaluation/tests/references/test_self_and_empty.py`:
+- [X] T018 [US1] The references in `evaluation/tests/references/test_self_and_empty.py`:
   each committed reference against itself (spec SC-001) and against an empty trace (spec
   SC-002)
 
 ### The command for one trace
 
-- [ ] T019 [US1] Finding and joining in `evaluation/tests/unit/test_traces.py` then
+- [X] T019 [US1] Finding and joining in `evaluation/tests/unit/test_traces.py` then
   `evaluation/src/evaluation/traces.py`: what a file is (DM 3 "What a file is"); folders
   walked, names sorted; the map of a record and of an export (R8) and `no reference`; the
   grid check (R10) and `grid differs from the reference's`; "One trace, one row" of DM 3
   (duplicates by trace id, the export of a folder with one trace, an export alone);
   skipped files
-- [ ] T020 [US1] `evaluate score` printing in `evaluation/tests/cli/test_score_prints.py`
+- [X] T020 [US1] `evaluate score` printing in `evaluation/tests/cli/test_score_prints.py`
   then `evaluation/src/evaluation/cli.py` and `evaluation/src/evaluation/run.py`: steps 1,
   2, 4 and 5 of CMD "Order of work" (settings, references with their printed lines,
   traces, one printed line per trace with scores or reason), the exit statuses of CMD, and

@@ -19,16 +19,23 @@ SETTINGS = load({CONFIG_VARIABLE: str(ROOT / "config" / "lightmaps.toml")})
 
 def reference(name: str) -> Reference:
     found = next(m for m in SETTINGS.maps if m.name == name)
-    return read_reference(ROOT / SETTINGS.references_dir, found)
+    return read_reference(
+        ROOT / SETTINGS.references_dir, found, SETTINGS.scoring.overlap_tolerance_cells
+    )
 
 
 # map: polylines, pieces, pieces of no length, wall length, portals, light sources,
-# shortest and longest portal.
+# shortest and longest portal. The wall length is the reference's total, with length drawn
+# twice counted once (research R4): what walls found is a share of.
 EXPECTED = {
     "castle": (8, 168, 1, 193.511, 17, 6, 0.79, 1.02),
-    "mine": (11, 832, 0, 188.625, 4, 6, 1.00, 1.99),
+    "mine": (11, 832, 0, 188.474, 4, 6, 1.00, 1.99),
     "tavern": (35, 50, 4, 87.832, 23, 6, 0.76, 2.98),
 }
+
+# The plain sum of every piece's length. Only the mine's differs from its total: four of
+# its pieces are drawn twice, 0.151 cell in all.
+PLAIN_SUM = {"castle": 193.511, "mine": 188.625, "tavern": 87.832}
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -42,6 +49,7 @@ def test_the_counts_of_each_reference(name: str) -> None:
         no_length,
     )
     assert round(counts.wall_length, 3) == wall_length
+    assert round(math.fsum(length(w.piece) for w in found.items.walls), 3) == PLAIN_SUM[name]
     assert (counts.portals, counts.lights) == (portals, lights)
     portal_lengths = [length(p.piece) for p in found.items.portals]
     assert round(min(portal_lengths), 2) == shortest

@@ -28,6 +28,7 @@ from PIL import Image, UnidentifiedImageError
 from evaluation.config import MapSettings, Settings
 from evaluation.geometry import Piece, Point, length
 from evaluation.items import Grid, Items, Light, NotScored, Portal, Wall
+from evaluation.walls import non_overlapping, total_length
 
 
 class ReferenceFault(Exception):
@@ -43,7 +44,7 @@ class ReferenceCounts:
     """Every straight piece, those of no length included."""
     pieces_of_no_length: int
     wall_length: float
-    """The sum of the pieces' lengths, in cells."""
+    """The total wall length in cells, length drawn twice counted once (research R4)."""
     portals: int
     lights: int
 
@@ -103,7 +104,13 @@ def read_references(settings: Settings) -> tuple[Reference, ...]:
     faults: list[str] = []
     for map_settings in settings.maps:
         try:
-            found.append(read_reference(settings.references_dir, map_settings))
+            found.append(
+                read_reference(
+                    settings.references_dir,
+                    map_settings,
+                    settings.scoring.overlap_tolerance_cells,
+                )
+            )
         except ReferenceFault as fault:
             faults.append(str(fault))
     if faults:
@@ -111,8 +118,11 @@ def read_references(settings: Settings) -> tuple[Reference, ...]:
     return tuple(found)
 
 
-def read_reference(folder: Path, map_settings: MapSettings) -> Reference:
-    """The reference of one map, from `folder`, checked against the map's grid."""
+def read_reference(folder: Path, map_settings: MapSettings, overlap_tolerance: float) -> Reference:
+    """The reference of one map, from `folder`, checked against the map's grid.
+
+    `overlap_tolerance` is the setting `overlap_tolerance_cells`, for its wall length.
+    """
     path = folder / map_settings.reference
     try:
         raw = path.read_bytes()
@@ -136,7 +146,7 @@ def read_reference(folder: Path, map_settings: MapSettings) -> Reference:
             polylines=len(document.polylines),
             pieces=len(walls),
             pieces_of_no_length=sum(1 for w in walls if length(w.piece) == 0),
-            wall_length=math.fsum(length(w.piece) for w in walls),
+            wall_length=total_length(non_overlapping([w.piece for w in walls], overlap_tolerance)),
             portals=len(document.portals),
             lights=len(document.lights),
         ),

@@ -11,6 +11,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from evaluation.config import Scoring
+from evaluation.geometry import Piece, Point
+
 type Table = dict[str, Any]
 
 
@@ -100,3 +103,22 @@ def write_config(folder: Path, evaluation: Mapping[str, Any], **other: Any) -> P
     path = folder / "lightmaps.toml"
     path.write_text(toml({**other, "evaluation": evaluation}), encoding="utf-8")
     return path
+
+
+def scoring(**changed: float) -> Scoring:
+    """The scoring settings at the starting values of data-model.md section 1, or changed."""
+    values: dict[str, float] = {
+        "wall_distance_cells": 0.25,
+        "portal_distance_cells": 0.25,
+        "portal_length_tolerance": 0.25,
+        "light_distance_cells": 1.0,
+        "blocked_share": 0.5,
+        "walls_off_step_cells": 0.01,
+        "overlap_tolerance_cells": 1e-9,
+        "same_score_tolerance": 1e-9,
+    }
+    return Scoring(**{**values, **changed})
+
+
+def piece(ax: float, ay: float, bx: float, by: float) -> Piece:
+    return Piece(Point(ax, ay), Point(bx, by))

@@ -32,7 +32,10 @@ Beyond the facts already in the spec ("What the repository shows").
   castle-1 (`074648Z`) have no `agent`, no `segment_requested`, no `roles` and no `tiles`.
   By the spec's assumption ("a record without `agent` is the single agent") they would be
   filed as single-agent traces. See R9.
-- **The references.** Total wall length: castle 193.511 cells, mine 188.625, tavern 87.832.
+- **The references.** Total wall length, with length drawn twice counted once (R4): castle
+  193.511 cells, mine 188.474, tavern 87.832. This is what walls found is a share of. The
+  plain sum of the pieces is the same for the castle and the tavern and 188.625 for the
+  mine, four of whose pieces are drawn twice (0.151 cell in all; measured in T012).
   Pieces of no length: castle 1, mine 0, tavern 4 (the spec names only the castle's).
   Portal lengths: castle 0.79 to 1.02 cells, mine 1.00 to 1.99, tavern 0.76 to 2.98. The
   shortest wall piece of the mine is 0.011 cell.
