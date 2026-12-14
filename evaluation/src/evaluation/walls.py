@@ -208,30 +208,69 @@ def _off(
     return math.fsum(weighed) / found_length
 
 
+# --- By length, for walls and portals ----------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ByLength:
+    """Two sides' pieces made non-overlapping (R4), and what of each lies within the
+    distance of the other side (R3)."""
+
+    reference_length: float
+    traced_length: float
+    found_length: float
+    right_length: float
+    reference_parts: tuple[Part, ...]
+    traced_parts: tuple[Part, ...]
+    near: tuple[tuple[Piece, ...], ...]
+    """For each reference part, the traced pieces that came within the distance of it."""
+
+    @property
+    def found(self) -> float | None:
+        """None is "nothing to find": the reference has no length."""
+        return self.found_length / self.reference_length if self.reference_length > 0 else None
+
+    @property
+    def right(self) -> float | None:
+        """None is "nothing placed": the trace has no length."""
+        return self.right_length / self.traced_length if self.traced_length > 0 else None
+
+
+def by_length(
+    reference: Sequence[Piece], traced: Sequence[Piece], d: float, tolerance: float
+) -> ByLength:
+    """Found and right length of `traced` against `reference`, within `d`; pieces on one
+    line within `tolerance` are united first, so that length on top of length counts once."""
+    reference_pieces = non_overlapping(reference, tolerance)
+    traced_pieces = non_overlapping(traced, tolerance)
+    reference_parts, near = _parts(reference_pieces, traced_pieces, d)
+    traced_parts, _ = _parts(traced_pieces, reference_pieces, d)
+    return ByLength(
+        reference_length=total_length(reference_pieces),
+        traced_length=total_length(traced_pieces),
+        found_length=_covered_length(reference_parts),
+        right_length=_covered_length(traced_parts),
+        reference_parts=reference_parts,
+        traced_parts=traced_parts,
+        near=near,
+    )
+
+
 # --- The score --------------------------------------------------------------------------
 
 
 def score_walls(reference: Sequence[Piece], traced: Sequence[Piece], scoring: Scoring) -> WallScore:
     """The walls of a trace against its reference's."""
-    d = scoring.wall_distance_cells
-    reference_pieces = non_overlapping(reference, scoring.overlap_tolerance_cells)
-    traced_pieces = non_overlapping(traced, scoring.overlap_tolerance_cells)
-    reference_length = total_length(reference_pieces)
-    traced_length = total_length(traced_pieces)
-
-    reference_parts, near = _parts(reference_pieces, traced_pieces, d)
-    traced_parts, _ = _parts(traced_pieces, reference_pieces, d)
-    found_length = _covered_length(reference_parts)
-    right_length = _covered_length(traced_parts)
+    got = by_length(reference, traced, scoring.wall_distance_cells, scoring.overlap_tolerance_cells)
     return WallScore(
-        reference_length=reference_length,
-        traced_length=traced_length,
-        found_length=found_length,
-        right_length=right_length,
-        found=found_length / reference_length if reference_length > 0 else None,
-        right=right_length / traced_length if traced_length > 0 else None,
-        off=_off(reference_parts, near, scoring.walls_off_step_cells, found_length),
+        reference_length=got.reference_length,
+        traced_length=got.traced_length,
+        found_length=got.found_length,
+        right_length=got.right_length,
+        found=got.found,
+        right=got.right,
+        off=_off(got.reference_parts, got.near, scoring.walls_off_step_cells, got.found_length),
         pieces=len(traced),
-        reference_parts=reference_parts,
-        traced_parts=traced_parts,
+        reference_parts=got.reference_parts,
+        traced_parts=got.traced_parts,
     )

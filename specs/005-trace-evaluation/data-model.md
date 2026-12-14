@@ -167,7 +167,24 @@ One trace against its reference.
 | `off` | Research R5; blank when `found_length` is 0 |
 | `pieces` | The traced pieces read |
 
-**Portals and light sources.** Matched as research R6.
+**Portals.** Found and right by length, as walls (research R3, R4, with the portal
+distance); matched one to one as research R6 for `missing[]` and `extra[]` (the owner's
+decision of T031).
+
+| Field | Meaning |
+|---|---|
+| `reference`, `traced`, `matched` | Counts; `matched` by research R6 |
+| `reference_length`, `traced_length` | Totals after R4 |
+| `found_length`, `right_length` | Research R3, with the portal distance |
+| `found` | `found_length / reference_length`; "nothing to find" when the reference has no length |
+| `right` | `right_length / traced_length`; "nothing placed" when the trace has no length |
+| `combined` | Below |
+| `missing[]`, `extra[]`, `blocked[]` | As for light sources below; `blocked[]` as research R7 |
+
+A data file of `data_version` 1.0.0 has no portal lengths; its portals' found and right
+are `matched / reference` and `matched / traced`.
+
+**Light sources.** Matched as research R6.
 
 | Field | Meaning |
 |---|---|

@@ -1,6 +1,7 @@
-"""The data file of a run, `data_version` 1.0.0 (contracts/data-file.md; data-model.md
+"""The data file of a run, `data_version` 1.1.0 (contracts/data-file.md; data-model.md
 section 6): its model, how it is built from what a run found and scored, and how it is
-written and read.
+written and read. A file of 1.0.0, whose portals were found and right by count and have no
+lengths, is read too.
 
 The file holds no date, no label and no folder, only file names, and every number unrounded,
 so the same traces, references and settings give the same bytes (spec SC-007). A value that
@@ -26,7 +27,9 @@ from evaluation.stages import NOT_GIVEN, StageList, who
 from evaluation.traces import Trace
 from evaluation.uvtt import Reference
 
-DATA_VERSION: Final = "1.0.0"
+DATA_VERSION: Final = "1.1.0"
+COUNTED_PORTALS: Final = "1.0.0"
+"""The data version whose portals were found and right by count, with no lengths."""
 
 type Way = Literal["single agent", "team, unsegmented", "team, segmented", "not known"]
 """The way of tracing (data-model.md section 8); not known for an export alone."""
@@ -157,6 +160,12 @@ class PortalsData(_Data):
     reference: int
     traced: int
     matched: int
+    reference_length: float | None = None
+    traced_length: float | None = None
+    found_length: float | None = None
+    right_length: float | None = None
+    """The four lengths are in every file of 1.1.0, where found and right are by length; a
+    file of 1.0.0 has none of them, and its found and right are by count."""
     found: float | None
     right: float | None
     combined: float | None
@@ -165,9 +174,23 @@ class PortalsData(_Data):
     blocked: tuple[BlockedData, ...]
     """A subset of `missing`, by position."""
 
+    @property
+    def has_lengths(self) -> bool:
+        return self.reference_length is not None
+
     @model_validator(mode="after")
     def _rules(self) -> Self:
-        _shares_follow_the_rules(self.reference, self.traced, self.found, self.right, self.combined)
+        lengths = (self.reference_length, self.traced_length, self.found_length, self.right_length)
+        if all(length is None for length in lengths):
+            _shares_follow_the_rules(
+                self.reference, self.traced, self.found, self.right, self.combined
+            )
+        elif self.reference_length is None or self.traced_length is None or None in lengths:
+            raise ValueError("the portal lengths are all given or none of them")
+        else:
+            _shares_follow_the_rules(
+                self.reference_length, self.traced_length, self.found, self.right, self.combined
+            )
         return self
 
 
@@ -258,6 +281,10 @@ class DataFile(_Data):
             len(self.skipped),
         ) or counts.given != counts.scored + counts.not_scored:
             raise ValueError("counts do not add up to the rows, the not scored and the skipped")
+        if self.data_version != COUNTED_PORTALS and not all(
+            row.portals.has_lengths for row in self.rows
+        ):
+            raise ValueError(f"data version {self.data_version} needs the portal lengths")
         return self
 
 
@@ -335,6 +362,10 @@ def _scores(score: Score) -> tuple[WallsData, PortalsData, LightsData]:
             reference=portals.reference,
             traced=portals.traced,
             matched=portals.matched,
+            reference_length=portals.reference_length,
+            traced_length=portals.traced_length,
+            found_length=portals.found_length,
+            right_length=portals.right_length,
             found=portals.found,
             right=portals.right,
             combined=combined.portals,

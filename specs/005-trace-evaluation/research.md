@@ -145,6 +145,10 @@ exact integration (several times the code for a difference no report shows).
 
 ## R6. One-to-one matching (FR-015, FR-018)
 
+Since the owner's decision of T031, portals' found and right are by length, as walls'
+(R3, R4, with the portal distance); the matching below gives their missing and extra lists,
+and light sources' found and right.
+
 **Decision**: a table of costs between reference items and traced items of a kind, with a
 pair that may not match marked as such. The assignment with the most matches and, among
 those, the least total cost is found by the Hungarian method, written in the project

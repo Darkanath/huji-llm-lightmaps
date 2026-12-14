@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from evaluation.datafile import (
     DataFile,
     DataFileFault,
+    PortalsData,
     RowData,
     WallsData,
     build,
@@ -114,6 +115,10 @@ def test_a_row_of_a_record_of_the_single_agent(tmp_path: Path) -> None:
         "reference": 1,
         "traced": 1,
         "matched": 1,
+        "reference_length": 1.0,
+        "traced_length": 1.0,
+        "found_length": 1.0,
+        "right_length": 1.0,
         "found": 1.0,
         "right": 1.0,
         "combined": 1.0,
@@ -265,6 +270,66 @@ def test_a_block_that_breaks_a_null_rule_is_no_data(changed: dict[str, Any]) -> 
         WallsData.model_validate({**block, **changed})
 
 
+PORTALS: dict[str, Any] = {
+    "reference": 2,
+    "traced": 1,
+    "matched": 0,
+    "reference_length": 2.0,
+    "traced_length": 2.0,
+    "found_length": 2.0,
+    "right_length": 2.0,
+    "found": 1.0,
+    "right": 1.0,
+    "combined": 1.0,
+    "missing": (),
+    "extra": (),
+    "blocked": (),
+}
+"""Two 1-cell doors and one 2-cell traced portal over both: matched none, found all."""
+LENGTHS = ("reference_length", "traced_length", "found_length", "right_length")
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"reference_length": 0.0},  # nothing to find by length, yet found is a number
+        {"traced_length": 0.0},
+        {"found": None},
+        {"right": None},
+        {"reference_length": None},  # some of the lengths and not the others
+        {"found_length": None, "right_length": None},
+    ],
+)
+def test_a_portals_block_follows_the_null_rules_by_length(changed: dict[str, Any]) -> None:
+    PortalsData.model_validate(PORTALS)
+    with pytest.raises(ValidationError):
+        PortalsData.model_validate({**PORTALS, **changed})
+
+
+def test_a_portals_block_of_data_version_1_0_0_has_no_lengths_and_follows_the_counts() -> None:
+    old = {key: value for key, value in PORTALS.items() if key not in LENGTHS}
+    old |= {"matched": 1, "found": 0.5, "right": 1.0, "combined": 2 / 3}
+    assert PortalsData.model_validate(old).found_length is None
+    with pytest.raises(ValidationError):
+        PortalsData.model_validate({**old, "reference": 0})
+
+
+def test_a_file_of_data_version_1_0_0_is_read_and_one_of_1_1_0_needs_the_lengths(
+    tmp_path: Path,
+) -> None:
+    a_folder(tmp_path)
+    document = json.loads(dumps(made(tmp_path)))
+    for row in document["rows"]:
+        for key in LENGTHS:
+            del row["portals"][key]
+    path = tmp_path / "run.json"
+    path.write_text(json.dumps({**document, "data_version": "1.0.0"}), encoding="utf-8")
+    assert read(path).data_version == "1.0.0"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(DataFileFault, match="portal lengths"):
+        read(path)
+
+
 # --- The whole file ---------------------------------------------------------------------
 
 
@@ -333,7 +398,7 @@ def test_it_is_written_as_the_contract_says_and_read_back(tmp_path: Path) -> Non
     data = made(tmp_path)
     text = dumps(data)
     assert text.startswith(
-        '{\n "data_version": "1.0.0",\n "settings": {\n  "wall_distance_cells": 0.25,'
+        '{\n "data_version": "1.1.0",\n "settings": {\n  "wall_distance_cells": 0.25,'
     )
     assert text.endswith("\n}\n")
     document = json.loads(text)

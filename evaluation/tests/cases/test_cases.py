@@ -63,7 +63,8 @@ class Walls:
 
 @dataclass(frozen=True)
 class Matched:
-    """Portals or light sources: the counts, the shares, and the items left over."""
+    """Portals or light sources: the counts, the shares, and the items left over. A portal's
+    shares are by length, a light source's by count."""
 
     reference: int
     traced: int
@@ -111,7 +112,10 @@ CASES: dict[str, Case] = {
     # Portals. Reference: P1 (1, 2)-(2, 2) and P2 (3, 2)-(4, 2). Trace: T1 (1, 2.1)-(2, 2.1),
     # the same length as P1 and 0.1 beside it, all four ends 0.1 from the other's line: a
     # match. T2 (3, 3.5)-(3.5, 3.5) is 1.5 from P2 and farther from P1: no match.
-    #   1 of 2 found, 1 of 2 right, combined 0.5. Missing P2, extra T2.
+    #   Matched 1 of 2: missing P2, extra T2.
+    #   By length: of P1 and P2's 2 cells, P1's 1 lies within 0.1 of T1: found 1 / 2 = 0.5.
+    #   Of T1 and T2's 1.5 cells, T1's 1 lies within 0.1 of P1: right 1 / 1.5 = 2/3.
+    #   combined 2 x 0.5 x 2/3 / (0.5 + 2/3) = 4/7.
     #   blocked: P2 has no traced portal within 0.25 (T1's end (2, 2.1) is 1.005 away, T2
     #     1.5), but also no traced wall within 0.25 (A is 2 below, B at least 1.4 away):
     #     nothing covers it. Not blocked.
@@ -130,7 +134,9 @@ CASES: dict[str, Case] = {
             lights=[(1, 1.5)],
         ),
         walls=Walls(4, 4, 2.25, 2, found=0.5625, right=0.5, combined=9 / 17, off=1 / 72),
-        portals=Matched(2, 2, 1, 0.5, 0.5, 0.5, missing=[(3, 2, 4, 2)], extra=[(3, 3.5, 3.5, 3.5)]),
+        portals=Matched(
+            2, 2, 1, 0.5, 2 / 3, 4 / 7, missing=[(3, 2, 4, 2)], extra=[(3, 3.5, 3.5, 3.5)]
+        ),
         lights=Matched(2, 1, 1, 0.5, 1.0, 2 / 3, missing=[(3, 1)]),
     ),
     # Acceptance scenario 1.3: length counts, not pieces.
@@ -228,20 +234,21 @@ CASES: dict[str, Case] = {
         portals=Matched(1, 0, 0, 0, None, 0, missing=[(1, 2, 2, 2)]),
         lights=Matched(1, 0, 0, 0, None, 0, missing=[(1, 1)]),
     ),
-    # A door in two pieces: at most one matches, the other is extra.
+    # A door in two pieces: at most one matches, the other is extra; by length it is whole.
     # The doorway, its walls traced as they are (found 4 / 4, right 4 / 4, 0 off), and the
     # door, 1 cell, traced as (2, 0)-(2.8, 0) and (2.8, 0)-(3, 0).
     #   The first piece: its ends are on the door (0 and 0); the door's end (2, 0) is on it
     #     (0) and the door's end (3, 0) is 0.2 from its end (2.8, 0), within 0.25. Lengths
     #     0.8 and 1 differ by 0.2, within 0.25 x 1. It may match.
     #   The second piece: lengths 0.2 and 1 differ by 0.8. It may not.
-    #   1 of 1 found = 1; 1 of 2 right = 0.5; combined 2 x 1 x 0.5 / 1.5 = 2/3. The second
-    #   piece is extra. Nothing is missing, so nothing is blocked.
+    #   The second piece is extra. Nothing is missing, so nothing is blocked.
+    #   By length the two pieces are one line and meet at (2.8, 0): made non-overlapping
+    #   they are (2, 0)-(3, 0), the door itself. Found 1 / 1, right 1 / 1, combined 1.
     "a door in two pieces": Case(
         reference=DOORWAY,
         trace=items(walls=[(0, 0, 2, 0), (3, 0, 5, 0)], portals=[(2, 0, 2.8, 0), (2.8, 0, 3, 0)]),
         walls=Walls(4, 4, 4, 4, found=1, right=1, combined=1, off=0),
-        portals=Matched(1, 2, 1, 1, 0.5, 2 / 3, extra=[(2.8, 0, 3, 0)]),
+        portals=Matched(1, 2, 1, 1, 1, 1, extra=[(2.8, 0, 3, 0)]),
         lights=NONE_OF_A_KIND,
     ),
     # A tie: two traced light sources equally near one reference light source.

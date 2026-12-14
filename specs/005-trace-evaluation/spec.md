@@ -138,6 +138,30 @@ Decisions of the owner on the findings of `/speckit-analyze`.
   folder's README (FR-037b).
 - **Pieces of no length**: the castle's reference has one and the tavern's has four.
 
+### Session 2026-12-14, the first report (T031)
+
+Decisions of the owner on the first report (`docs/results/evaluation/2026-12-14-first.md`).
+
+- **Portals are scored by length, as walls are** (FR-016). Found is the share of the
+  reference portals' length that has a traced portal within the portal distance; right is
+  the share of the traced portals' length that has a reference portal within it. Both sides
+  are first made non-overlapping, and the wall's interval code is used. The one-to-one
+  matching of FR-015 stays: it gives the lists of missing and extra portals and the
+  pictures. Blocked portals are unchanged (FR-017). Why: castle-seg-sol, judged correct
+  with all its doors, was found 58.8% by count, because a 2-cell traced door over two
+  1-cell reference doors, and a traced door 0.26 shorter than the reference's, matched
+  nothing. The data file is `data_version` 1.1.0, with the portals' four lengths; a file of
+  1.0.0, such as the first report's, is still read, its portals by count. The first report
+  is kept, and the run `portals-by-length` is written beside it.
+- **The castle's south wall** (OQ-1): the four gaps of the reference's south wall, at
+  y = 22, about 0.8 cells each, are windows, real openings in the wall. The reference
+  stands, and a trace that walls them over is right to be scored as missing and blocked
+  them.
+- **The pictures'** colours and strokes are accepted as they are, the blocked cross in
+  `--color-text`.
+- **The stage list** is accepted, with its two uncertain entries as marked: tavern 09:00
+  and mine-seg-1.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Score one trace against its reference (Priority: P1)
@@ -335,10 +359,12 @@ hand.
   portal's length). Among the possible pairings, the one with the most matches MUST be taken,
   and among those the one with the least total distance; remaining ties are decided by a fixed
   rule.
-- **FR-016**: For portals, the command MUST report found (matched reference portals over all
-  reference portals), right (matched traced portals over all traced portals), and the list of
-  missing reference portals and of extra traced portals, each with the positions of its two
-  ends in cells.
+- **FR-016**: For portals, the command MUST report found (the share of the reference
+  portals' total length that has a traced portal within the portal distance), right (the
+  share of the traced portals' total length that has a reference portal within the portal
+  distance), each measured as for walls with length on top of length counted once, and the
+  list of missing reference portals and of extra traced portals by the matching of FR-015,
+  each with the positions of its two ends in cells.
 - **FR-017**: **Blocked portals** MUST be the number of reference portals for which no traced
   portal comes within the portal distance and traced wall covers at least the blocked share
   of the portal's own line. Covering is measured along that line, between the portal's two

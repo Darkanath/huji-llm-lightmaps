@@ -1,5 +1,8 @@
-"""The first report scored again gives the committed data file, byte for byte (spec SC-005,
-SC-007). Run on request: `uv run pytest -m first_report`.
+"""The committed records scored again give the committed data file of the latest run, byte
+for byte (spec SC-005, SC-007). Run on request: `uv run pytest -m first_report`.
+
+The latest run is `portals-by-length` (the owner's decision of T031). The run `first`, of
+`data_version` 1.0.0 with portals by count, is kept beside it and is not made again.
 
 The committed configuration is used with only its three paths made absolute and the
 results written to a folder of the test's own; the data file holds no path.
@@ -14,12 +17,12 @@ from evaluation.config import CONFIG_VARIABLE
 
 ROOT = Path(__file__).resolve().parents[3]
 COMMITTED = ROOT / "docs" / "results" / "evaluation"
-LABEL = "first"
+LABEL = "portals-by-length"
 DAY = "2026-12-14"
 
 
 @pytest.mark.first_report
-def test_scoring_the_records_gives_the_committed_data_file(
+def test_scoring_the_records_gives_the_latest_committed_data_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = (ROOT / "config" / "lightmaps.toml").read_text(encoding="utf-8")

@@ -20,7 +20,7 @@ uv run pytest
 ```
 
 All of it runs offline, at no cost. The test of the first report scores the committed
-records against the committed data file; it takes about a minute and runs only on request:
+records against the committed data file of the latest run, `portals-by-length`; it takes about a minute and runs only on request:
 
 ```bash
 uv run pytest -m first_report

@@ -1,5 +1,6 @@
-"""Portals: matched one to one, and the missing ones that are blocked (research R6, R7;
-data-model.md section 5, "Portals and light sources").
+"""Portals: found and right by length, as walls are; matched one to one for the lists of
+missing and extra portals and for the picture; and the missing ones that are blocked
+(research R6, R7; data-model.md section 5, "Portals"; the owner's decision of T031).
 
 A portal is the line between its two bounds. Doors and windows are one kind (spec FR-004).
 """
@@ -19,8 +20,8 @@ from evaluation.geometry import (
     within,
 )
 from evaluation.items import Portal
-from evaluation.matching import assign, share
-from evaluation.walls import unite
+from evaluation.matching import assign
+from evaluation.walls import by_length, unite
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,10 +38,18 @@ class PortalScore:
     reference: int
     traced: int
     matched: int
+    """Pairs matched one to one (R6)."""
+    reference_length: float
+    traced_length: float
+    """Both after the portals were made non-overlapping, as walls are (R4)."""
+    found_length: float
+    """Of the reference portals' length, what has a traced portal within the portal distance."""
+    right_length: float
+    """Of the traced portals' length, what has a reference portal within the portal distance."""
     found: float | None
-    """None is "nothing to find": the reference has no portal."""
+    """`found_length / reference_length`; None is "nothing to find": no reference length."""
     right: float | None
-    """None is "nothing placed": the trace has no portal."""
+    """`right_length / traced_length`; None is "nothing placed": no traced length."""
     missing: tuple[Piece, ...]
     """The reference portals not matched, in the reference's order."""
     extra: tuple[Portal, ...]
@@ -125,12 +134,22 @@ def score_portals(
     matched_traced = {j for _, j in pairs}
     missing = tuple(r.piece for i, r in enumerate(reference) if i not in matched_reference)
     blocked = (_blocked(portal, traced, traced_walls, scoring) for portal in missing)
+    lengths = by_length(
+        [r.piece for r in reference],
+        [t.piece for t in traced],
+        scoring.portal_distance_cells,
+        scoring.overlap_tolerance_cells,
+    )
     return PortalScore(
         reference=len(reference),
         traced=len(traced),
         matched=len(pairs),
-        found=share(len(pairs), len(reference)),
-        right=share(len(pairs), len(traced)),
+        reference_length=lengths.reference_length,
+        traced_length=lengths.traced_length,
+        found_length=lengths.found_length,
+        right_length=lengths.right_length,
+        found=lengths.found,
+        right=lengths.right,
         missing=missing,
         extra=tuple(t for j, t in enumerate(traced) if j not in matched_traced),
         blocked=tuple(b for b in blocked if b is not None),

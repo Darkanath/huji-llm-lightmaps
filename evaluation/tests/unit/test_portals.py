@@ -97,6 +97,10 @@ def test_found_right_missing_and_extra() -> None:
     traced = portals(piece(5, 0.1, 6, 0.1), piece(8, 0, 9, 0))
     got = score_portals(portals(DOOR, second), traced, [], scoring())
     assert (got.reference, got.traced, got.matched) == (2, 2, 1)
+    # By length: of the doors' 2 cells, the second's 1 cell is within 0.25 of the first
+    # traced portal; of the traced 2 cells, that portal's 1 cell is within 0.25 of a door.
+    assert (got.reference_length, got.traced_length) == (2.0, 2.0)
+    assert (got.found_length, got.right_length) == (1.0, 1.0)
     assert (got.found, got.right) == (0.5, 0.5)
     assert got.missing == (DOOR,)
     assert got.extra == (Portal(piece(8, 0, 9, 0), "p2"),)
@@ -108,6 +112,61 @@ def test_nothing_placed_and_nothing_to_find() -> None:
     assert (nothing_placed.found, nothing_placed.right) == (0, None)
     nothing_to_find = score_portals([], portals(DOOR), [], scoring())
     assert (nothing_to_find.found, nothing_to_find.right) == (None, 0)
+
+
+# --- Found and right by length (the owner's decision of T031) --------------------------
+
+
+def test_one_traced_portal_over_two_reference_portals_finds_both_by_length() -> None:
+    # The two doors (2, 0)-(3, 0) and (3, 0)-(4, 0), and one traced portal (2, 0)-(4, 0).
+    # No pair may match (lengths 1 and 2 differ by 1, more than 0.25 of 1), so both doors
+    # are missing and the traced portal is extra; but every point of each door lies on the
+    # traced portal, and every point of it on a door: found 2 of 2, right 2 of 2.
+    doors = portals(DOOR, piece(3, 0, 4, 0))
+    got = score_portals(doors, portals(piece(2, 0, 4, 0)), [], scoring())
+    assert got.matched == 0
+    assert got.missing == (DOOR, piece(3, 0, 4, 0))
+    assert got.extra == (Portal(piece(2, 0, 4, 0), "p1"),)
+    assert (got.found_length, got.right_length) == (2.0, 2.0)
+    assert (got.found, got.right) == (1.0, 1.0)
+
+
+def test_a_traced_door_slightly_shorter_than_the_reference_door() -> None:
+    # The traced door (2.1, 0)-(2.8, 0) is 0.7 long: it differs from the door's 1 by 0.3,
+    # more than 0.25, so the two do not match. Every point of the door lies within 0.25 of
+    # it (x from 2 to 3 is at most 0.2 from [2.1, 2.8]), and all of it lies on the door:
+    # found 1 of 1, right 0.7 of 0.7.
+    got = score_portals(portals(DOOR), portals(piece(2.1, 0, 2.8, 0)), [], scoring())
+    assert (got.matched, got.missing) == (0, (DOOR,))
+    assert got.found_length == 1.0
+    assert math.isclose(got.right_length, 0.7, abs_tol=1e-12)
+    assert got.found == 1.0
+    assert got.right is not None and math.isclose(got.right, 1.0, abs_tol=1e-12)
+
+
+def test_half_a_door_finds_the_door_as_far_as_the_portal_distance_reaches() -> None:
+    # The traced portal (2, 0)-(2.5, 0): the door is within 0.25 of it from x 2 to 2.75.
+    got = score_portals(portals(DOOR), portals(piece(2, 0, 2.5, 0)), [], scoring())
+    assert got.found is not None and math.isclose(got.found, 0.75, abs_tol=1e-12)
+    assert got.right == 1.0
+
+
+def test_a_traced_portal_drawn_twice_is_counted_once() -> None:
+    # Both copies match nothing more: one matches the door, the other is extra; their length
+    # on top of each other counts once.
+    got = score_portals(portals(DOOR), portals(DOOR, DOOR), [], scoring())
+    assert (got.matched, len(got.extra)) == (1, 1)
+    assert (got.traced_length, got.right_length, got.right) == (1.0, 1.0, 1.0)
+
+
+def test_portals_of_no_length_are_nothing_to_find_and_nothing_placed() -> None:
+    point = piece(2, 0, 2, 0)
+    nothing_to_find = score_portals(portals(point), portals(DOOR), [], scoring())
+    assert (nothing_to_find.reference_length, nothing_to_find.found) == (0.0, None)
+    assert nothing_to_find.right == 0.0
+    nothing_placed = score_portals(portals(DOOR), portals(point), [], scoring())
+    assert (nothing_placed.traced_length, nothing_placed.right) == (0.0, None)
+    assert nothing_placed.found == 0.0
 
 
 # --- Blocked (R7) -----------------------------------------------------------------------

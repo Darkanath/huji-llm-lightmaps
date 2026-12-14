@@ -299,7 +299,7 @@ checked against the expected ones
   `evaluation/traces/stages.toml` with their guard tests (only after T027's two checks
   found no key); then `docs/results/evaluation/` (the report, its data file and the
   pictures) with `evaluation/tests/cli/test_first_report.py`
-- [ ] T031 [US2] **Checkpoint with the project owner**, on the first report: the castle's
+- [X] T031 [US2] **Checkpoint with the project owner**, on the first report: the castle's
   17 portals (spec OQ-1); the stage list; the picture of castle-seg-sol (spec SC-009) and
   the pictures' size against the budget; the starting values of the settings. How a
   blocked portal is measured is settled (spec FR-017) and is not asked here. Record
