@@ -1,0 +1,139 @@
+# The stage list of the 29 records (specs/005-trace-evaluation/contracts/stage-list.md).
+# Each record's started_at is set against the changes of docs/results/single-pass-baseline/
+# README.md and docs/results/orchestrated-trace/README.md (numbered as in the latter), and
+# against what the record itself holds: its settings and the brief the team wrote.
+# Changes 21 to 23 came after the last trace and are in no stage.
+
+[[stage]]
+name = "single-pass baseline"
+covers = "Feature 3's single-pass prompts; traces 1 to 5 are its own prompt edits (the look-before-commit rule, the Limits section, the hurry wording), and traces 6 to 13 ran with all of them."
+
+[[stage.trace]]
+id = "2e57ad68c01147cfb5c6b79c567c1ae5"
+name = "01-sample-sonnet"
+
+[[stage.trace]]
+id = "ac70d4fb1a124f349c7574091b786e53"
+name = "02-sample-sonnet-medium"
+
+[[stage.trace]]
+id = "e3b3e892b27c4001b15f56196085e544"
+name = "03-sample-sonnet-look-first"
+
+[[stage.trace]]
+id = "2a133c44d7bc492c81bc2645d296dfc8"
+name = "04-sample-sonnet-limits"
+
+[[stage.trace]]
+id = "34ebcc15e01f4932a39aec3c62329768"
+name = "05-sample-sonnet-no-hurry"
+
+[[stage.trace]]
+id = "d83bac5cba62468aa0ae22c23152223d"
+name = "06-sample-opus-medium"
+
+[[stage.trace]]
+id = "e93220e13b83459da22e52eecd86f201"
+name = "07-sample-sonnet-high"
+
+[[stage.trace]]
+id = "65e21fd3fb06439aabc77969d75edce8"
+name = "08-castle-sonnet-medium"
+
+[[stage.trace]]
+id = "ab31cbb7e8534465be44a018929c1eac"
+name = "09-castle-opus-medium"
+
+[[stage.trace]]
+id = "62fdc85f0b1e43d2979535322b4c0678"
+name = "10-sample-sol-medium"
+
+[[stage.trace]]
+id = "6f9f55afa4ff48dba2db29477504010c"
+name = "11-castle-sol-medium"
+
+[[stage.trace]]
+id = "2f5266d06ed14a83b7fcdf35ee13f56c"
+name = "12-sample-neon-medium"
+
+[[stage.trace]]
+id = "01a4b47be87e4dc9a24f39076b503e8b"
+name = "13-castle-neon-medium"
+
+[[stage]]
+name = "team, before the prompt fixes"
+covers = "None of changes 1 to 23. Record 1.0.0, which does not say who traced."
+traced_by = "team"
+segmented = false
+
+[[stage.trace]]
+id = "edcdf6477717439e845c804ef8d84a5b"
+name = "tavern-1"
+
+[[stage.trace]]
+id = "19161df5924a4abaa2924a7a2bd62494"
+name = "castle-1"
+
+[[stage]]
+name = "team, after the wall and brief fixes"
+covers = "Changes 1 to 16: walls on the middle, parapets, briefs, pushing back on skipped work. castle-2 ran with 1 to 10 and castle-3 with 1 to 15 (the README says so); the castle traces from 09:21 on read walkable parapets as change 16 says."
+
+[[stage.trace]]
+id = "f9b20ab940b347e1ad604d45be0e4c15"
+name = "castle-2"
+
+[[stage.trace]]
+id = "13b9d9cf1a4c401c8ec7dd1b93c2b92d"
+uncertain = "Tavern at 09:00, between castle-2 (changes 1 to 10) and castle-3 (1 to 15). Its brief gives no solid-or-walkable reading of the walls, which change 13 asks for, and says 'Trace each as one wall along its middle' as castle-2's did: it may have run with changes 1 to 10 only."
+
+[[stage.trace]]
+id = "8b35946a789046e1bc2a597289b610e4"
+name = "castle-3"
+
+[[stage.trace]]
+id = "a0a45971ae8c418fa8f78fba99e76a10"
+
+[[stage.trace]]
+id = "46d5471f31624c90a6fcf451fb5b52cd"
+
+[[stage.trace]]
+id = "099531afeaa04b359202134350c719da"
+
+[[stage.trace]]
+id = "ff4cb88a3b92456b932889a38f9ac3cd"
+
+[[stage.trace]]
+id = "20bd6e77eed84b1e9bdd35720b37287b"
+
+[[stage]]
+name = "team, tiles"
+covers = "Changes 1 to 16, segmented into 4 tiles, under the limits of 6.00 USD and 2,700 s."
+
+[[stage.trace]]
+id = "debcf30090ab4037a015fb3a6b7ce05a"
+name = "tavern-seg-1"
+
+[[stage.trace]]
+id = "1b4dda2836b44013a83cad64595899c4"
+name = "castle-seg-1"
+
+[[stage]]
+name = "team, final prompts"
+covers = "Changes 1 to 20: adds doors at junctions, no door split at a tile's edge, limits by tile, a longer brief."
+
+[[stage.trace]]
+id = "3a055bc096fc4ebb99c0d63b27fd9ca5"
+name = "mine-seg-1"
+uncertain = "The README names it among the traces change 18 was set from, but its record ran with changes 18 and 20 (limits 3.40 USD and 1,020 s, max_brief_chars 3000, a brief of 2,749 characters). Changes 17 and 19 are prompts, which a record does not hold; its brief does name where passages join, as change 17 asks."
+
+[[stage.trace]]
+id = "365356368001458cabc9f6bf29403dd2"
+name = "castle-seg-opus"
+
+[[stage.trace]]
+id = "8ee54db9df0d48cd8d6b38393cf5d4ce"
+name = "castle-seg-sol"
+
+[[stage.trace]]
+id = "cdde923c3b964daf92ba15bfa134fb58"
+name = "castle-seg-neon"
