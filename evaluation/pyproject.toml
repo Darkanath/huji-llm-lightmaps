@@ -1,0 +1,62 @@
+[project]
+name = "evaluation"
+version = "0.1.0"
+description = "Scores traces against the owner's own lightmaps of the same maps, with no model"
+requires-python = "==3.12.*"
+# Versions pinned in specs/005-trace-evaluation/research.md R2: those the tracer pins.
+dependencies = [
+    "pydantic==2.14.4",
+    "pillow==13.0.0",
+]
+
+[project.scripts]
+evaluate = "evaluation.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "jsonschema==4.26.0",
+    "ruff==0.17.6",
+    "pyright==1.1.414",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = "==0.13.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The first report's test scores the 29 committed records and takes about a minute; it runs
+# only on request: pytest -m first_report.
+addopts = ["--strict-markers", "-m", "not first_report"]
+markers = [
+    "first_report: scores the committed records against the committed data file; run on request with -m first_report",
+]
+xfail_strict = true

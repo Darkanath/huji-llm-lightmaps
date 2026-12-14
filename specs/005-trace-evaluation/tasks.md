@@ -55,16 +55,16 @@ on purpose: a task names its files and the documents that define it, not every c
 
 **Purpose**: The project, its container and its settings
 
-- [ ] T001 Create the branch `005-trace-evaluation` from `main` and commit the spec
+- [X] T001 Create the branch `005-trace-evaluation` from `main` and commit the spec
   folder `specs/005-trace-evaluation/` on it (spec, plan, research, data model, contracts,
   quickstart, tasks); all later work of the feature is on this branch
-- [ ] T002 Create the project `evaluation/`: `pyproject.toml` (Python 3.12; pydantic
+- [X] T002 Create the project `evaluation/`: `pyproject.toml` (Python 3.12; pydantic
   2.14.4, pillow 13.0.0; dev: pytest, ruff, pyright, jsonschema at the versions of
   `tracer/pyproject.toml`; script `evaluate = "evaluation.cli:main"`; ruff, pyright strict
   and pytest configured as the tracer's, with the marker `first_report` left out of the
   default run), `uv.lock`, `src/evaluation/__init__.py`, the `tests/` folders of plan.md
   "Project Structure", and `README.md` with the commands of quickstart.md section 1
-- [ ] T003 [P] Write `evaluation/Dockerfile` after `toolbox/Dockerfile` (no `/data`, no
+- [X] T003 [P] Write `evaluation/Dockerfile` after `toolbox/Dockerfile` (no `/data`, no
   port, entrypoint `evaluate`) and `evaluation/.dockerignore` (keeps `references/`,
   `traces/`, `tests/` out of the image); add the service of plan.md "The container" to
   `compose.yaml` exactly as given there: the five mounts (`docs/results` read and written; `config`,
@@ -75,17 +75,17 @@ on purpose: a task names its files and the documents that define it, not every c
   the plan says so, no `env_file` and `network_mode: none`. Check `docker compose build evaluation`, that `docker compose up`
   still starts the same services as before, and that `.env` is not at `/repo/.env` in the
   container
-- [ ] T004 [P] Add `[evaluation]`, `[evaluation.maps.castle|mine|tavern]` and
+- [X] T004 [P] Add `[evaluation]`, `[evaluation.maps.castle|mine|tavern]` and
   `[evaluation.picture]` with its five look tables to `config/lightmaps.toml`, at the
   starting values of DM 1 (among them, in the picture table, `format` "webp", `quality`
   80 and `cell_px` 40), each setting with a comment in the file's own style
-- [ ] T005 [P] Copy the three references unchanged into `evaluation/references/` as
+- [X] T005 [P] Copy the three references unchanged into `evaluation/references/` as
   `castle.dd2vtt`, `mine.dd2vtt`, `tavern.dd2vtt` (from `castle_map`, `mine_map`,
   `tavern_map_grid` of `toolbox/samples/maps/`), with a guard test in
   `evaluation/tests/guard/test_references_unchanged.py` that each equals its source byte
   for byte
 
-- [ ] T006 Commit the setup on `005-trace-evaluation`: the project, the container, the
+- [X] T006 Commit the setup on `005-trace-evaluation`: the project, the container, the
   settings and the references (`evaluation/`, `compose.yaml`, `config/lightmaps.toml`)
 
 ---

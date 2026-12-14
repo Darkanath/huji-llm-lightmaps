@@ -102,6 +102,32 @@ services:
     ports:
       - "8080:80"
 
+  # The trace evaluation (specs/005-trace-evaluation/plan.md, "The container"). It scores
+  # traces against the owner's references and writes a report under docs/results/evaluation.
+  # It has a profile, so `docker compose up` does not start it; it is run as a command:
+  # `docker compose run --rm evaluation score <paths> --label <label>`. It has no network and
+  # no env_file, and the repository's root is not mounted, so .env is never in the container.
+  evaluation:
+    profiles: [evaluation]
+    build: ./evaluation
+    network_mode: none
+    # The same variables as the toolbox and the tracer use in compose.dev.yaml, so that one
+    # setting makes every file written into the repository the owner's.
+    user: "${TOOLBOX_UID:-1000}:${TOOLBOX_GID:-1000}"
+    working_dir: /repo
+    environment:
+      LIGHTMAPS_CONFIG: /repo/config/lightmaps.toml
+    volumes:
+      # Read only: the settings and the benchmark (references, records, stage list).
+      - ./config:/repo/config:ro
+      - ./evaluation:/repo/evaluation:ro
+      # The one folder the command writes into.
+      - ./docs/results:/repo/docs/results
+      # Read only: where the owner's records and exports are.
+      - ./out:/repo/out:ro
+      - ./data/records:/repo/data/records:ro
+    entrypoint: ["evaluate"]
+
 volumes:
   lightmap-data:
   # Trace records, one file per trace, kept until the user deletes them.

@@ -406,3 +406,118 @@ input = "3.00"
 cached_input = "0.15"
 cache_write = "3.00"
 output = "15.00"
+
+
+# The trace evaluation (specs/005-trace-evaluation/data-model.md, section 1). Read by the
+# evaluation command only. Nothing here has a default in code: every setting must be present,
+# and an unknown one, a value of the wrong type or a value out of its range stops the command
+# naming it. A changed setting is a new run beside the old ones, never a change to them.
+# Distances are in grid cells.
+[evaluation]
+
+# How near a traced wall must lie to a reference wall, at every point, to count (FR-011,
+# FR-012); also the width of the band that covers a blocked portal (FR-017). Above 0.
+wall_distance_cells = 0.25
+# How near a traced portal's ends must lie to a reference portal's to match it (FR-015);
+# also the distance within which a traced portal keeps a missing one from being blocked
+# (FR-017). Above 0.
+portal_distance_cells = 0.25
+# How much a matched portal's length may differ from the reference portal's, as a share of
+# the reference portal's length (FR-015). 0 or more.
+portal_length_tolerance = 0.25
+# How near a traced light source must lie to a reference one to match it (FR-018). Above 0.
+light_distance_cells = 1.0
+# The share of a missing portal's length that traced walls must cover for it to be blocked
+# (FR-017). Above 0, at most 1.
+blocked_share = 0.5
+# The step by which walls off is measured along the found length (research R5). Above 0.
+walls_off_step_cells = 0.01
+# Pieces this near one line are on it, when walls are made non-overlapping (research R4).
+# Above 0.
+overlap_tolerance_cells = 1e-9
+# How far a score from a record and the same score from its export may differ and still
+# agree (FR-027). 0 or more.
+same_score_tolerance = 1e-9
+# Where the references are, where the stage list is, and where reports, data files and
+# pictures are written. Relative to the folder the command is run from, the repository root.
+references_dir = "evaluation/references"
+stages_file = "evaluation/traces/stages.toml"
+results_dir = "docs/results/evaluation"
+
+# --- The maps: one table per map --------------------------------------------------------
+# reference is the file in references_dir; images are the names of the map images, without
+# their extension, that are this map (research R8); columns and rows are the grid the
+# reference must have.
+[evaluation.maps.castle]
+reference = "castle.dd2vtt"
+images = ["castle_map"]
+columns = 25
+rows = 25
+
+[evaluation.maps.mine]
+reference = "mine.dd2vtt"
+images = ["mine_map"]
+columns = 25
+rows = 25
+
+[evaluation.maps.tavern]
+reference = "tavern.dd2vtt"
+images = ["tavern_map_grid", "tavern_map_grid_no_light", "tavern_map_no_grid", "tavern_map_no_grid_no_light"]
+columns = 25
+rows = 25
+
+# --- The pictures (data-model.md, section 1) ---------------------------------------------
+# A changed value gives new pictures beside the old ones, with another fingerprint in their
+# names. Colours are the design system's tokens (frontend/src/design/tokens.css); a test
+# holds them equal. Kind is told by shape, verdict by colour and stroke together.
+[evaluation.picture]
+# The file format; "webp" is the only value accepted. quality is the lossy quality, 1 to 100.
+format = "webp"
+quality = 80
+# Pixels a cell, a whole number above 0: 1,000 pixels for a map of 25 cells.
+cell_px = 40
+# How far the map image is darkened, 0 to 1.
+map_dim = 0.55
+# Drawn under every line, so it reads on any map (--color-map-casing).
+casing = "#0b0d10"
+# A portal is this many times a wall's width (--stroke-portal over --stroke-wall).
+portal_width_factor = 1.7
+# The radius of a light source's disc, in pixels.
+light_radius_px = 9
+
+# The four looks of a line. width_px is a wall's width; dash_px 0 is solid, and gap_px is
+# the space between dashes of a broken line.
+# A reference item the trace found: thin and solid, drawn under the trace (--color-success-text).
+[evaluation.picture.found]
+color = "#8fe0b4"
+width_px = 2
+dash_px = 0
+gap_px = 0
+
+# A reference item the trace missed: wide and solid (--color-error-text).
+[evaluation.picture.missed]
+color = "#ffb4ab"
+width_px = 5
+dash_px = 0
+gap_px = 0
+
+# A traced item that is right: solid, at a wall's width (--color-wall, --stroke-wall).
+[evaluation.picture.right]
+color = "#4fc3f7"
+width_px = 3
+dash_px = 0
+gap_px = 0
+
+# A traced item that is invented: broken (--color-warning-text, --stroke-portal-dash and
+# --stroke-portal-gap).
+[evaluation.picture.invented]
+color = "#ffd166"
+width_px = 3
+dash_px = 8
+gap_px = 4
+
+# A blocked portal: a cross of this size at its middle, over the missed look
+# (--color-error-text).
+[evaluation.picture.blocked]
+color = "#ffb4ab"
+size_px = 14
