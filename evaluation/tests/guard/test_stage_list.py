@@ -22,5 +22,5 @@ def record_ids() -> list[str]:
 def test_the_stage_list_names_exactly_the_records() -> None:
     stages = read_stages(TRACES / "stages.toml")
     listed = [trace.id for stage in stages.stages for trace in stage.traces]
-    assert len(record_ids()) == 29
+    assert len(record_ids()) == 31
     assert sorted(listed) == sorted(record_ids())

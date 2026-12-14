@@ -137,3 +137,17 @@ name = "castle-seg-sol"
 [[stage.trace]]
 id = "cdde923c3b964daf92ba15bfa134fb58"
 name = "castle-seg-neon"
+
+[[stage.trace]]
+id = "bed8b51a80024efa96c1aa7e7a4927aa"
+name = "mine-seg-2"
+
+[[stage]]
+name = "single agent, final configuration"
+covers = "One agent, no team, traced after the final team prompts. The stage is the owner's grouping: the record holds no prompt, so it does not say which prompts it ran with."
+traced_by = "single agent"
+segmented = false
+
+[[stage.trace]]
+id = "9514a86fab484efe99f519d653588763"
+name = "mine-single-1"

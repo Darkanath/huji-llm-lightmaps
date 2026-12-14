@@ -1,10 +1,11 @@
 """The committed records scored again give the committed data file of the latest run, byte
 for byte (spec SC-005, SC-007). Run on request: `uv run pytest -m first_report`.
 
-The latest run is `portals-drawn-by-length`: portals measured, listed and drawn by length
-(`data_version` 1.2.0). The earlier runs are kept beside it and are not made again: `first`
-(1.0.0, portals by count) and `portals-by-length` (1.1.0, found and right by length, the
-lists by the matching).
+The latest run is `final`: the 31 records of `evaluation/traces`, scored with the portals
+measured, listed and drawn by length (`data_version` 1.2.0). The earlier runs are kept beside
+it and are not made again: `first` (1.0.0, portals by count), `portals-by-length` (1.1.0,
+found and right by length, the lists by the matching) and `portals-drawn-by-length` (1.2.0,
+the 29 records of the first report).
 
 The committed configuration is used with only its three paths made absolute and the
 results written to a folder of the test's own; the data file holds no path.
@@ -20,7 +21,7 @@ from evaluation.config import CONFIG_VARIABLE
 
 ROOT = Path(__file__).resolve().parents[3]
 COMMITTED = ROOT / "docs" / "results" / "evaluation"
-LABEL = "portals-drawn-by-length"
+LABEL = "final"
 DAY = "2026-12-14"
 
 
